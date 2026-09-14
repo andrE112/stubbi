@@ -27,7 +27,7 @@ flowchart TB
 
 | Step | Name | Outcome | Status |
 |---|---|---|---|
-| 0 | Planning & docs | Working rules, vision, target architecture, this roadmap | 🟨 |
+| 0 | Planning & docs | Working rules, vision, target architecture, this roadmap | ✅ |
 | 1 | Tech stack & architecture skeleton | Confirmed stack, ADRs, roles, lifecycle, domain model, API conventions | ⬜ |
 | 2 | Boilerplate | Running monorepo (web + api + db), CI green | ⬜ |
 | 3 | Authentication & authorization | Login/logout/refresh, RBAC, protected routes | ⬜ |
@@ -53,10 +53,11 @@ flowchart TB
 - [x] `docs/architecture.md`: target architecture with diagrams
 - [x] `docs/roadmap.md`: this plan
 - [x] `docs/development-workflow.md`: branching, PRs, Definition of Done, agents and skills
-- [ ] `main` branch published on GitHub and this plan merged through a PR
-- [ ] Author reviews the plan and answers the [open questions](vision-and-features.md#8-open-questions-for-the-author)
+- [x] `main` branch published on GitHub; GitHub CLI installed
+- [x] Plan merged into `main` through a pull request
 
 **Agents & skills:** none. This is a small, tightly coupled writing task, done inline.
+**Done when:** the plan is on `main`. Answering the open questions is the first task of Step 1.
 
 ---
 
@@ -64,6 +65,7 @@ flowchart TB
 
 **Goal:** lock in the decisions everything else depends on.
 
+- [ ] Author answers the [open questions](vision-and-features.md#8-open-questions-for-the-author)
 - [ ] Confirm or adjust the [proposed tech stack](architecture.md#3-technology-stack-proposed)
 - [ ] Create `docs/adr/` with a template and ADRs 001–005
 - [ ] Confirm roles and the permissions matrix
@@ -71,7 +73,7 @@ flowchart TB
 - [ ] Refine the domain model (entities, fields, relations) and update the ER diagram
 - [ ] Write `docs/api-conventions.md`: resource naming, `/api/v1`, pagination, filtering, error format, status codes
 - [ ] Define non-functional requirements: security, performance targets, supported browsers, accessibility target (WCAG 2.1 AA), UI language(s)
-- [ ] Install local prerequisites: Node.js LTS, pnpm (via Corepack), GitHub CLI (`gh`)
+- [ ] Install local prerequisites: Node.js LTS and pnpm (via Corepack)
 
 **Deliverables:** ADRs, updated architecture and vision docs, API conventions.
 **Agents & skills:** mostly a discussion with the author, done inline. Optionally a `Plan` agent to challenge the architecture for weak spots.
