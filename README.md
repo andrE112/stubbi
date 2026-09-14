@@ -6,20 +6,22 @@ It is being built as a diploma thesis project.
 
 ## Status
 
-📋 **Planning phase.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
+📐 **Architecture decided; project boilerplate is next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
-| [Vision & features](docs/vision-and-features.md) | The idea, user roles, ticket lifecycle, feature catalogue, permissions |
-| [Architecture](docs/architecture.md) | Architectural style, tech stack, system and module diagrams, domain model, auth, deployment |
+| [Vision & features](docs/vision-and-features.md) | The idea, roles, ticket lifecycle, SLA, feature catalogue, permissions, non-functional requirements |
+| [Architecture](docs/architecture.md) | Architectural style, tech stack and dependencies, diagrams, domain model, authentication, deployment |
+| [Architecture decisions](docs/adr/README.md) | Why each major technical decision was made |
+| [API conventions](docs/api-conventions.md) | Endpoint, pagination, error and security rules |
 | [Roadmap](docs/roadmap.md) | Step-by-step implementation plan with status |
 | [Development workflow](docs/development-workflow.md) | Branching, commits, PRs, Definition of Done, use of AI agents and skills |
 
-## Tech stack (proposed)
+## Tech stack
 
-React + Vite · NestJS · PostgreSQL + Prisma · TypeScript throughout · Docker Compose · GitHub Actions
+React 19.3 + Vite · Node.js 24 LTS + Express 5 · PostgreSQL 18 + Prisma · TypeScript throughout · Docker Compose · GitHub Actions
 
 ## Getting started
 
