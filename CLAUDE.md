@@ -1,0 +1,25 @@
+# CLAUDE.md — Stubbi
+
+Stubbi is a web-based ticket management system built as a **diploma thesis project**. It lets users create, assign, track and resolve support requests, with role-appropriate access. The author specifies features incrementally — never invent scope; propose, then wait for confirmation.
+
+- Idea, roles, features: [docs/vision-and-features.md](docs/vision-and-features.md)
+- Architecture: [docs/architecture.md](docs/architecture.md)
+- Step-by-step plan and current status: [docs/roadmap.md](docs/roadmap.md)
+- Branching, PRs, Definition of Done, agent/skill usage: [docs/development-workflow.md](docs/development-workflow.md)
+
+## Mandatory working rules
+
+These apply in every session, without being reminded.
+
+1. **Docs are part of every change.** The repo must always contain up-to-date Markdown docs explaining the idea, features and architecture. Use Mermaid diagrams where a picture explains structure or flow better than prose. Any change to architecture, data model, features, roles or workflow updates the matching file in `docs/` in the same PR (mapping table in `docs/development-workflow.md`).
+2. **Never commit to `main`.** Every change goes on a new branch (`feature/…`, `fix/…`, `docs/…`, `chore/…`, `refactor/…`, `test/…`), is committed there, pushed, and merged into `main` through a pull request. The author reviews and merges.
+3. **Use subagents where they pay off, not by default.** Good fits: backend and frontend of a feature built in parallel worktrees once the API contract exists in `packages/shared`; a `Plan` agent for large features; an `Explore` agent for wide searches. Do small or tightly coupled work inline.
+4. **Use Claude Skills when relevant:** `/code-review` before every PR, `/security-review` for anything touching auth, permissions, file uploads or user input handling, `/run` to verify the app actually works, `dataviz` for dashboard charts, `docx`/`pptx` for thesis documents and defence slides.
+5. **Follow the roadmap.** Work through `docs/roadmap.md` in order unless the author says otherwise, and update step status there as work lands.
+
+## Conventions
+
+- Conventional Commits (`feat(tickets): …`, `fix(auth): …`, `docs: …`). End commit messages with the Co-Authored-By trailer.
+- PR title in Conventional Commit style; PR body uses the template in `docs/development-workflow.md`.
+- If the GitHub CLI (`gh`) is unavailable, push the branch and give the author the compare link: `https://github.com/andrE112/stubbi/compare/main...<branch>?expand=1`.
+- Platform: Windows 11 dev machine; Docker is available. Keep scripts cross-platform (no bash-only npm scripts).
