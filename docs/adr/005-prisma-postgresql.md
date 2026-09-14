@@ -1,7 +1,8 @@
 # ADR-005: Prisma ORM with PostgreSQL
 
-- **Status:** Accepted
-- **Date:** 2026-09-15
+- **Status:** Proposed
+- **Proposed on:** 2026-09-15
+- **Decided on:** —
 
 ## Context
 

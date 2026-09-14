@@ -1,7 +1,8 @@
 # ADR-008: Docker Compose for development and the laptop demo
 
-- **Status:** Accepted
-- **Date:** 2026-09-15
+- **Status:** Proposed
+- **Proposed on:** 2026-09-15
+- **Decided on:** —
 
 ## Context
 

@@ -28,7 +28,7 @@ flowchart TB
 | Step | Name | Outcome | Status |
 |---|---|---|---|
 | 0 | Planning & docs | Working rules, vision, target architecture, this roadmap | ✅ |
-| 1 | Tech stack & architecture | Confirmed stack, ADRs, roles, lifecycle, domain model, API conventions | ✅ |
+| 1 | Tech stack & architecture | Confirmed stack, ADRs, roles, lifecycle, domain model, API conventions | 🟨 |
 | 2 | Boilerplate | Running monorepo (frontend + backend + database), CI green | ⬜ |
 | 3 | Authentication & authorization | Login/logout, sessions, forced password change, role checks | ⬜ |
 | 4 | Users & categories | Admin manages accounts and categories | ⬜ |
@@ -67,7 +67,8 @@ flowchart TB
 
 - [x] Author answers the [open questions](vision-and-features.md#9-decisions-log)
 - [x] Confirm the tech stack: React 19.3, Node.js 24.21.0 LTS, PostgreSQL, Docker, TypeScript ([ADR-001](adr/001-technology-stack.md))
-- [x] Create `docs/adr/` with a template and ADRs 001–008
+- [x] Create `docs/adr/` with a template and ADRs 001–008 (status: Proposed)
+- [ ] Author reviews ADRs 001–008 and accepts or rejects each one
 - [x] Confirm roles (Requester, Support, Admin) and the permissions matrix
 - [x] Define the ticket lifecycle: statuses, transitions, who may perform each one
 - [x] Define the simple SLA
@@ -78,13 +79,15 @@ flowchart TB
 
 **Deliverables:** ADRs 001–008, updated vision, architecture, API conventions and roadmap.
 **Agents & skills:** a background research agent checked version and compatibility facts while the docs were written inline.
-**Done when:** the author approves this step's PR. Merging accepts the ADRs, lifecycle, permissions and domain model.
+**Done when:** the author has accepted or rejected every ADR (rejected ones replaced by an accepted alternative), and this step's PR is merged.
 
 ---
 
 ## Step 2 — Boilerplate
 
 **Goal:** a running, tested, CI-checked skeleton that every feature builds on.
+
+**Starts when:** ADRs 001–005 and 008 are accepted.
 
 - [ ] Install Node.js 24.21.0 LTS on the laptop (npm comes with it)
 - [ ] **Spike:** confirm that Prisma 7's generated client runs under Node.js type stripping; if not, fall back to `tsx` and write an ADR

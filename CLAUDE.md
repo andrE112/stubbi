@@ -18,6 +18,7 @@ These apply in every session, without being reminded.
 3. **Use subagents where they pay off, not by default.** Good fits: backend and frontend of a feature built in parallel worktrees once the API contract exists in `shared/`; a `Plan` agent for large features; an `Explore` agent for wide searches; a research agent for checking library facts in parallel. Do small or tightly coupled work inline.
 4. **Use Claude Skills when relevant:** `/code-review` before every PR, `/security-review` for anything touching auth, permissions, file uploads or user input handling, `/run` to verify the app actually works, `dataviz` for dashboard charts, `docx`/`pptx` for thesis documents and defence slides.
 5. **Follow the roadmap.** Work through `docs/roadmap.md` in order unless the author says otherwise, and update step status there as work lands.
+6. **ADRs start as `Proposed`; only the author accepts or rejects them.** Never set an ADR to `Accepted` (or `Rejected`) unless the author explicitly says so for that ADR. Merging a PR does not accept its ADRs. Don't start implementation that depends on an ADR until it's accepted. Process: [docs/adr/README.md](docs/adr/README.md#review-process).
 
 ## Code and dependency rules
 

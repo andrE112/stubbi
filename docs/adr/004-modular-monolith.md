@@ -1,7 +1,8 @@
 # ADR-004: Modular monolith with a simple layered backend
 
-- **Status:** Accepted
-- **Date:** 2026-09-15
+- **Status:** Proposed
+- **Proposed on:** 2026-09-15
+- **Decided on:** —
 
 ## Context
 
