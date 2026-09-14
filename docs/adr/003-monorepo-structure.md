@@ -1,7 +1,8 @@
 # ADR-003: Monorepo with npm workspaces: `frontend`, `backend`, `shared`
 
-- **Status:** Accepted
-- **Date:** 2026-09-15
+- **Status:** Proposed
+- **Proposed on:** 2026-09-15
+- **Decided on:** —
 
 ## Context
 

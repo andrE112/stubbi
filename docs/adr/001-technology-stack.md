@@ -1,7 +1,8 @@
 # ADR-001: Technology stack
 
-- **Status:** Accepted
-- **Date:** 2026-09-15
+- **Status:** Proposed
+- **Proposed on:** 2026-09-15
+- **Decided on:** —
 
 ## Context
 

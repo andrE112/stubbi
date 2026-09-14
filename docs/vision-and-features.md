@@ -1,6 +1,6 @@
 # Stubbi — Vision & Features
 
-> **Status: confirmed in Step 1** (2026-09-15), based on the author's answers in §9. Each feature is still specified in detail by the author before it is built, and this file is updated then.
+> **Status: Step 1** (2026-09-15). Based on the author's answers in §9. The follow-up decisions listed in §9 and the related ADRs await the author's review. Each feature is still specified in detail by the author before it is built, and this file is updated then.
 
 ## 1. The idea
 

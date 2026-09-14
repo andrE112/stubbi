@@ -1,7 +1,8 @@
 # ADR-NNN: Title of the decision
 
-- **Status:** Proposed | Accepted | Superseded by ADR-NNN
-- **Date:** YYYY-MM-DD
+- **Status:** Proposed <!-- Proposed | Accepted | Rejected | Superseded by ADR-NNN. Only the author changes it from Proposed. -->
+- **Proposed on:** YYYY-MM-DD
+- **Decided on:** — <!-- filled in when the author accepts or rejects -->
 
 ## Context
 
@@ -9,7 +10,7 @@ What situation or problem requires a decision? Which constraints and requirement
 
 ## Decision
 
-What we decided, stated clearly and specifically.
+What we propose to decide, stated clearly and specifically.
 
 ## Consequences
 
@@ -20,3 +21,5 @@ What becomes easier or harder because of this decision. Include both positives a
 | Alternative | Why it was not chosen |
 |---|---|
 | … | … |
+
+<!-- If rejected, add: ## Rejection reason -->

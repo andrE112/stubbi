@@ -1,6 +1,6 @@
 # Stubbi — Architecture
 
-> **Status: decided in Step 1** (2026-09-15). The reasoning behind each decision is in the [ADRs](adr/README.md). No application code exists yet. From Step 2 on, this document must describe the code as it actually is.
+> **Status: proposed in Step 1** (2026-09-15), pending the author's review of the [ADRs](adr/README.md). Each decision's reasoning is in its ADR, and a rejected ADR changes this document. No application code exists yet. From Step 2 on, this document must describe the code as it actually is.
 
 ## 1. Architectural style
 
@@ -37,7 +37,7 @@ flowchart LR
 
 ## 3. Technology stack
 
-Decided in [ADR-001](adr/001-technology-stack.md).
+See [ADR-001](adr/001-technology-stack.md).
 
 | Layer | Technology |
 |---|---|
@@ -375,7 +375,7 @@ Tables are added step by step, so each migration stays small:
 
 ## 8. Authentication & authorization
 
-Sessions are decided in [ADR-006](adr/006-session-authentication.md), roles and authorization in [ADR-007](adr/007-roles-and-authorization.md).
+Sessions: [ADR-006](adr/006-session-authentication.md). Roles and authorization: [ADR-007](adr/007-roles-and-authorization.md).
 
 ```mermaid
 sequenceDiagram
@@ -426,7 +426,7 @@ Events only carry IDs. Data is always fetched through the normal endpoints, whic
 
 ## 10. Deployment view
 
-Decided in [ADR-008](adr/008-docker-deployment.md).
+See [ADR-008](adr/008-docker-deployment.md).
 
 ```mermaid
 flowchart LR
