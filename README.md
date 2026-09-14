@@ -1,0 +1,26 @@
+# Stubbi
+
+**Stubbi** is a web-based ticket management system for organizing, tracking and resolving user support requests. It supports creating, assigning, tracking and resolving tickets, and different user roles have appropriate access and functionality.
+
+It is being built as a diploma thesis project.
+
+## Status
+
+📋 **Planning phase.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [Vision & features](docs/vision-and-features.md) | The idea, user roles, ticket lifecycle, feature catalogue, permissions |
+| [Architecture](docs/architecture.md) | Architectural style, tech stack, system and module diagrams, domain model, auth, deployment |
+| [Roadmap](docs/roadmap.md) | Step-by-step implementation plan with status |
+| [Development workflow](docs/development-workflow.md) | Branching, commits, PRs, Definition of Done, use of AI agents and skills |
+
+## Tech stack (proposed)
+
+React + Vite · NestJS · PostgreSQL + Prisma · TypeScript throughout · Docker Compose · GitHub Actions
+
+## Getting started
+
+Setup instructions arrive with the project boilerplate in [Roadmap Step 2](docs/roadmap.md#step-2--boilerplate).
