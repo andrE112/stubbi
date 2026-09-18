@@ -444,7 +444,9 @@ Tables are added step by step, so each migration stays small:
 
 ## 8. Authentication & authorization
 
-Sessions: [ADR-006](adr/006-session-authentication.md). Roles and authorization: [ADR-007](adr/007-roles-and-authorization.md).
+Sessions: [ADR-006](adr/006-authentication.md). Roles and authorization: [ADR-007](adr/007-roles-and-authorization.md).
+
+> **Proposal pending (2026-09-18):** ADR-006 has been reopened to replace server-side sessions with **JWT access tokens and rotating refresh tokens**. This section, the `Session` table in §7 and the dependency table (`jose`) will be updated if the author accepts it. Until then, the design below is the accepted one.
 
 ```mermaid
 sequenceDiagram
