@@ -29,7 +29,7 @@ flowchart TB
 |---|---|---|---|
 | 0 | Planning & docs | Working rules, vision, target architecture, this roadmap | ✅ |
 | 1 | Tech stack & architecture | Confirmed stack, ADRs, roles, lifecycle, domain model, API conventions | ✅ |
-| 2 | Boilerplate | Running monorepo (frontend + backend + database), CI green | ⬜ |
+| 2 | Boilerplate | Running monorepo (frontend + backend + database), CI green | ✅ |
 | 3 | Authentication & authorization | Login/logout, sessions, forced password change, role checks | ⬜ |
 | 4 | Users & categories | Admin manages accounts and categories | ⬜ |
 | 5 | Core ticket management | Full ticket lifecycle end to end | ⬜ |
@@ -89,21 +89,22 @@ flowchart TB
 
 **Starts when:** ADRs 001–005 and 008 are accepted.
 
-- [ ] Install Node.js 24.21.0 LTS on the laptop (npm comes with it)
-- [ ] **Spike:** confirm that Prisma 7's generated client runs under Node.js type stripping; if not, fall back to `tsx` and write an ADR
-- [ ] Root: `package.json` with workspaces, `tsconfig.base.json` (`strict`, `erasableSyntaxOnly`), ESLint + Prettier, `.editorconfig`, `.gitattributes` (LF line endings), `.gitignore`, `.nvmrc`, root scripts (`lint`, `typecheck`, `test`)
-- [ ] `shared/`: enums (roles, statuses, priorities) and a first Zod schema, imported by both apps
-- [ ] `backend/`: Express app with `helmet`, JSON parsing, request logger, error handler; config validated from `.env`; Prisma 7 set up with an initial migration; `GET /api/health` that checks the database
-- [ ] `frontend/`: Vite + React 19.3 + React Router data mode; SCSS set up with `sass` (global styles, design tokens, breakpoints and mixins); first own components (Button, Page layout); app shell with header and navigation; 404 page; home page showing the API health status; Vite proxy for `/api`
-- [ ] `compose.yaml` with PostgreSQL 18 (and a test database)
-- [ ] Dockerfiles for backend and frontend (multi-stage) and a first `compose.prod.yaml`
-- [ ] Tests: one backend integration test, one frontend component test, Playwright set up with one smoke test
-- [ ] GitHub Actions: install → lint → typecheck → test on every PR
-- [ ] `.env.example` files and a *Getting started* section in `README.md`
-- [ ] PR template in `.github/pull_request_template.md`
+- [x] Install Node.js 24.21.0 LTS on the laptop (npm comes with it)
+- [x] **Spike:** confirm that Prisma 7's generated client runs under Node.js type stripping; if not, fall back to `tsx` and write an ADR. **Result:** it works (generator options `moduleFormat = "esm"`, `importFileExtension = "ts"`), so no `tsx` and no new ADR
+- [x] Root: `package.json` with workspaces, `tsconfig.base.json` (`strict`, `erasableSyntaxOnly`), ESLint + Prettier, `.editorconfig`, `.gitattributes` (LF line endings), `.gitignore`, `.nvmrc`, root scripts (`lint`, `typecheck`, `test`)
+- [x] `shared/`: enums (roles, statuses, priorities) and a first Zod schema, imported by both apps
+- [x] `backend/`: Express app with `helmet`, JSON parsing, request logger, error handler; config validated from `.env`; Prisma 7 client generated and connected (the first migration comes with the `User` model in Step 3, because Prisma creates no migration for an empty schema); `GET /api/health` that checks the database
+- [x] `frontend/`: Vite + React 19.3 + React Router data mode; SCSS set up with `sass` (global styles, design tokens, breakpoints and mixins); first own components (Button, Page layout); app shell with header and navigation; 404 page; home page showing the API health status; Vite proxy for `/api`
+- [x] `compose.yaml` with PostgreSQL 18 (and a test database)
+- [x] Dockerfiles for backend and frontend (multi-stage) and a first `compose.prod.yaml`
+- [x] Tests: backend integration tests (health, 404, invalid/oversized JSON), frontend component and API-client tests, shared schema tests, Playwright smoke tests (18 unit/integration tests + 2 E2E)
+- [x] GitHub Actions: install → format check → lint → typecheck → test (PostgreSQL service) → build on every PR
+- [x] `.env.example` files and a *Getting started* section in `README.md`
+- [x] PR template in `.github/pull_request_template.md`
 
 **Agents & skills:** the first good fit for parallel subagents. After the root workspace and `shared/` are committed, one agent scaffolds `backend/` and another `frontend/` in separate worktrees; the main session does Docker and CI and then integrates. Finish with `/run` to confirm everything boots and `/code-review`.
 **Done when:** with `docker compose up` plus the dev servers, the browser shows "API healthy" read through the database; `compose.prod.yaml` also starts the app; CI is green on the PR.
+**How it went:** the backend and frontend were built by two parallel subagents in separate worktrees, after the root workspace, pinned dependencies and `shared/` were committed. The main session did Docker, CI and E2E, then integrated both, verified the app in a browser and the Docker demo, and ran `/code-review` (4 findings, all fixed).
 
 ---
 

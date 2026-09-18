@@ -59,7 +59,7 @@ Every package in the project must appear here with its reason ([ADR-002](adr/002
 |---|---|---|---|
 | frontend | `react`, `react-dom` | UI library chosen by the author | 2 |
 | frontend | `react-router` | URL routing, plus loaders/actions that load data and handle form submissions | 2 |
-| shared | `zod` | Validation schemas and types used by both frontend and backend | 2 |
+| shared, backend | `zod` | Validation schemas and types used by both frontend and backend; the backend also validates its configuration | 2 |
 | backend | `express` | HTTP server framework | 2 |
 | backend | `@prisma/client`, `@prisma/adapter-pg`, `pg` | Prisma 7 query client and its PostgreSQL driver | 2 |
 | backend | `helmet` | Sets secure HTTP response headers | 2 |
@@ -79,29 +79,50 @@ Charts for dashboards (Step 8) start as own SVG components. A chart library is a
 | `sass` | Compiles SCSS to CSS during development and build (official Dart Sass; the browser only receives CSS) |
 | `prisma` | CLI for migrations, client generation and Prisma Studio |
 | `vitest` | Test runner for all three workspaces |
-| `@testing-library/react`, `jsdom` | Rendering React components in tests |
+| `@testing-library/react`, `@testing-library/dom`, `jsdom` | Rendering React components in tests (`@testing-library/dom` is a required peer of the React package) |
 | `@playwright/test` | End-to-end browser tests |
-| `eslint`, `typescript-eslint`, `eslint-plugin-react-hooks`, `prettier` | Linting and formatting |
+| `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `prettier` | Linting and formatting (`@eslint/js` holds ESLint's own recommended rules) |
 | `@types/node`, `@types/express`, `@types/cookie-parser`, `@types/react`, `@types/react-dom` | Type definitions |
 
 **Built-ins used instead of packages:** `fetch`, `node:crypto` (Argon2id, random tokens, SHA-256), Node.js `--env-file`, `node:events` (`EventEmitter`), `EventSource`, `<dialog>`, `Intl`.
+
+**Version pinning and install scripts:**
+- `.npmrc` sets `save-exact=true`, so `package.json` records exact versions and every upgrade is a deliberate change. `engine-strict=true` refuses installs on the wrong Node.js version.
+- npm 11 only runs a package's install scripts once they're approved in the root `package.json` `allowScripts` field:
+  - Approved: `prisma` and `@prisma/engines`, which set up Prisma's migration engine.
+  - Denied: `@parcel/watcher`, an optional native file watcher bundled with Sass that Vite doesn't need.
+
+**Known advisories (checked 2026-09-18):** `npm audit` reports 4 high-severity advisories, all inside the **Prisma CLI** (`prisma` 7.10). They come from its bundled `mysql2` driver, which Stubbi never uses because it runs on PostgreSQL, and from `deepmerge-ts`, which merges Prisma's own config files. Neither is reachable from user input or the running API. npm's only offered fix is a downgrade to Prisma 6, so the advisories are accepted and rechecked when Prisma 7 updates, and at the latest in Step 10.
 
 ## 4. Repository layout
 
 ```text
 stubbi/
-├── package.json              # npm workspaces + root scripts
-├── tsconfig.base.json
-├── eslint.config.js
-├── compose.yaml              # development: PostgreSQL, Mailpit
-├── compose.prod.yaml         # laptop demo: whole app
+├── package.json              # npm workspaces, root scripts, allowScripts
+├── package-lock.json         # exact dependency tree, committed
+├── .npmrc  .nvmrc            # exact versions; Node.js 24.21.0
+├── tsconfig.base.json        # strict TypeScript settings shared by all workspaces
+├── eslint.config.js  .prettierrc.json
+├── compose.yaml              # development: PostgreSQL (Mailpit from Step 7)
+├── compose.prod.yaml         # laptop demo: whole app on http://localhost:8080
+├── playwright.config.ts      # end-to-end test setup
+├── .github/                  # CI workflow, PR template
+├── docker/
+│   ├── backend.Dockerfile    # multi-stage: install + Prisma generate → runtime
+│   ├── frontend.Dockerfile   # multi-stage: Vite build → nginx
+│   ├── nginx.conf            # serves the app, proxies /api to the backend
+│   └── postgres/init/        # creates the stubbi_test database
+├── e2e/                      # Playwright tests
 ├── shared/
 │   └── src/
 │       ├── index.ts
 │       ├── enums.ts          # roles, ticket statuses, priorities
-│       └── schemas/          # Zod schemas per resource: auth.ts, tickets.ts, users.ts …
+│       ├── errors.ts         # API error codes and error response shape
+│       ├── health.ts         # GET /api/health response
+│       └── …                 # one file per resource as features arrive: auth.ts, tickets.ts …
 ├── backend/
-│   ├── prisma.config.ts
+│   ├── prisma.config.ts      # Prisma CLI settings (loads backend/.env)
+│   ├── vitest.config.ts      # tests run against the stubbi_test database
 │   ├── prisma/
 │   │   ├── schema.prisma     # database models
 │   │   ├── migrations/       # generated SQL, committed
@@ -111,9 +132,11 @@ stubbi/
 │       ├── app.ts            # creates the Express app: middleware + routes
 │       ├── config.ts         # reads and validates environment variables
 │       ├── db.ts             # the Prisma client instance
+│       ├── generated/prisma/ # Prisma client code (generated, git-ignored)
 │       ├── lib/              # errors, password hashing, logger, event bus
 │       ├── middleware/       # requireAuth, requireRole, validate, originCheck, errorHandler
 │       └── modules/
+│           ├── health/       # GET /api/health (Step 2)
 │           ├── auth/         # auth.routes.ts, auth.service.ts, auth.test.ts
 │           ├── users/
 │           ├── categories/
@@ -125,7 +148,8 @@ stubbi/
 │           └── reports/
 ├── frontend/
 │   ├── index.html
-│   ├── vite.config.ts
+│   ├── vite.config.ts        # dev server (proxies /api) and production build
+│   ├── vitest.config.ts      # component tests in jsdom
 │   └── src/
 │       ├── main.tsx          # renders the app
 │       ├── router.tsx        # all routes with their loaders and actions
@@ -137,6 +161,8 @@ stubbi/
 │       └── styles/           # global SCSS, design tokens, mixins
 └── docs/
 ```
+
+The tree shows the target layout; folders for later features appear in the step that builds them. **After Step 2** the code contains the `health` module, the backend `lib/` (errors, logger) and `middleware/` (request logger, error handler), and in the frontend: `api/` (client, health), components `Button`, `Badge`, `PageLoader`, the `AppLayout` shell and the home, not-found and error pages.
 
 ## 5. Backend
 
@@ -473,14 +499,14 @@ flowchart LR
 
     subgraph compose["compose.prod.yaml"]
         frontend["frontend<br/>nginx: built React app, proxies /api"]
-        backend["backend<br/>node src/server.ts, runs migrations on start"]
+        backend["backend<br/>runs migrations, then node src/server.ts"]
         db[("db<br/>PostgreSQL 18")]
         mailpit["mailpit<br/>web UI shows sent emails"]
         pgdata[("volume pgdata")]
         uploads[("volume uploads")]
     end
 
-    browser -->|"http://localhost"| frontend
+    browser -->|"http://localhost:8080"| frontend
     frontend -->|"/api"| backend
     backend --> db
     backend --> mailpit
