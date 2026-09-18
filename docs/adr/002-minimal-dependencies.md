@@ -1,8 +1,8 @@
 # ADR-002: Minimal-dependency policy and own UI components
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Proposed on:** 2026-09-15
-- **Decided on:** —
+- **Decided on:** 2026-09-18
 - **Revised:** 2026-09-18: styling changed from plain CSS Modules to SCSS Modules at the author's request
 
 ## Context

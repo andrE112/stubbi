@@ -1,6 +1,6 @@
 # Stubbi — Vision & Features
 
-> **Status: Step 1** (2026-09-15). Based on the author's answers in §9. The follow-up decisions listed in §9 and the related ADRs await the author's review. Each feature is still specified in detail by the author before it is built, and this file is updated then.
+> **Status: confirmed in Step 1.** Based on the author's answers in §9 (2026-09-15); the related ADRs were accepted on 2026-09-18. Each feature is still specified in detail by the author before it is built, and this file is updated then.
 
 ## 1. The idea
 
@@ -195,7 +195,7 @@ Answers from the author (2026-09-15) to the questions raised in Step 0:
 | 6 | Web only or also email-to-ticket? | Web only |
 | 7 | Where does the app run for the defence? | On the author's laptop with Docker Compose |
 
-Follow-up decisions made in Step 1 for simplicity, open to change during review:
+Follow-up decisions made in Step 1 for simplicity, accepted by the author together with the ADRs (2026-09-18):
 
 - **No teams/queues.** With one organisation and one Support role, every Support user sees all tickets. Teams can come back as a Step 9 candidate if needed.
 - **Five statuses** instead of six: the draft's *Open* status was dropped, because being assigned is already shown by the assignee field.

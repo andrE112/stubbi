@@ -1,6 +1,6 @@
 # Stubbi — Architecture
 
-> **Status: proposed in Step 1** (2026-09-15), pending the author's review of the [ADRs](adr/README.md). Each decision's reasoning is in its ADR, and a rejected ADR changes this document. No application code exists yet. From Step 2 on, this document must describe the code as it actually is.
+> **Status: decided in Step 1.** All [ADRs](adr/README.md) were accepted by the author on 2026-09-18; each one explains the reasoning behind its decision. From Step 2 on, this document must describe the code as it actually is.
 
 ## 1. Architectural style
 
