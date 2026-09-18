@@ -3,6 +3,7 @@
 - **Status:** Proposed
 - **Proposed on:** 2026-09-15
 - **Decided on:** —
+- **Revised:** 2026-09-18: styling changed to SCSS at the author's request
 
 ## Context
 
@@ -22,7 +23,7 @@ Versions were checked against npm, nodejs.org and postgresql.org on 2026-09-15.
 | UI library | React + React DOM | **19.3** |
 | Frontend build & dev server | Vite + `@vitejs/plugin-react` | 8.x / 6.x |
 | Routing & data loading | React Router, *data mode* (`createBrowserRouter`, loaders, actions) | 8.x |
-| Styling | CSS Modules + CSS custom properties (built into Vite) | — |
+| Styling | SCSS Modules compiled by Dart Sass (`sass`), design tokens as CSS custom properties | 1.x |
 | Shared validation | Zod | 4.x |
 | Backend runtime | Node.js | **24.21.0 LTS** |
 | Backend framework | Express | 5.x |

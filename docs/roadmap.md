@@ -94,7 +94,7 @@ flowchart TB
 - [ ] Root: `package.json` with workspaces, `tsconfig.base.json` (`strict`, `erasableSyntaxOnly`), ESLint + Prettier, `.editorconfig`, `.gitattributes` (LF line endings), `.gitignore`, `.nvmrc`, root scripts (`lint`, `typecheck`, `test`)
 - [ ] `shared/`: enums (roles, statuses, priorities) and a first Zod schema, imported by both apps
 - [ ] `backend/`: Express app with `helmet`, JSON parsing, request logger, error handler; config validated from `.env`; Prisma 7 set up with an initial migration; `GET /api/health` that checks the database
-- [ ] `frontend/`: Vite + React 19.3 + React Router data mode; design tokens and base CSS; first own components (Button, Page layout); app shell with header and navigation; 404 page; home page showing the API health status; Vite proxy for `/api`
+- [ ] `frontend/`: Vite + React 19.3 + React Router data mode; SCSS set up with `sass` (global styles, design tokens, breakpoints and mixins); first own components (Button, Page layout); app shell with header and navigation; 404 page; home page showing the API health status; Vite proxy for `/api`
 - [ ] `compose.yaml` with PostgreSQL 18 (and a test database)
 - [ ] Dockerfiles for backend and frontend (multi-stage) and a first `compose.prod.yaml`
 - [ ] Tests: one backend integration test, one frontend component test, Playwright set up with one smoke test
