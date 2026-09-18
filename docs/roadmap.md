@@ -110,7 +110,9 @@ flowchart TB
 
 ## Step 3 — Authentication & authorization
 
-**Goal:** secure access, where every role sees only what it's allowed to ([ADR-006](adr/006-session-authentication.md), [ADR-007](adr/007-roles-and-authorization.md)).
+**Goal:** secure access, where every role sees only what it's allowed to ([ADR-006](adr/006-authentication.md), [ADR-007](adr/007-roles-and-authorization.md)).
+
+**Starts when:** the author has decided on the reopened ADR-006 (JWT access tokens with rotating refresh tokens, or the earlier session design). The tasks below are written for sessions and are adjusted to the accepted design before implementation.
 
 - [ ] Prisma models `User` and `Session`; seed script with an initial admin and one demo user per role
 - [ ] Password hashing with Argon2id (`node:crypto`) in `lib/password.ts`

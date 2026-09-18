@@ -107,7 +107,7 @@ Every error uses the same shape:
 
 | Topic | Convention |
 |---|---|
-| Session | httpOnly cookie `stubbi_session` set by `POST /api/auth/login`; see [ADR-006](adr/006-session-authentication.md) |
+| Session | httpOnly cookie `stubbi_session` set by `POST /api/auth/login`; see [ADR-006](adr/006-authentication.md). **Proposal pending:** ADR-006 is reopened to use a Bearer JWT access token plus a rotating refresh-token cookie instead; this table changes if it is accepted |
 | Cookie flags | `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` whenever served over HTTPS |
 | CSRF protection | State-changing requests (`POST`, `PATCH`, `DELETE`) must be JSON or multipart and pass an `Origin` check against the app's own origin |
 | Current user | `GET /api/auth/me` returns the logged-in user or `401` |
