@@ -29,11 +29,11 @@ Each ADR is one decision per file, named `NNN-short-title.md`.
 
 | ADR | Decision | Status |
 |---|---|---|
-| [001](001-technology-stack.md) | Technology stack | Proposed |
-| [002](002-minimal-dependencies.md) | Minimal-dependency policy and own UI components | Proposed |
-| [003](003-monorepo-structure.md) | Monorepo with npm workspaces: `frontend`, `backend`, `shared` | Proposed |
-| [004](004-modular-monolith.md) | Modular monolith with a simple layered backend | Proposed |
-| [005](005-prisma-postgresql.md) | Prisma ORM with PostgreSQL | Proposed |
-| [006](006-session-authentication.md) | Session-based authentication with httpOnly cookies | Proposed |
-| [007](007-roles-and-authorization.md) | Three roles, admin-created accounts, authorization in the API | Proposed |
-| [008](008-docker-deployment.md) | Docker Compose for development and the laptop demo | Proposed |
+| [001](001-technology-stack.md) | Technology stack | Accepted |
+| [002](002-minimal-dependencies.md) | Minimal-dependency policy and own UI components | Accepted |
+| [003](003-monorepo-structure.md) | Monorepo with npm workspaces: `frontend`, `backend`, `shared` | Accepted |
+| [004](004-modular-monolith.md) | Modular monolith with a simple layered backend | Accepted |
+| [005](005-prisma-postgresql.md) | Prisma ORM with PostgreSQL | Accepted |
+| [006](006-session-authentication.md) | Session-based authentication with httpOnly cookies | Accepted |
+| [007](007-roles-and-authorization.md) | Three roles, admin-created accounts, authorization in the API | Accepted |
+| [008](008-docker-deployment.md) | Docker Compose for development and the laptop demo | Accepted |

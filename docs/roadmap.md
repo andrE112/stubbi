@@ -28,7 +28,7 @@ flowchart TB
 | Step | Name | Outcome | Status |
 |---|---|---|---|
 | 0 | Planning & docs | Working rules, vision, target architecture, this roadmap | ✅ |
-| 1 | Tech stack & architecture | Confirmed stack, ADRs, roles, lifecycle, domain model, API conventions | 🟨 |
+| 1 | Tech stack & architecture | Confirmed stack, ADRs, roles, lifecycle, domain model, API conventions | ✅ |
 | 2 | Boilerplate | Running monorepo (frontend + backend + database), CI green | ⬜ |
 | 3 | Authentication & authorization | Login/logout, sessions, forced password change, role checks | ⬜ |
 | 4 | Users & categories | Admin manages accounts and categories | ⬜ |
@@ -68,7 +68,7 @@ flowchart TB
 - [x] Author answers the [open questions](vision-and-features.md#9-decisions-log)
 - [x] Confirm the tech stack: React 19.3, Node.js 24.21.0 LTS, PostgreSQL, Docker, TypeScript ([ADR-001](adr/001-technology-stack.md))
 - [x] Create `docs/adr/` with a template and ADRs 001–008 (status: Proposed)
-- [ ] Author reviews ADRs 001–008 and accepts or rejects each one
+- [x] Author reviews ADRs 001–008 and accepts or rejects each one: all accepted on 2026-09-18
 - [x] Confirm roles (Requester, Support, Admin) and the permissions matrix
 - [x] Define the ticket lifecycle: statuses, transitions, who may perform each one
 - [x] Define the simple SLA

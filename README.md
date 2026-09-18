@@ -6,7 +6,7 @@ It is being built as a diploma thesis project.
 
 ## Status
 
-📐 **Architecture proposed; architecture decisions (ADRs) are awaiting the author's review.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
+📐 **Architecture decided (all ADRs accepted); project boilerplate (Step 2) is next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
 
 ## Documentation
 

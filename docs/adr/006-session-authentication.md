@@ -1,8 +1,8 @@
 # ADR-006: Session-based authentication with httpOnly cookies
 
-- **Status:** Proposed. Would replace the JWT access/refresh-token idea from Step 0.
+- **Status:** Accepted. Replaces the JWT access/refresh-token idea from Step 0.
 - **Proposed on:** 2026-09-15
-- **Decided on:** —
+- **Decided on:** 2026-09-18
 
 ## Context
 
