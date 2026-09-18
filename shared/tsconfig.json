@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    // Strictest resolution, so the code works in both Node.js and Vite.
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2024"],
+    // No Node.js or DOM types: shared code must run in both environments.
+    "types": []
+  },
+  "include": ["src"]
+}

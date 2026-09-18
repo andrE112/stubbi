@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+package-lock.json
+backend/src/generated/
+backend/prisma/migrations/
+test-results/
+playwright-report/
+# Documentation is formatted by hand (tables and Mermaid diagrams).
+*.md
+.claude/

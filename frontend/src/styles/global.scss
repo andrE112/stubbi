@@ -1,0 +1,46 @@
+// Imported once in main.tsx. Loads the design tokens, then a small reset
+// and base element styles that apply to the whole app.
+@use './tokens';
+@use './mixins';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-family);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text);
+  background: var(--color-surface-muted);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0 0 var(--space-4);
+}
+
+a {
+  color: var(--color-primary);
+}
+
+button {
+  font: inherit;
+}
+
+// A clear outline for keyboard users, everywhere in the app, without
+// showing it for mouse clicks (`:focus-visible` skips those automatically).
+:focus-visible {
+  @include mixins.focus-ring;
+}

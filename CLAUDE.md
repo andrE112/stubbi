@@ -29,9 +29,20 @@ The author is **new to React and Node.js**.
 - **Own UI components.** No component kits or CSS frameworks. Style with **SCSS**: one `*.module.scss` per component, design tokens as CSS custom properties, Sass `@use`/`@forward` (never `@import`). Rules in `docs/architecture.md` §6 *Styling*.
 - Stack: React 19.3 + Vite + SCSS, Node.js 24.21.0 LTS + Express 5, PostgreSQL 18 + Prisma, TypeScript everywhere, npm workspaces (`frontend/`, `backend/`, `shared/`), Docker Compose.
 
+## Commands
+
+- Setup: `npm install`, copy `backend/.env.example` → `backend/.env`, start Docker Desktop, `npm run db:up`.
+- Run: `npm run dev:backend` (port 3000) and `npm run dev:frontend` (port 5173, proxies `/api`).
+- Before every PR: `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and `npm run test:e2e` when UI or API behaviour changed.
+- Database: `npm run db:migrate -w @stubbi/backend -- --name <change>` after editing `schema.prisma`.
+- Demo: `docker compose -f compose.prod.yaml up --build -d` → http://localhost:8080.
+- Never add a dependency without ADR-002's checks; npm install scripts need an `allowScripts` entry in the root `package.json`.
+- `npm audit` should report 0 vulnerabilities. Never run `npm audit fix --force` (it downgrades major versions, e.g. Prisma 7 → 6); fix transitive advisories with root `overrides` instead, as documented in `docs/architecture.md` §3.
+
 ## Conventions
 
 - Conventional Commits (`feat(tickets): …`, `fix(auth): …`, `docs: …`). End commit messages with the Co-Authored-By trailer.
 - PR title in Conventional Commit style; PR body uses the template in `docs/development-workflow.md`.
 - GitHub CLI is at `C:\Program Files\GitHub CLI\gh.exe` (may not be on PATH). If it's unavailable, push the branch and give the author the compare link: `https://github.com/andrE112/stubbi/compare/main...<branch>?expand=1`.
 - Platform: Windows 11 dev machine; Docker is available. Keep scripts cross-platform (no bash-only npm scripts).
+- **The author works in this same folder**, often with dev servers running. Never `git switch` it away from the branch under test: create other branches in a separate worktree (`git worktree add .claude/worktrees/<name> -b <branch> origin/main`), and never stop the author's dev servers.

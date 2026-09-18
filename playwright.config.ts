@@ -1,0 +1,35 @@
+// End-to-end tests: a real browser against the running app (docs/architecture.md §11).
+// Locally: needs the development database (`npm run db:up`), then `npm run test:e2e`.
+// In CI (GitHub Actions `e2e` job) the database is a service container.
+import { defineConfig, devices } from '@playwright/test';
+
+export default defineConfig({
+  testDir: 'e2e',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  // One browser at a time in CI keeps the shared dev servers and database predictable.
+  workers: process.env.CI ? 1 : undefined,
+  // In CI, also write an HTML report; the workflow uploads it when a test fails.
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    baseURL: 'http://localhost:5173',
+    trace: 'retain-on-failure',
+  },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // Start the backend and frontend dev servers, or reuse ones that are already running.
+  webServer: [
+    {
+      command: 'npm run dev:backend',
+      url: 'http://localhost:3000/api/health',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      command: 'npm run dev:frontend',
+      url: 'http://localhost:5173',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+  ],
+});
