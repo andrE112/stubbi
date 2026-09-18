@@ -59,6 +59,21 @@ Branch names are lowercase kebab-case after the prefix.
 - Merge strategy: **squash merge**, so `main` gets one clean commit per PR
 - The author reviews and merges
 
+**After a PR is merged, its branch is deleted:**
+
+- **On GitHub:** automatically. The repository setting *Automatically delete head branches* is enabled (since 2026-09-18). Open PRs that were based on the deleted branch are retargeted to `main` by GitHub.
+- **Locally:** Claude cleans up as soon as it notices the merge:
+
+  ```bash
+  git switch main
+  git pull
+  git branch -d <merged-branch>
+  git fetch --prune
+  ```
+
+  `git branch -d` refuses to delete a branch with unmerged work, so nothing is lost by accident.
+- Unmerged branches are only deleted when the author asks for it.
+
 PR description template:
 
 ```markdown
