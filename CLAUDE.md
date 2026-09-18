@@ -26,8 +26,8 @@ The author is **new to React and Node.js**.
 
 - **Keep it simple.** Choose the most straightforward solution. No clever abstractions, no patterns the current feature doesn't need. When introducing a new concept, add a short comment or PR note explaining it.
 - **Minimal dependencies** ([ADR-002](docs/adr/002-minimal-dependencies.md)): only add a package when it's necessary, large and well maintained, and listed with its reason in `docs/architecture.md` §3. Prefer Node.js, browser and React built-ins.
-- **Own UI components.** No component kits or CSS frameworks; use CSS Modules and CSS custom properties.
-- Stack: React 19.3 + Vite, Node.js 24.21.0 LTS + Express 5, PostgreSQL 18 + Prisma, TypeScript everywhere, npm workspaces (`frontend/`, `backend/`, `shared/`), Docker Compose.
+- **Own UI components.** No component kits or CSS frameworks. Style with **SCSS**: one `*.module.scss` per component, design tokens as CSS custom properties, Sass `@use`/`@forward` (never `@import`). Rules in `docs/architecture.md` §6 *Styling*.
+- Stack: React 19.3 + Vite + SCSS, Node.js 24.21.0 LTS + Express 5, PostgreSQL 18 + Prisma, TypeScript everywhere, npm workspaces (`frontend/`, `backend/`, `shared/`), Docker Compose.
 
 ## Conventions
 

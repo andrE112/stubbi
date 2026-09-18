@@ -3,6 +3,7 @@
 - **Status:** Proposed
 - **Proposed on:** 2026-09-15
 - **Decided on:** —
+- **Revised:** 2026-09-18: styling changed from plain CSS Modules to SCSS Modules at the author's request
 
 ## Context
 
@@ -23,7 +24,8 @@
 
 - No component libraries (MUI, Ant Design, shadcn/ui, …) and no CSS frameworks (Tailwind, Bootstrap, …).
 - Own components live in `frontend/src/components/` (Button, TextField, Select, Table, Badge, Dialog, …).
-- Styling uses **CSS Modules** and **CSS custom properties** for design tokens (colours, spacing, fonts). Both are built into Vite, so no extra dependency is needed.
+- Styling uses **SCSS** (Sass) at the author's request. Each component gets its own **SCSS Module** (`Button.module.scss`), so class names are scoped to that component. Vite compiles SCSS with the official Dart Sass package `sass`. It's a development-only dependency: the browser receives plain CSS.
+- Design tokens (colours, spacing, fonts, radii) are **CSS custom properties**, defined in SCSS. They can change at runtime (e.g. a dark theme) and are visible in the browser's dev tools. SCSS variables are used only for build-time values such as breakpoints.
 - Fonts and icons are bundled locally (system font stack, inline SVG icons), so the app works offline.
 
 **Prefer built-ins:**
@@ -48,13 +50,15 @@ Development-only tools (TypeScript, Vite, ESLint, Prettier, Vitest, Playwright, 
 - ✅ The app keeps working offline for the laptop demo.
 - ❌ UI components take longer to build than using a kit, and accessibility (focus handling, ARIA) is our responsibility.
 - ❌ Some conveniences, like a form library or a data-fetching cache, are missing, so a little more code is written by hand.
+- ❌ SCSS adds one development dependency (`sass`) and a small extra syntax to learn on top of CSS.
 
 ## Alternatives considered
 
 | Alternative | Why it was not chosen |
 |---|---|
 | Component kit (MUI, shadcn/ui) | The author wants own components; a kit adds large dependencies and hides how components work |
-| Tailwind CSS | Another tool and syntax to learn; CSS Modules are enough and built into Vite |
+| Tailwind CSS | Utility classes in the markup instead of stylesheets; the author prefers writing SCSS |
+| Plain CSS Modules | The first proposal (no extra dependency). The author chose SCSS for nesting, mixins and partials |
 | TanStack Query for data fetching | Useful, but React Router's loaders and actions already cover loading, mutations and revalidation |
 | React Hook Form | Not needed for forms of this size; plain React state is simpler to learn |
 | Socket.IO for realtime | Stubbi only pushes updates from server to browser, which Server-Sent Events handle without any library |

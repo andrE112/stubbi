@@ -42,7 +42,7 @@ See [ADR-001](adr/001-technology-stack.md).
 | Layer | Technology |
 |---|---|
 | Language | TypeScript 5.9 (strict, erasable syntax only) |
-| Frontend | React 19.3, Vite 8, React Router 8 (data mode), CSS Modules |
+| Frontend | React 19.3, Vite 8, React Router 8 (data mode), SCSS Modules (Dart Sass) |
 | Shared | Zod 4 |
 | Backend | Node.js 24.21.0 LTS (runs `.ts` directly), Express 5 |
 | Database | PostgreSQL 18, Prisma 7 |
@@ -76,6 +76,7 @@ Charts for dashboards (Step 8) start as own SVG components. A chart library is a
 |---|---|
 | `typescript` | Type checking with `tsc --noEmit` |
 | `vite`, `@vitejs/plugin-react` | Frontend dev server with hot reload, and the production build |
+| `sass` | Compiles SCSS to CSS during development and build (official Dart Sass; the browser only receives CSS) |
 | `prisma` | CLI for migrations, client generation and Prisma Studio |
 | `vitest` | Test runner for all three workspaces |
 | `@testing-library/react`, `jsdom` | Rendering React components in tests |
@@ -133,7 +134,7 @@ stubbi/
 │       ├── components/       # own UI components: Button, TextField, Table, Dialog …
 │       ├── layouts/          # app shell: header, navigation
 │       ├── pages/            # login/, tickets/, admin/, dashboard/ …
-│       └── styles/           # global CSS and design tokens
+│       └── styles/           # global SCSS, design tokens, mixins
 └── docs/
 ```
 
@@ -225,7 +226,7 @@ flowchart TB
     router["router.tsx<br/>routes with loaders and actions"]
     protected["Protected layout<br/>loader checks the current user and role"]
     pages["Pages<br/>tickets, admin, dashboard"]
-    components["Own components<br/>CSS Modules + design tokens"]
+    components["Own components<br/>SCSS Modules + design tokens"]
     api["api/<br/>fetch wrapper per resource"]
     live["Live updates<br/>EventSource"]
     backend["Backend /api"]
@@ -244,10 +245,48 @@ flowchart TB
   - After an action, React Router re-runs the loaders, so pages always show fresh data without a separate cache library.
 - **Filters and pagination live in the URL** (`/tickets?status=NEW&page=2`), so reloading or sharing a link keeps them.
 - **Protected routes.** A layout loader calls `GET /api/auth/me`. It redirects to `/login` when there's no session, to `/change-password` when that's required, and shows a *Forbidden* page when the role doesn't match.
-- **Own components** in `components/`, each a `.tsx` file plus a `.module.css` file. Design tokens (colours, spacing, radii, font sizes) are CSS custom properties in `styles/tokens.css`.
+- **Own components** in `components/`, each a `.tsx` file plus a `.module.scss` file (see *Styling* below).
 - **Forms** use plain `<form>` elements handled by route actions, with the shared Zod schemas giving field errors.
 - **Live updates:** one `EventSource` connection per logged-in user. When an event arrives, the app calls `revalidate()` and the current page's loader fetches fresh data.
 - **Global state** is limited to the current user, stored in React context.
+
+### Styling (SCSS)
+
+```text
+frontend/src/
+├── styles/
+│   ├── global.scss        # imported once in main.tsx: resets, base element styles, loads the tokens
+│   ├── _tokens.scss       # design tokens as CSS custom properties on :root
+│   ├── _breakpoints.scss  # breakpoint values and a media-query mixin
+│   └── _mixins.scss       # reusable snippets: focus ring, visually hidden, text truncation
+└── components/
+    └── Button/
+        ├── Button.tsx
+        └── Button.module.scss   # styles scoped to this component
+```
+
+```scss
+// Button.module.scss: a component style using the shared helpers
+@use '../../styles/mixins';
+
+.button {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+
+  &:hover { background: var(--color-primary-hover); }
+  &:focus-visible { @include mixins.focus-ring; }
+}
+```
+
+Rules:
+
+- **Component styles** go in a `*.module.scss` next to the component. Vite turns class names into unique ones, so styles never leak between components.
+- **Colours, spacing, font sizes and radii are CSS custom properties** (`var(--color-primary)`), defined in `_tokens.scss`. They work at runtime (e.g. a dark theme later) and show up in browser dev tools. SCSS variables are only for build-time values, such as breakpoints in media queries.
+- **Use the Sass module system:** `@use` and `@forward`, never `@import`. `@import` is deprecated and will be removed from Sass.
+- **Keep nesting to at most three levels**, so selectors stay readable.
+- **No inline styles** in components, except for values computed at runtime (e.g. a chart bar's width).
 
 ## 7. Domain model
 

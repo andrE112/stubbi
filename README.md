@@ -21,7 +21,7 @@ It is being built as a diploma thesis project.
 
 ## Tech stack
 
-React 19.3 + Vite · Node.js 24 LTS + Express 5 · PostgreSQL 18 + Prisma · TypeScript throughout · Docker Compose · GitHub Actions
+React 19.3 + Vite + SCSS · Node.js 24 LTS + Express 5 · PostgreSQL 18 + Prisma · TypeScript throughout · Docker Compose · GitHub Actions
 
 ## Getting started
 
