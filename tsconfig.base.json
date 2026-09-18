@@ -1,0 +1,21 @@
+{
+  // Settings shared by every workspace. Each workspace adds its own module/lib settings.
+  "compilerOptions": {
+    "target": "ES2024",
+    "strict": true,
+    // tsc only type-checks; Node.js (backend) and Vite (frontend) run the TypeScript.
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    // Node.js type stripping only supports syntax that can simply be erased:
+    // no `enum`, no `namespace`, no constructor parameter properties (ADR-001).
+    "erasableSyntaxOnly": true,
+    // Relative imports end in `.ts`, which Node.js needs to find the file.
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "forceConsistentCasingInFileNames": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true
+  }
+}

@@ -1,0 +1,26 @@
+import { z } from 'zod';
+
+// Fixed value lists used by both frontend and backend.
+// They must match the enums in backend/prisma/schema.prisma (ADR-005).
+// Defined as Zod enums instead of TypeScript `enum`, which Node.js type stripping doesn't support.
+
+/** User roles (ADR-007). */
+export const roleSchema = z.enum(['REQUESTER', 'SUPPORT', 'ADMIN']);
+export type Role = z.infer<typeof roleSchema>;
+export const ROLES = roleSchema.options;
+
+/** Ticket lifecycle statuses (docs/vision-and-features.md §5). */
+export const ticketStatusSchema = z.enum([
+  'NEW',
+  'IN_PROGRESS',
+  'WAITING_ON_REQUESTER',
+  'RESOLVED',
+  'CLOSED',
+]);
+export type TicketStatus = z.infer<typeof ticketStatusSchema>;
+export const TICKET_STATUSES = ticketStatusSchema.options;
+
+/** Ticket priorities, lowest to highest. */
+export const ticketPrioritySchema = z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']);
+export type TicketPriority = z.infer<typeof ticketPrioritySchema>;
+export const TICKET_PRIORITIES = ticketPrioritySchema.options;
