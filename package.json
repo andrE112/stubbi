@@ -36,6 +36,10 @@
     "typescript-eslint": "8.70.0",
     "vitest": "5.0.1"
   },
+  "overrides": {
+    "deepmerge-ts": "8.0.2",
+    "mysql2": "3.24.4"
+  },
   "allowScripts": {
     "prisma@7.10.0": true,
     "@prisma/engines@7.10.0": true,

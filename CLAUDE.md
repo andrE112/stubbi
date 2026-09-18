@@ -37,6 +37,7 @@ The author is **new to React and Node.js**.
 - Database: `npm run db:migrate -w @stubbi/backend -- --name <change>` after editing `schema.prisma`.
 - Demo: `docker compose -f compose.prod.yaml up --build -d` → http://localhost:8080.
 - Never add a dependency without ADR-002's checks; npm install scripts need an `allowScripts` entry in the root `package.json`.
+- `npm audit` should report 0 vulnerabilities. Never run `npm audit fix --force` (it downgrades major versions, e.g. Prisma 7 → 6); fix transitive advisories with root `overrides` instead, as documented in `docs/architecture.md` §3.
 
 ## Conventions
 
