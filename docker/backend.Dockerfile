@@ -1,0 +1,35 @@
+# Backend image for the production-like laptop demo (ADR-008).
+# Build context: the repository root (see compose.prod.yaml).
+# Node.js runs the TypeScript files directly, so there is no compile step.
+
+# ---- Stage 1: install dependencies and generate the Prisma client ----
+FROM node:24.21.0-bookworm-slim AS deps
+# Prisma's migration engine needs OpenSSL.
+RUN apt-get update -y && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+# Copy only what npm needs first, so this layer is cached until dependencies change.
+COPY package.json package-lock.json .npmrc ./
+COPY shared/package.json shared/
+COPY backend/package.json backend/
+COPY frontend/package.json frontend/
+COPY backend/prisma.config.ts backend/
+COPY backend/prisma backend/prisma
+# Installs the backend workspace (and the shared workspace it links to), then runs `prisma generate`.
+RUN npm ci --workspace @stubbi/backend
+
+# ---- Stage 2: the image that runs ----
+FROM node:24.21.0-bookworm-slim
+RUN apt-get update -y && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=deps --chown=node:node /app/node_modules node_modules
+COPY --from=deps --chown=node:node /app/backend/src/generated backend/src/generated
+COPY --chown=node:node package.json ./
+COPY --chown=node:node shared shared
+COPY --chown=node:node backend backend
+# Don't run as root inside the container.
+USER node
+WORKDIR /app/backend
+EXPOSE 3000
+# Apply pending database migrations, then start the API.
+CMD ["sh", "-c", "npm run db:deploy && exec node src/server.ts"]

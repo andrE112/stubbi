@@ -11,6 +11,7 @@ export default defineConfig([
     'backend/src/generated/',
     'test-results/',
     'playwright-report/',
+    '.claude/',
   ]),
   js.configs.recommended,
   tseslint.configs.recommended,

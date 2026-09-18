@@ -1,0 +1,14 @@
+# Keep Docker build contexts small and free of local secrets.
+**/node_modules
+**/dist
+**/coverage
+**/.env
+backend/src/generated
+backend/uploads
+.git
+.github
+docs
+e2e
+test-results
+playwright-report
+*.md
