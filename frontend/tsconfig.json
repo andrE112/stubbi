@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    // Vite bundles the app itself, so TypeScript here only type-checks;
+    // "Bundler" resolution matches how Vite resolves imports (package "exports", etc).
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    // Turns JSX like <div /> into React.createElement calls automatically.
+    "jsx": "react-jsx",
+    // Adds Vite's ambient types: import.meta.env, *.module.scss, etc.
+    "types": ["vite/client"]
+  },
+  "include": ["src", "vite.config.ts"]
+}
