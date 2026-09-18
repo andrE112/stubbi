@@ -8,3 +8,4 @@ test-results/
 playwright-report/
 # Documentation is formatted by hand (tables and Mermaid diagrams).
 *.md
+.claude/
