@@ -1,101 +1,141 @@
 # Stubbi — Architecture
 
-> **Status: target architecture (proposed).** No application code exists yet. The technology choices below are recommendations to confirm in [Roadmap Step 1](roadmap.md#step-1--technology-stack--architecture-skeleton). Once confirmed, each major decision is recorded as an ADR in `docs/adr/`, and from then on this document must match the actual code.
+> **Status: decided in Step 1.** All [ADRs](adr/README.md) were accepted by the author on 2026-09-18; each one explains the reasoning behind its decision. From Step 2 on, this document must describe the code as it actually is.
 
 ## 1. Architectural style
 
-- **Client–server web app.** A single-page application (SPA) in the browser talks to a REST API over HTTPS, plus a WebSocket channel for realtime updates.
-- **Modular monolith backend.** One deployable application, split internally into feature modules with clear boundaries (auth, users, tickets, comments, …).
-  *Why not microservices:* one developer, thesis-sized scope, and a need for simple deployment and database transactions. Module boundaries keep the code maintainable, and a module could be pulled out later if needed.
-- **Layered modules.** Inside each module: *Controller* (HTTP) → *Service* (business rules and authorization policies) → *Data access* (ORM) → *PostgreSQL*.
-- **Monorepo with a shared contract.** Frontend and backend share TypeScript types, enums and validation schemas from one package, so the API contract can't silently drift.
+- **Client–server web app.** A single-page application (SPA) built with React talks to a JSON REST API built with Express. Server-Sent Events push live updates from the server to the browser.
+- **Modular monolith** ([ADR-004](adr/004-modular-monolith.md)). The backend is one application, split into feature modules (auth, users, tickets, …). Each module has only two layers: *routes* (HTTP) and *service* (business rules + Prisma).
+- **Monorepo with a shared contract** ([ADR-003](adr/003-monorepo-structure.md)). `frontend/`, `backend/` and `shared/` live in one repository. `shared/` holds the Zod schemas and enums both sides use.
+- **Same origin.** The browser only ever talks to one address: Vite (development) or nginx (demo) serves the app and forwards `/api` to the backend. This keeps cookie authentication simple and removes the need for CORS.
+- **Simplicity first** ([ADR-002](adr/002-minimal-dependencies.md)). Built-ins before libraries, own UI components, few and well-maintained packages.
 
 ## 2. System context
 
 ```mermaid
 flowchart LR
     requester([Requester])
-    agent([Agent])
+    support([Support])
     admin([Admin])
 
-    subgraph stubbi[Stubbi]
-        web["Web SPA<br/>React + Vite"]
-        api["REST API + WebSocket<br/>NestJS"]
-        db[("PostgreSQL")]
-        files[("File storage<br/>local disk / S3-compatible")]
+    subgraph laptop["Stubbi on the laptop (Docker Compose)"]
+        frontend["frontend<br/>nginx serving the React app"]
+        backend["backend<br/>Node.js + Express API"]
+        db[("PostgreSQL 18")]
+        uploads[("uploads volume<br/>attachments")]
+        mailpit["Mailpit<br/>captures sent emails"]
     end
 
-    smtp["SMTP server<br/>Mailpit in development"]
-
-    requester --> web
-    agent --> web
-    admin --> web
-    web -->|"JSON over HTTPS, WebSocket"| api
-    api -->|"Prisma ORM"| db
-    api --> files
-    api -->|"notification emails"| smtp
+    requester --> frontend
+    support --> frontend
+    admin --> frontend
+    frontend -->|"/api: JSON + Server-Sent Events"| backend
+    backend -->|"Prisma"| db
+    backend --> uploads
+    backend -->|"SMTP"| mailpit
 ```
 
-## 3. Technology stack *(proposed)*
+## 3. Technology stack
 
-TypeScript across the whole stack: one language, shared types and validation between client and server, and a large ecosystem. Exact versions get pinned in Step 2, using the current LTS/stable releases.
+See [ADR-001](adr/001-technology-stack.md).
 
-| Layer | Choice | Why |
-|---|---|---|
-| Language | **TypeScript** (strict mode) | One language end to end; compile-time safety |
-| Frontend framework | **React** + **Vite** | Industry standard, fast dev server, huge ecosystem |
-| Routing | **React Router** | De-facto standard SPA routing |
-| Server state | **TanStack Query** | Caching, refetching, pagination and optimistic updates without hand-written stores |
-| Forms & validation | **React Hook Form** + **Zod** | Performant forms; Zod schemas shared with the backend |
-| UI | **Tailwind CSS** + **shadcn/ui** | Accessible components that live in the repo and are easy to customise |
-| Charts | **Recharts** | Simple React charts for dashboards |
-| Backend framework | **NestJS** (Node.js LTS) | Opinionated modular architecture (modules, controllers, services, guards) that maps directly to the diagrams in this document |
-| ORM & migrations | **Prisma** | Type-safe queries, schema-first modelling, versioned migrations |
-| Database | **PostgreSQL** | Reliable relational DB, transactions, full-text search, JSON support |
-| Auth | **JWT access token + rotating refresh token** (httpOnly cookie), **argon2** hashing | Stateless API calls with revocable sessions; modern password hashing |
-| Realtime | **WebSocket** (Socket.IO via `@nestjs/websockets`) | Push notifications and live ticket updates |
-| Email | **Nodemailer** → SMTP; **Mailpit** locally | Standard, testable without sending real emails |
-| API docs | **OpenAPI / Swagger** (`@nestjs/swagger`) | Generated, always-current API reference |
-| Testing | **Vitest** / **Jest**, **Supertest**, **React Testing Library**, **Playwright** | Unit, integration, component and end-to-end layers |
-| Monorepo tooling | **pnpm workspaces**, ESLint, Prettier | Fast installs, one lockfile, consistent style |
-| Infrastructure | **Docker** + **Docker Compose**, **nginx** | Same environment in development, CI and production |
-| CI | **GitHub Actions** | Lint, typecheck, test and build on every pull request |
+| Layer | Technology |
+|---|---|
+| Language | TypeScript 5.9 (strict, erasable syntax only) |
+| Frontend | React 19.3, Vite 8, React Router 8 (data mode), SCSS Modules (Dart Sass) |
+| Shared | Zod 4 |
+| Backend | Node.js 24.21.0 LTS (runs `.ts` directly), Express 5 |
+| Database | PostgreSQL 18, Prisma 7 |
+| Testing | Vitest, React Testing Library, Playwright |
+| Tooling | npm workspaces, ESLint, Prettier, Docker Compose, GitHub Actions |
 
-### Alternatives considered
+### Dependency table
 
-| Option | Strengths | Why not the default |
-|---|---|---|
-| Java **Spring Boot** + React | Very common in theses, mature, strong typing | Two languages, no shared contract, more boilerplate |
-| **ASP.NET Core** + React | Excellent tooling, performant | Two languages, no shared contract between client and server |
-| **Django** / FastAPI + React | Fast to build, Django admin for free | Two languages; weaker end-to-end typing |
-| **Next.js** full-stack | One framework for UI and API | Blurs frontend/backend layers, which makes the architecture harder to present in a thesis |
+Every package in the project must appear here with its reason ([ADR-002](adr/002-minimal-dependencies.md)). *Step* is the roadmap step that introduces it.
 
-## 4. Repository layout *(target)*
+**Runtime dependencies**
+
+| Workspace | Package | Why it's needed | Step |
+|---|---|---|---|
+| frontend | `react`, `react-dom` | UI library chosen by the author | 2 |
+| frontend | `react-router` | URL routing, plus loaders/actions that load data and handle form submissions | 2 |
+| shared | `zod` | Validation schemas and types used by both frontend and backend | 2 |
+| backend | `express` | HTTP server framework | 2 |
+| backend | `@prisma/client`, `@prisma/adapter-pg`, `pg` | Prisma 7 query client and its PostgreSQL driver | 2 |
+| backend | `helmet` | Sets secure HTTP response headers | 2 |
+| backend | `cookie-parser` | Reads the session cookie (official Express middleware) | 3 |
+| backend | `express-rate-limit` | Limits repeated login attempts | 3 |
+| backend | `multer` | Parses file uploads (official Express middleware) | 6 |
+| backend | `nodemailer` | Sends notification emails over SMTP | 7 |
+
+Charts for dashboards (Step 8) start as own SVG components. A chart library is added only if that proves insufficient, and it must meet ADR-002.
+
+**Development dependencies**
+
+| Package | Why it's needed |
+|---|---|
+| `typescript` | Type checking with `tsc --noEmit` |
+| `vite`, `@vitejs/plugin-react` | Frontend dev server with hot reload, and the production build |
+| `sass` | Compiles SCSS to CSS during development and build (official Dart Sass; the browser only receives CSS) |
+| `prisma` | CLI for migrations, client generation and Prisma Studio |
+| `vitest` | Test runner for all three workspaces |
+| `@testing-library/react`, `jsdom` | Rendering React components in tests |
+| `@playwright/test` | End-to-end browser tests |
+| `eslint`, `typescript-eslint`, `eslint-plugin-react-hooks`, `prettier` | Linting and formatting |
+| `@types/node`, `@types/express`, `@types/cookie-parser`, `@types/react`, `@types/react-dom` | Type definitions |
+
+**Built-ins used instead of packages:** `fetch`, `node:crypto` (Argon2id, random tokens, SHA-256), Node.js `--env-file`, `node:events` (`EventEmitter`), `EventSource`, `<dialog>`, `Intl`.
+
+## 4. Repository layout
 
 ```text
 stubbi/
-├── apps/
-│   ├── api/                  # NestJS backend
-│   │   ├── prisma/           # schema.prisma, migrations, seed
-│   │   └── src/
-│   │       ├── common/       # guards, decorators, pipes, filters, interceptors
-│   │       ├── config/       # typed + validated environment config
-│   │       ├── modules/      # auth, users, teams, categories, tickets, comments,
-│   │       │                 # attachments, notifications, reports
-│   │       └── main.ts
-│   └── web/                  # React + Vite frontend
-│       └── src/
-│           ├── app/          # providers, router, layout shell
-│           ├── components/   # shared UI (shadcn/ui lives in components/ui)
-│           ├── features/     # auth, tickets, admin, dashboard, notifications
-│           ├── lib/          # api client, socket client, utils
-│           └── main.tsx
-├── packages/
-│   └── shared/               # enums, Zod schemas, DTO types shared by api + web
-├── docs/                     # this documentation (+ adr/)
-├── docker-compose.yml
-├── CLAUDE.md
-└── README.md
+├── package.json              # npm workspaces + root scripts
+├── tsconfig.base.json
+├── eslint.config.js
+├── compose.yaml              # development: PostgreSQL, Mailpit
+├── compose.prod.yaml         # laptop demo: whole app
+├── shared/
+│   └── src/
+│       ├── index.ts
+│       ├── enums.ts          # roles, ticket statuses, priorities
+│       └── schemas/          # Zod schemas per resource: auth.ts, tickets.ts, users.ts …
+├── backend/
+│   ├── prisma.config.ts
+│   ├── prisma/
+│   │   ├── schema.prisma     # database models
+│   │   ├── migrations/       # generated SQL, committed
+│   │   └── seed.ts           # demo data
+│   └── src/
+│       ├── server.ts         # starts the HTTP server
+│       ├── app.ts            # creates the Express app: middleware + routes
+│       ├── config.ts         # reads and validates environment variables
+│       ├── db.ts             # the Prisma client instance
+│       ├── lib/              # errors, password hashing, logger, event bus
+│       ├── middleware/       # requireAuth, requireRole, validate, originCheck, errorHandler
+│       └── modules/
+│           ├── auth/         # auth.routes.ts, auth.service.ts, auth.test.ts
+│           ├── users/
+│           ├── categories/
+│           ├── tickets/      # + tickets.policy.ts, ticket-status.ts (state machine)
+│           ├── comments/
+│           ├── attachments/
+│           ├── notifications/
+│           ├── sla/
+│           └── reports/
+├── frontend/
+│   ├── index.html
+│   ├── vite.config.ts
+│   └── src/
+│       ├── main.tsx          # renders the app
+│       ├── router.tsx        # all routes with their loaders and actions
+│       ├── api/              # fetch wrapper + one file per resource
+│       ├── auth/             # current-user context, route protection
+│       ├── components/       # own UI components: Button, TextField, Table, Dialog …
+│       ├── layouts/          # app shell: header, navigation
+│       ├── pages/            # login/, tickets/, admin/, dashboard/ …
+│       └── styles/           # global SCSS, design tokens, mixins
+└── docs/
 ```
 
 ## 5. Backend
@@ -104,301 +144,385 @@ stubbi/
 
 ```mermaid
 flowchart TB
-    subgraph api["apps/api — NestJS modular monolith"]
+    subgraph backend["backend: Express modular monolith"]
         direction TB
-        auth["AuthModule<br/>login, refresh, logout, me"]
-        users["UsersModule"]
-        teams["TeamsModule"]
-        categories["CategoriesModule"]
-        tickets["TicketsModule<br/>CRUD, assignment, state machine"]
-        comments["CommentsModule<br/>replies, internal notes"]
-        attachments["AttachmentsModule"]
-        notifications["NotificationsModule<br/>in-app, email, WebSocket"]
-        reports["ReportsModule"]
-        common["Common<br/>guards, pipes, filters, events"]
-        prisma["PrismaModule"]
+        auth["auth<br/>login, logout, me, password"]
+        users["users<br/>accounts, roles"]
+        categories["categories"]
+        tickets["tickets<br/>CRUD, assignment, status machine"]
+        comments["comments<br/>replies, internal notes"]
+        attachments["attachments<br/>upload, download"]
+        sla["sla<br/>targets, due dates"]
+        notifications["notifications<br/>in-app, email, live stream"]
+        reports["reports"]
+        shared_mw["middleware + lib<br/>auth, validation, errors, events"]
+        prisma["db.ts: Prisma client"]
     end
 
     auth --> users
     tickets --> users
-    tickets --> teams
     tickets --> categories
+    tickets --> sla
     comments --> tickets
     attachments --> tickets
     reports --> tickets
-    tickets -. "domain events" .-> notifications
-    comments -. "domain events" .-> notifications
-    users & teams & categories & tickets & comments & attachments & notifications & reports --> prisma
+    tickets -. "events" .-> notifications
+    comments -. "events" .-> notifications
+    auth & users & categories & tickets & comments & attachments & sla & notifications & reports --> prisma
 ```
 
-Solid arrows are direct dependencies. Dotted arrows are **domain events**: e.g. `TicketAssigned` is emitted by the tickets module and handled by notifications, so the tickets module doesn't depend on notifications.
+Solid arrows are service calls. Dotted arrows are **events** on an in-process `EventEmitter`: `tickets` emits `ticket.assigned`, `notifications` reacts. That way `tickets` doesn't need to know that notifications exist.
 
 ### 5.2 Request lifecycle
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant C as Web client
-    participant G as JwtAuthGuard + RolesGuard
-    participant P as ZodValidationPipe
-    participant Ctl as TicketsController
-    participant S as TicketsService
+    participant B as Browser
+    participant MW as Global middleware
+    participant Auth as requireAuth + requireRole
+    participant V as validate(schema)
+    participant R as tickets.routes.ts
+    participant S as tickets.service.ts
     participant DB as Prisma / PostgreSQL
+    participant E as errorHandler
 
-    C->>G: PATCH /api/v1/tickets/42 with Bearer token
-    G->>G: Verify JWT and check role
-    alt Token invalid or role not allowed
-        G-->>C: 401 or 403
+    B->>MW: POST /api/tickets/1042/status with session cookie
+    MW->>MW: helmet headers, JSON body, cookies, origin check
+    MW->>Auth: Request
+    Auth->>DB: Look up session and user
+    alt No valid session, or role not allowed
+        Auth->>E: Throw 401 or 403 error
+        E-->>B: JSON error response
     end
-    G->>P: Validate request body
-    P->>Ctl: Typed DTO
-    Ctl->>S: update(currentUser, id, dto)
+    Auth->>V: req.user is set
+    V->>R: Body matches the shared Zod schema
+    R->>S: changeStatus(user, 1042, input)
     S->>DB: Load ticket
-    S->>S: Resource policy and state machine check
-    S->>DB: Update ticket and write TicketEvent in one transaction
-    S-->>Ctl: Updated ticket
-    Ctl-->>C: 200 OK with JSON
+    S->>S: Check policy and allowed transition
+    S->>DB: Update ticket, add comment and TicketEvent in one transaction
+    S-->>R: Updated ticket
+    R-->>B: 200 OK with JSON
 ```
+
+Express 5 forwards errors thrown in `async` handlers to `errorHandler` automatically. Services throw typed errors (`NotFoundError`, `ForbiddenError`, `ConflictError`), and `errorHandler` turns them into the [error format](api-conventions.md#4-errors).
 
 ### 5.3 Cross-cutting concerns
 
 | Concern | Approach |
 |---|---|
-| Configuration | Environment variables validated at startup; the app refuses to start on invalid config |
-| Validation | Every request body, query and param is validated with shared Zod schemas |
-| Errors | Global exception filter returns one JSON error shape: `statusCode`, `error`, `message`, `details`, `requestId` |
-| Logging | Structured JSON logs (pino) with a request ID on every line |
-| API versioning | URL prefix `/api/v1` |
-| Pagination | `page` + `pageSize` query params; responses include `items` and `total` |
-| Time | Stored and sent as UTC ISO 8601; the frontend formats to local time |
-| IDs | UUID primary keys; tickets also get a sequential human-readable `number` |
-| Domain events | In-process event emitter; add a queue (e.g. BullMQ + Redis) only if background load needs it |
+| Configuration | Environment variables loaded with `node --env-file=.env`, validated with Zod in `config.ts`; the server refuses to start on invalid config |
+| Validation | `validate(schema)` middleware checks body, query and params against shared Zod schemas; unknown fields are rejected |
+| Errors | Typed error classes + one `errorHandler`; unexpected errors are logged with details and returned as a generic `500` |
+| Logging | Small own logger in `lib/logger.ts` printing one JSON line per event, with a request ID for every request |
+| Events | `node:events` `EventEmitter` in `lib/events.ts` with typed event names |
+| Scheduled jobs | `setInterval` timers started in `server.ts`: auto-close resolved tickets, delete expired sessions |
+| TypeScript rules | Erasable syntax only (no `enum`, no parameter properties); relative imports end in `.ts` |
 
 ## 6. Frontend
 
 ```mermaid
 flowchart TB
-    subgraph web["apps/web"]
-        router["Router + route guards<br/>RequireAuth, RequireRole"]
-        pages["Feature pages<br/>tickets, admin, dashboard"]
-        components["UI components<br/>shadcn/ui + Tailwind"]
-        query["TanStack Query<br/>server state cache"]
-        authctx["Auth context<br/>current user, access token in memory"]
-        apiclient["API client<br/>fetch wrapper, auto refresh on 401"]
-        socket["Socket client<br/>invalidates queries on events"]
-    end
+    router["router.tsx<br/>routes with loaders and actions"]
+    protected["Protected layout<br/>loader checks the current user and role"]
+    pages["Pages<br/>tickets, admin, dashboard"]
+    components["Own components<br/>SCSS Modules + design tokens"]
+    api["api/<br/>fetch wrapper per resource"]
+    live["Live updates<br/>EventSource"]
+    backend["Backend /api"]
 
-    router --> pages
+    router --> protected --> pages
     pages --> components
-    pages --> query
-    pages --> authctx
-    query --> apiclient
-    authctx --> apiclient
-    socket --> query
-    apiclient -->|"HTTPS"| backend["REST API"]
-    socket -->|"WebSocket"| backend
+    router -->|"loaders and actions call"| api
+    api -->|"fetch, cookie sent automatically"| backend
+    live -->|"listens to /api/notifications/stream"| backend
+    live -->|"revalidate data"| router
 ```
 
-- **Feature-based folders:** everything for a feature (pages, components, hooks, API calls) lives in `features/<name>`.
-- **Server state** is owned by TanStack Query. No duplicated copies in global stores.
-- **Forms** use React Hook Form with the same Zod schemas the API validates against.
-- **Route guards** redirect unauthenticated users to login and show a *Forbidden* page for missing roles. The UI hides actions the user can't perform, but the API still enforces everything.
+- **Routing and data** use React Router's *data mode*:
+  - A route's **loader** fetches the data a page needs before it renders.
+  - A route's **action** handles form submissions.
+  - After an action, React Router re-runs the loaders, so pages always show fresh data without a separate cache library.
+- **Filters and pagination live in the URL** (`/tickets?status=NEW&page=2`), so reloading or sharing a link keeps them.
+- **Protected routes.** A layout loader calls `GET /api/auth/me`. It redirects to `/login` when there's no session, to `/change-password` when that's required, and shows a *Forbidden* page when the role doesn't match.
+- **Own components** in `components/`, each a `.tsx` file plus a `.module.scss` file (see *Styling* below).
+- **Forms** use plain `<form>` elements handled by route actions, with the shared Zod schemas giving field errors.
+- **Live updates:** one `EventSource` connection per logged-in user. When an event arrives, the app calls `revalidate()` and the current page's loader fetches fresh data.
+- **Global state** is limited to the current user, stored in React context.
 
-## 7. Domain model *(draft)*
+### Styling (SCSS)
+
+```text
+frontend/src/
+├── styles/
+│   ├── global.scss        # imported once in main.tsx: resets, base element styles, loads the tokens
+│   ├── _tokens.scss       # design tokens as CSS custom properties on :root
+│   ├── _breakpoints.scss  # breakpoint values and a media-query mixin
+│   └── _mixins.scss       # reusable snippets: focus ring, visually hidden, text truncation
+└── components/
+    └── Button/
+        ├── Button.tsx
+        └── Button.module.scss   # styles scoped to this component
+```
+
+```scss
+// Button.module.scss: a component style using the shared helpers
+@use '../../styles/mixins';
+
+.button {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+
+  &:hover { background: var(--color-primary-hover); }
+  &:focus-visible { @include mixins.focus-ring; }
+}
+```
+
+Rules:
+
+- **Component styles** go in a `*.module.scss` next to the component. Vite turns class names into unique ones, so styles never leak between components.
+- **Colours, spacing, font sizes and radii are CSS custom properties** (`var(--color-primary)`), defined in `_tokens.scss`. They work at runtime (e.g. a dark theme later) and show up in browser dev tools. SCSS variables are only for build-time values, such as breakpoints in media queries.
+- **Use the Sass module system:** `@use` and `@forward`, never `@import`. `@import` is deprecated and will be removed from Sass.
+- **Keep nesting to at most three levels**, so selectors stay readable.
+- **No inline styles** in components, except for values computed at runtime (e.g. a chart bar's width).
+
+## 7. Domain model
 
 ```mermaid
 erDiagram
+    USER ||--o{ SESSION : "has"
     USER ||--o{ TICKET : "requests"
+    USER ||--o{ TICKET : "creates"
     USER |o--o{ TICKET : "is assigned"
-    TEAM |o--o{ TICKET : "owns queue of"
     CATEGORY ||--o{ TICKET : "classifies"
-    TEAM ||--o{ TEAM_MEMBER : "has"
-    USER ||--o{ TEAM_MEMBER : "belongs via"
     TICKET ||--o{ COMMENT : "has"
     USER ||--o{ COMMENT : "writes"
     TICKET ||--o{ ATTACHMENT : "has"
+    COMMENT |o--o{ ATTACHMENT : "includes"
     TICKET ||--o{ TICKET_EVENT : "records"
+    USER |o--o{ TICKET_EVENT : "performs"
     USER ||--o{ NOTIFICATION : "receives"
-    USER ||--o{ SESSION : "has"
+    USER ||--o{ AUDIT_LOG : "performs"
 
     USER {
-        uuid id PK
+        int id PK
         string email UK
-        string passwordHash
+        string passwordHash "Argon2id"
         string fullName
-        enum role "REQUESTER, AGENT, ADMIN"
+        enum role "REQUESTER, SUPPORT, ADMIN"
+        boolean isActive
+        boolean mustChangePassword
+        datetime createdAt
+        datetime updatedAt
+    }
+    SESSION {
+        string id PK "SHA-256 of the cookie token"
+        int userId FK
+        datetime expiresAt
+        datetime createdAt
+    }
+    CATEGORY {
+        int id PK
+        string name UK
         boolean isActive
         datetime createdAt
     }
-    TEAM {
-        uuid id PK
-        string name UK
-        string description
-    }
-    TEAM_MEMBER {
-        uuid teamId FK
-        uuid userId FK
-    }
-    CATEGORY {
-        uuid id PK
-        string name UK
-        boolean isActive
-    }
     TICKET {
-        uuid id PK
-        int number UK "human-friendly, e.g. 1042"
+        int id PK "the ticket number"
         string title
         text description
-        enum status
-        enum priority
-        uuid requesterId FK
-        uuid assigneeId FK "nullable"
-        uuid teamId FK "nullable"
-        uuid categoryId FK
-        datetime resolvedAt
+        enum status "NEW, IN_PROGRESS, WAITING_ON_REQUESTER, RESOLVED, CLOSED"
+        enum priority "LOW, MEDIUM, HIGH, URGENT"
+        enum closeReason "DUPLICATE, INVALID, CANCELLED, nullable"
+        int categoryId FK
+        int requesterId FK
+        int createdById FK
+        int assigneeId FK "nullable"
+        datetime responseDueAt "SLA"
+        datetime resolutionDueAt "SLA"
+        datetime firstRespondedAt "nullable"
+        datetime resolvedAt "nullable"
+        datetime closedAt "nullable"
         datetime createdAt
         datetime updatedAt
     }
     COMMENT {
-        uuid id PK
-        uuid ticketId FK
-        uuid authorId FK
+        int id PK
+        int ticketId FK
+        int authorId FK
         text body
         boolean isInternal
         datetime createdAt
     }
     ATTACHMENT {
-        uuid id PK
-        uuid ticketId FK
-        uuid commentId FK "nullable"
+        int id PK
+        int ticketId FK
+        int commentId FK "nullable"
+        int uploadedById FK
         string fileName
         string mimeType
         int sizeBytes
-        string storageKey
+        string storageKey "random file name on disk"
+        datetime createdAt
     }
     TICKET_EVENT {
-        uuid id PK
-        uuid ticketId FK
-        uuid actorId FK
+        int id PK
+        int ticketId FK
+        int actorId FK "null when done by the system"
         enum type "CREATED, STATUS_CHANGED, ASSIGNED, ..."
-        json payload "old and new values"
+        json details "old and new values"
         datetime createdAt
     }
     NOTIFICATION {
-        uuid id PK
-        uuid userId FK
-        enum type
-        json payload
+        int id PK
+        int userId FK
+        int ticketId FK "nullable"
+        string type
+        string message
         datetime readAt "nullable"
         datetime createdAt
     }
-    SESSION {
-        uuid id PK
-        uuid userId FK
-        string refreshTokenHash
-        datetime expiresAt
-        datetime revokedAt "nullable"
+    AUDIT_LOG {
+        int id PK
+        int actorId FK
+        string action "e.g. USER_DEACTIVATED"
+        string entityType
+        int entityId
+        json details
+        datetime createdAt
+    }
+    SLA_TARGET {
+        enum priority PK
+        int responseMinutes
+        int resolutionMinutes
+        datetime updatedAt
     }
 ```
 
+Tables are added step by step, so each migration stays small:
+
+| Step | Tables / columns |
+|---|---|
+| 3 | `User`, `Session` |
+| 4 | `Category`, `AuditLog` |
+| 5 | `Ticket` (without SLA columns), `TicketEvent` |
+| 6 | `Comment`, `Attachment` |
+| 7 | `Notification` |
+| 9 | `SlaTarget`, and the ticket columns `responseDueAt`, `resolutionDueAt`, `firstRespondedAt` |
+
 ## 8. Authentication & authorization
 
-### 8.1 Authentication flow
+Sessions: [ADR-006](adr/006-session-authentication.md). Roles and authorization: [ADR-007](adr/007-roles-and-authorization.md).
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor U as User
-    participant W as Web SPA
-    participant A as API /auth
+    participant W as Frontend
+    participant A as Backend /api/auth
     participant DB as PostgreSQL
 
     U->>W: Enter email and password
-    W->>A: POST /auth/login
-    A->>DB: Find user and verify argon2 hash
-    A->>DB: Create session with hashed refresh token
-    A-->>W: Access token in body (about 15 min) and refresh token as httpOnly cookie (about 7 days)
-    Note over W: Access token is kept in memory only, never in localStorage
-    W->>A: API calls with Bearer access token
-    A-->>W: 401 once the access token expires
-    W->>A: POST /auth/refresh (cookie sent automatically)
-    A->>DB: Validate session and rotate refresh token
-    A-->>W: New access token and new refresh cookie
+    W->>A: POST /api/auth/login
+    A->>DB: Find active user by email
+    A->>A: Verify password with Argon2id
+    A->>DB: Save SHA-256 hash of a new random session token
+    A-->>W: Set-Cookie stubbi_session (HttpOnly, SameSite=Lax) and user JSON
+    Note over W: JavaScript never sees the session token
+    opt mustChangePassword is true
+        W->>U: Show the change-password page
+    end
+    W->>A: Later requests carry the cookie automatically
+    A->>DB: Hash the cookie value and load the session
+    A-->>W: Data, or 401 when the session expired or was revoked
     U->>W: Log out
-    W->>A: POST /auth/logout
-    A->>DB: Revoke session
+    W->>A: POST /api/auth/logout
+    A->>DB: Delete session
+    A-->>W: Clear cookie
 ```
 
-Reusing a refresh token that was already rotated revokes the whole session. This detects stolen tokens.
+Authorization is checked on every request in two layers: route middleware checks the **role**, and the service checks the **specific record** (e.g. a requester only sees their own tickets). Rules mirror the [permissions matrix](vision-and-features.md#8-permissions-matrix) and are covered by table-driven tests.
 
-### 8.2 Authorization layers
+## 9. Live updates
 
-1. **Authentication:** a global `JwtAuthGuard` protects every route. Public routes opt out with `@Public()`.
-2. **Role check:** `@Roles(Role.AGENT, Role.ADMIN)` + `RolesGuard` at controller/route level.
-3. **Resource policy:** in the service layer, e.g. *a requester can only read their own tickets; an agent can only reassign tickets of their own teams*. These rules are tested with table-driven tests that mirror the [permissions matrix](vision-and-features.md#7-permissions-matrix-draft).
+```mermaid
+sequenceDiagram
+    participant R as Requester browser
+    participant A as Backend
+    participant S as Support browser
 
-## 9. Deployment view
+    R->>A: GET /api/notifications/stream (EventSource stays open)
+    S->>A: POST /api/tickets/1042/comments
+    A->>A: Save comment, emit comment.created
+    A->>A: notifications module stores a Notification
+    A-->>R: SSE event ticket.updated for ticket 1042
+    R->>A: Page loader fetches GET /api/tickets/1042 again
+```
+
+Events only carry IDs. Data is always fetched through the normal endpoints, which check permissions.
+
+## 10. Deployment view
+
+See [ADR-008](adr/008-docker-deployment.md).
 
 ```mermaid
 flowchart LR
-    browser["Browser"]
+    browser["Browser on the laptop"]
 
-    subgraph compose["Docker Compose"]
-        nginx["web: nginx<br/>serves built SPA, proxies API"]
-        api["api: NestJS"]
-        db[("db: PostgreSQL")]
-        mail["mailpit<br/>development only"]
-        pgdata[("volume: pgdata")]
-        uploads[("volume: uploads")]
+    subgraph compose["compose.prod.yaml"]
+        frontend["frontend<br/>nginx: built React app, proxies /api"]
+        backend["backend<br/>node src/server.ts, runs migrations on start"]
+        db[("db<br/>PostgreSQL 18")]
+        mailpit["mailpit<br/>web UI shows sent emails"]
+        pgdata[("volume pgdata")]
+        uploads[("volume uploads")]
     end
 
-    browser -->|"HTTPS"| nginx
-    nginx -->|"/api and /socket.io"| api
-    api --> db
-    api --> mail
+    browser -->|"http://localhost"| frontend
+    frontend -->|"/api"| backend
+    backend --> db
+    backend --> mailpit
     db --- pgdata
-    api --- uploads
+    backend --- uploads
 ```
 
-- **Development:** PostgreSQL and Mailpit run in Docker; `api` and `web` run locally with hot reload.
-- **CI:** GitHub Actions runs lint, typecheck, unit/integration tests (against a PostgreSQL service container) and builds on each PR.
-- **Production:** multi-stage Docker images; database migrations run on deploy.
+In development, only `db` and `mailpit` run in Docker (`compose.yaml`). The backend runs with `node --watch`, and the frontend with the Vite dev server, which proxies `/api` to the backend.
 
-## 10. Testing strategy
+## 11. Testing strategy
 
 ```mermaid
 flowchart TB
-    e2e["E2E: Playwright<br/>key scenarios per role"]
-    integration["Integration: Supertest against real PostgreSQL<br/>endpoints, auth, permissions"]
-    component["Component: React Testing Library<br/>forms, lists, guards"]
-    unit["Unit: Vitest / Jest<br/>services, state machine, policies, utils"]
+    e2e["End-to-end: Playwright<br/>main scenarios per role in a real browser"]
+    integration["Integration: Vitest + fetch<br/>real HTTP requests to the backend with a test database"]
+    component["Component: Vitest + React Testing Library<br/>forms, tables, route protection"]
+    unit["Unit: Vitest<br/>status machine, policies, SLA calculation, schemas"]
     e2e --- integration --- component --- unit
 ```
 
-From top to bottom: fewer and slower tests at the top, many fast tests at the bottom. Every PR runs the whole suite in CI.
+- **Unit tests** cover pure logic: which status transitions are allowed, who may do what, how due dates are calculated.
+- **Integration tests** start the Express app on a random port and call it with `fetch` against the `stubbi_test` database. They cover every endpoint's success path and its `400`/`401`/`403`/`404`/`409` cases.
+- **Component tests** render pages and components in jsdom.
+- **End-to-end tests** run the whole app in a browser for the key journeys: requester submits a ticket, support resolves it, requester confirms.
+- CI runs lint, typecheck and all tests on every pull request.
 
-## 11. Security considerations
+## 12. Security considerations
 
 | Threat (OWASP-oriented) | Mitigation |
 |---|---|
-| Broken access control | Server-side checks on every request (§8.2); tests for each permission rule |
-| Credential attacks | argon2 hashing, rate limiting and temporary lockout on auth endpoints |
-| Token theft | Short-lived access token in memory; httpOnly, Secure, SameSite refresh cookie; rotation with reuse detection |
-| CSRF | Refresh/logout endpoints need a SameSite cookie **and** a custom request header |
-| Injection | Validation on all input; parameterised queries via Prisma |
-| XSS | React escaping by default; comment rich text (if added) is sanitised on the server |
-| Malicious uploads | Size and MIME allow-list, random storage keys, served with `Content-Disposition: attachment` |
-| Misconfiguration | `helmet` security headers, CORS allow-list, secrets only in environment variables, never committed |
-| Repudiation | Immutable `TICKET_EVENT` history and audit log of admin actions |
+| Broken access control | Role middleware plus record-level policies in services; `404` for records a user may not see; tests for each rule |
+| Weak password storage | Argon2id via `node:crypto` with OWASP parameters |
+| Credential stuffing / brute force | Rate limiting per IP and per email; equal response time for unknown emails |
+| Session theft | Random 256-bit token in an httpOnly cookie; only its hash is stored; sessions expire and are revoked on logout, password change and deactivation |
+| CSRF | `SameSite=Lax` cookie, `Origin` check on state-changing requests, JSON/multipart bodies only, no CORS |
+| Injection | Zod validation on every input; Prisma parameterises all queries; `$queryRaw` only with tagged templates |
+| XSS | React escapes output; comments are plain text (no HTML rendering); `helmet` sets a Content-Security-Policy |
+| Malicious uploads | Size limit, MIME allow-list, random storage file names, downloads sent with `Content-Disposition: attachment` after a permission check |
+| Security misconfiguration | `helmet` headers, secrets only in `.env` (never committed), validated config, generic `500` messages |
+| Vulnerable dependencies | Minimal dependency policy, `npm audit` in CI, lockfile committed |
+| Repudiation | Immutable `TicketEvent` history and `AuditLog` for admin actions |
 
-## 12. Architecture decision records
+## 13. Architecture decisions
 
-Planned for Step 1, stored in `docs/adr/NNN-title.md`:
-
-| ADR | Decision |
-|---|---|
-| 001 | Technology stack |
-| 002 | Monorepo with pnpm workspaces and a shared contract package |
-| 003 | Modular monolith instead of microservices |
-| 004 | Authentication with JWT access + rotating refresh tokens |
-| 005 | Prisma + PostgreSQL for persistence |
+See the [ADR index](adr/README.md) for all decisions and their alternatives.

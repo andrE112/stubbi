@@ -1,12 +1,12 @@
 # Stubbi — Vision & Features
 
-> **Status: draft.** This first version comes from the thesis abstract. Roles, lifecycle and features marked *proposed* get confirmed in [Roadmap Step 1](roadmap.md#step-1--technology-stack--architecture-skeleton). Each feature is specified in detail by the author before it is built, and this file is updated then.
+> **Status: confirmed in Step 1.** Based on the author's answers in §9 (2026-09-15); the related ADRs were accepted on 2026-09-18. Each feature is still specified in detail by the author before it is built, and this file is updated then.
 
 ## 1. The idea
 
 Support requests usually arrive through scattered channels such as email, chat or a quick word in the hallway. Requests get lost, nobody knows who owns them, and requesters can't see progress.
 
-**Stubbi** is a web-based ticket management system that turns each request into a **ticket** with a clear owner, status, priority and full history. Different user roles get the access they need to create, assign, track and resolve tickets.
+**Stubbi** is a web-based ticket management system for **one organisation**. Every request becomes a **ticket** with an owner, status, priority, deadline and full history. Each user role gets exactly the access it needs to create, assign, track and resolve tickets.
 
 > *Thesis abstract:* The thesis covers the design and development of a web-based ticket management system for organizing, tracking and resolving user support requests. The system supports creating, assigning, tracking and resolving tickets, and different user roles have appropriate levels of access and functionality.
 
@@ -15,145 +15,202 @@ Support requests usually arrive through scattered channels such as email, chat o
 | Goal | What it means in the product |
 |---|---|
 | One place for all requests | Every support request is a ticket with a unique number |
-| Clear ownership | Every ticket has a status and, after triage, a team and an assignee |
+| Clear ownership | Every ticket has a status and, once work starts, an assignee |
 | Visibility for requesters | Requesters follow progress and talk with support on the ticket |
-| Efficient agents | Queues, filters, internal notes, notifications |
-| Oversight | Admins manage the organisation and see reports |
-| Security by design | Authentication, role-based and resource-level authorization, audit trail |
+| Efficient support | Ticket lists with filters, internal notes, notifications, deadlines |
+| Oversight | Admins manage accounts and settings and see reports |
+| Security by design | Authentication, role-based and ownership checks in the API, audit trail |
 
-**Out of scope (for now):** billing, multi-tenant SaaS, native mobile apps, live chat.
+**Out of scope:** self-registration, single sign-on (SSO), multiple organisations, creating tickets from email, UI languages other than English, cloud hosting, billing, native mobile apps, live chat.
 
-## 3. Users & roles *(proposed)*
+## 3. Users & roles
+
+Stubbi has three roles. **Admins create all accounts**; nobody can register themselves.
 
 | Role | Who | Main capabilities |
 |---|---|---|
-| **Requester** | Employee or customer who needs help | Submit tickets, follow and reply on own tickets, attach files, confirm or reopen a resolution |
-| **Agent** | Support staff member | Work tickets in their team queues, assign, change status and priority, public replies and internal notes |
-| **Admin** | System administrator / support manager | Everything an agent can do, plus managing users, teams, categories and settings, and viewing reports |
+| **Requester** | Employee who needs help | Submit tickets, follow and reply on own tickets, attach files, confirm or reopen a resolution |
+| **Support** | Support staff member who solves tickets | See and work on all tickets, assign, change status and priority, public replies and internal notes |
+| **Admin** | System administrator | Everything Support can do, plus managing user accounts, categories, SLA targets and viewing reports |
 
 ```mermaid
 flowchart LR
     R([Requester])
-    A([Agent])
+    S([Support])
     AD([Admin])
 
     subgraph uc[Stubbi use cases]
         UC1[Submit ticket]
         UC2[Track own tickets]
         UC3[Reply and attach files]
-        UC4[Triage and assign]
+        UC4[Assign tickets]
         UC5[Resolve tickets]
         UC6[Internal notes]
-        UC7[Manage users, teams, categories]
+        UC7[Manage accounts, categories, SLA targets]
         UC8[View dashboards and reports]
     end
 
     R --> UC1 & UC2 & UC3
-    A --> UC3 & UC4 & UC5 & UC6 & UC8
+    S --> UC1 & UC3 & UC4 & UC5 & UC6 & UC8
     AD --> UC4 & UC5 & UC7 & UC8
 ```
+
+### Account lifecycle
+
+1. An admin creates the account (name, email, role) and sets a **temporary password**.
+2. On first login the user **must choose a new password** before doing anything else.
+3. Users can change their own password in their profile.
+4. If a user forgets their password, an admin sets a new temporary password (step 2 applies again).
+5. Admins **deactivate** accounts instead of deleting them, so ticket history stays intact. Deactivated users can't log in.
 
 ## 4. Core concepts (glossary)
 
 | Term | Meaning |
 |---|---|
-| **Ticket** | One support request: title, description, status, priority, category, requester, assignee, team |
-| **Ticket number** | Human-friendly sequential ID (e.g. `#1042`); the internal ID is a UUID |
+| **Ticket** | One support request: title, description, status, priority, category, requester, assignee |
+| **Ticket number** | Sequential number shown as `#1042`; also used in URLs |
 | **Status** | Where the ticket is in its lifecycle (see §5) |
 | **Priority** | `Low`, `Medium`, `High`, `Urgent` |
-| **Category** | What the ticket is about (e.g. *Hardware*, *Access request*); configured by admins |
-| **Team (queue)** | Group of agents that owns a set of tickets |
-| **Comment** | Public reply visible to the requester |
-| **Internal note** | Comment visible only to agents and admins |
+| **Category** | What the ticket is about (e.g. *Hardware*, *Access request*); managed by admins |
+| **Assignee** | The Support or Admin user responsible for the ticket |
+| **Comment** | Public reply, visible to the requester |
+| **Internal note** | Comment visible only to Support and Admin |
 | **Attachment** | File uploaded to a ticket or comment |
 | **Ticket event** | Immutable history entry (status changed, reassigned, …) |
 | **Notification** | In-app or email message about a relevant change |
+| **SLA target** | Time allowed for the first response and for resolution, per priority (see §6) |
+| **First response** | The first public comment by Support or Admin on a ticket |
 
-## 5. Ticket lifecycle *(proposed)*
+## 5. Ticket lifecycle
 
 ```mermaid
 stateDiagram-v2
     state "New" as New
-    state "Open" as Open
     state "In Progress" as InProgress
     state "Waiting on Requester" as Waiting
     state "Resolved" as Resolved
     state "Closed" as Closed
 
-    [*] --> New: Requester submits
-    New --> Open: Agent triages and assigns
-    Open --> InProgress: Agent starts work
-    InProgress --> Waiting: Needs input from requester
+    [*] --> New: Ticket created
+    New --> InProgress: Support starts work
+    InProgress --> Waiting: Support asks for information
     Waiting --> InProgress: Requester replies
-    InProgress --> Resolved: Solution provided
+    InProgress --> Resolved: Support provides a solution
+    Waiting --> Resolved: Support resolves
     Resolved --> InProgress: Requester reopens
-    Resolved --> Closed: Requester confirms or auto-close after N days
+    Resolved --> Closed: Requester confirms or 7 days pass
+    New --> Closed: Closed as duplicate or invalid
+    InProgress --> Closed: Closed as duplicate or invalid
+    Waiting --> Closed: Closed as duplicate or invalid
     Closed --> [*]
 ```
 
-| Status | Meaning | Who moves it forward |
+| From | To | Allowed for | Rule |
+|---|---|---|---|
+| — | New | Requester (for themselves), Support, Admin (for any requester) | Ticket created |
+| New | In Progress | Support, Admin | If the ticket has no assignee, the user who starts work becomes the assignee |
+| In Progress | Waiting on Requester | Support, Admin | Requires a public comment saying what is needed |
+| Waiting on Requester | In Progress | Requester (automatically, by commenting), Support, Admin | — |
+| In Progress, Waiting on Requester | Resolved | Support, Admin | Requires a public comment describing the solution |
+| Resolved | In Progress | Requester (own ticket) | Reopen; requires a comment saying why |
+| Resolved | Closed | Requester (own ticket), system | The requester confirms, or the system closes the ticket automatically after 7 days |
+| New, In Progress, Waiting on Requester | Closed | Support, Admin | Requires a close reason: *duplicate*, *invalid* or *cancelled* |
+
+**Closed is final.** A closed ticket is read-only; the requester opens a new ticket if the problem comes back. The API enforces these transitions, so an invalid change is rejected no matter what the UI sends.
+
+## 6. SLA (simple version)
+
+Each priority has two targets that an admin can edit. The defaults are:
+
+| Priority | First response within | Resolution within |
 |---|---|---|
-| New | Submitted, not yet triaged | Agent / Admin |
-| Open | Triaged: team, priority and assignee set | Assignee |
-| In Progress | Actively being worked on | Assignee |
-| Waiting on Requester | Blocked on information from the requester | Requester (by replying) |
-| Resolved | Solution provided, awaiting confirmation | Requester (confirm/reopen) or system (auto-close) |
-| Closed | Final; read-only | — |
+| Urgent | 1 hour | 8 hours |
+| High | 4 hours | 1 day |
+| Medium | 8 hours | 3 days |
+| Low | 1 day | 5 days |
 
-The service layer enforces transitions with a state machine, so an invalid transition is rejected no matter what the UI sends.
+- When a ticket is created, or its priority changes, Stubbi calculates the **response due** and **resolution due** times from the targets.
+- The clock runs on calendar time, 24/7. There are no business hours and the clock never pauses.
+- Tickets past a deadline show an **Overdue** badge. Support can filter lists by *overdue*.
+- No automatic escalation. Reports show how many tickets met their targets (Step 8/9).
 
-## 6. Feature catalogue *(draft)*
+## 7. Feature catalogue
 
 Priority uses MoSCoW: **Must** / **Should** / **Could**.
 
 | ID | Feature | Short description | Priority | Roadmap step | Status |
 |---|---|---|---|---|---|
-| F-01 | Authentication | Login, logout, session refresh | Must | 3 | Planned |
-| F-02 | Role-based access control | Role and resource-level permissions enforced in the API | Must | 3 | Planned |
-| F-03 | Password reset | Reset via emailed one-time link | Should | 3 | Planned |
-| F-04 | User management | Admin creates, edits and deactivates users and assigns roles | Must | 4 | Planned |
-| F-05 | Teams & categories | Admin configures agent teams (queues) and ticket categories | Must | 4 | Planned |
+| F-01 | Authentication | Login, logout, sessions | Must | 3 | Planned |
+| F-02 | Role-based access control | Role and ownership checks enforced in the API | Must | 3 | Planned |
+| F-03 | Password management | Forced password change on first login, change own password, admin sets temporary password | Must | 3–4 | Planned |
+| F-04 | User management | Admin creates, edits and deactivates accounts and assigns roles | Must | 4 | Planned |
+| F-05 | Categories | Admin manages ticket categories | Must | 4 | Planned |
 | F-06 | Create ticket | Form with title, description, category, priority, attachments | Must | 5 | Planned |
 | F-07 | Ticket lists | Role-specific lists with filters, sorting, pagination, search | Must | 5 | Planned |
 | F-08 | Ticket detail & editing | View and update fields within permissions | Must | 5 | Planned |
-| F-09 | Assignment | Self-assign, assign to agent/team, reassign | Must | 5 | Planned |
-| F-10 | Status workflow | Lifecycle enforced by state machine | Must | 5 | Planned |
+| F-09 | Assignment | Assign to self or another Support user, reassign | Must | 5 | Planned |
+| F-10 | Status workflow | Lifecycle from §5 enforced in the API | Must | 5 | Planned |
 | F-11 | Ticket history | Audit trail of every change | Must | 5 | Planned |
-| F-12 | Comments & internal notes | Public conversation plus agent-only notes | Must | 6 | Planned |
+| F-12 | Comments & internal notes | Public conversation plus Support-only notes | Must | 6 | Planned |
 | F-13 | Attachments | Upload and download files with validation | Should | 6 | Planned |
-| F-14 | In-app notifications | Notification centre with realtime updates | Should | 7 | Planned |
+| F-14 | In-app notifications | Notification centre with live updates | Should | 7 | Planned |
 | F-15 | Email notifications | Emails on key ticket events | Should | 7 | Planned |
 | F-16 | Dashboards | Role-specific overview pages and KPIs | Should | 8 | Planned |
 | F-17 | Reports & export | Charts over time, CSV export | Could | 8 | Planned |
-| F-18 | SLA & escalation | Due dates, breach warnings, escalation | Could | 9 | Candidate |
+| F-18 | SLA (simple) | Deadlines from priority, overdue badges and filter, editable targets | Should | 9 | Planned |
 | F-19 | Knowledge base | Self-help articles for requesters | Could | 9 | Candidate |
-| F-20 | i18n & dark mode | Multiple UI languages, theme switch | Could | 9 | Candidate |
+| F-20 | Dark mode | Light and dark UI theme | Could | 9 | Candidate |
 
-## 7. Permissions matrix *(draft)*
+## 8. Permissions matrix
 
-The frontend hides what a user can't do, but **the API is the source of truth** and checks every request.
+The UI hides what a user can't do, but **the API is the source of truth** and checks every request.
 
-| Action | Requester | Agent | Admin |
+| Action | Requester | Support | Admin |
 |---|---|---|---|
-| Create ticket | Own | On behalf of a requester | ✅ |
-| View tickets | Own only | Own team queues and assigned to them | All |
+| Create ticket | For themselves | For any requester | For any requester |
+| View tickets | Own only | All | All |
+| Edit title / description | Own ticket while *New* | ✅ | ✅ |
 | Public comment | On own tickets | ✅ | ✅ |
 | Read / write internal notes | ❌ | ✅ | ✅ |
-| Change status | Confirm or reopen own resolved ticket | ✅ | ✅ |
+| Change status | Per lifecycle §5 (reopen / confirm) | Per lifecycle §5 | Per lifecycle §5 |
 | Change priority / category | ❌ | ✅ | ✅ |
-| Assign / reassign | ❌ | Within own teams | ✅ |
+| Assign / reassign | ❌ | To self or another Support user | ✅ |
 | Delete ticket | ❌ | ❌ | ✅ |
-| Manage users, teams, categories | ❌ | ❌ | ✅ |
+| Manage accounts, categories, SLA targets | ❌ | ❌ | ✅ |
 | View reports | ❌ | Own statistics | ✅ |
 
-## 8. Open questions for the author
+A user who tries to open a ticket they may not see gets **404 Not Found**, not 403, so they can't tell whether the ticket exists.
 
-To settle in Step 1 or before the related feature is built:
+## 9. Decisions log
 
-1. **Registration:** can requesters sign up themselves, or do admins create all accounts? Is SSO (e.g. Microsoft / Google) needed?
-2. **Roles:** is a separate *Manager / Team Lead* role needed between Agent and Admin?
-3. **Organisation model:** one organisation, or several client companies whose requesters must not see each other?
-4. **Language:** which UI language(s)?
-5. **SLA:** are response and resolution deadlines part of the thesis scope?
-6. **Channels:** web only, or should incoming emails also create tickets?
-7. **Hosting:** where should the final version run for the thesis defence?
+Answers from the author (2026-09-15) to the questions raised in Step 0:
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Self-registration or admin-created accounts? SSO? | Admins create all accounts. No SSO. |
+| 2 | Extra role? | Three roles: **Requester**, **Support** (solves tickets), **Admin** |
+| 3 | One or several organisations? | One organisation |
+| 4 | UI language(s)? | English only |
+| 5 | SLA in scope? | Yes, the simple version (§6) |
+| 6 | Web only or also email-to-ticket? | Web only |
+| 7 | Where does the app run for the defence? | On the author's laptop with Docker Compose |
+
+Follow-up decisions made in Step 1 for simplicity, accepted by the author together with the ADRs (2026-09-18):
+
+- **No teams/queues.** With one organisation and one Support role, every Support user sees all tickets. Teams can come back as a Step 9 candidate if needed.
+- **Five statuses** instead of six: the draft's *Open* status was dropped, because being assigned is already shown by the assignee field.
+- **No password reset by email.** Admins set a temporary password instead, which fits admin-managed accounts.
+
+## 10. Non-functional requirements
+
+| Area | Requirement |
+|---|---|
+| Security | OWASP Top 10 aware; strong password hashing; httpOnly session cookies; every permission checked in the API; login rate limiting; audit trail for ticket and admin changes |
+| Usability | English UI; clear empty, loading and error states; usable from 360 px phone width up to desktop, optimised for desktop |
+| Accessibility | Target WCAG 2.1 AA: keyboard navigation, visible focus, labelled form fields, sufficient contrast |
+| Browsers | Current versions of Chrome, Edge and Firefox |
+| Performance | Ticket list and detail responses under 500 ms with 10,000 tickets on the demo laptop; all lists paginated |
+| Capacity assumption | One organisation, up to about 500 users, 50 Support staff and tens of thousands of tickets |
+| Portability | The whole system starts with one Docker Compose command and works **offline** (no CDN fonts or scripts) |
+| Data | Versioned database migrations; data persists in a Docker volume; backup and restore script |
+| Maintainability | TypeScript strict mode, linting, automated tests in CI, minimal dependencies ([ADR-002](adr/002-minimal-dependencies.md)), docs updated with every change |
