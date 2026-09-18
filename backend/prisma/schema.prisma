@@ -1,0 +1,16 @@
+// Database schema: the single source of truth for Stubbi's tables (ADR-005).
+// After changing it, run `npm run db:migrate -w @stubbi/backend -- --name <change>`.
+// Models are added step by step (docs/architecture.md §7).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  // Plain ES modules with `.ts` import paths, so Node.js can run the generated client
+  // directly with its built-in type stripping (ADR-001).
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
