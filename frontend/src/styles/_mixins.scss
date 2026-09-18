@@ -1,0 +1,28 @@
+// Small style snippets shared across components with `@use`.
+
+/// A visible outline for keyboard focus (WCAG 2.4.7). Pair with
+/// `:focus-visible` so it doesn't show up on mouse clicks.
+@mixin focus-ring {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/// Hides an element from sighted view but keeps it for screen readers.
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/// Truncates overflowing text on one line with an ellipsis.
+@mixin truncate {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

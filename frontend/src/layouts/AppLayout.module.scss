@@ -1,0 +1,74 @@
+@use '../styles/mixins';
+@use '../styles/breakpoints';
+
+.layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.skipLink {
+  position: absolute;
+  top: 0;
+  left: -9999px;
+  z-index: 100;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-radius: var(--radius-md);
+
+  // Only visible once it receives keyboard focus (Tab is usually the first
+  // key press on a page), which is the whole point of a skip link.
+  &:focus {
+    top: var(--space-2);
+    left: var(--space-2);
+
+    @include mixins.focus-ring;
+  }
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+
+  @include breakpoints.up('md') {
+    padding: var(--space-4) var(--space-6);
+  }
+}
+
+.brand {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.link {
+  padding: var(--space-1) var(--space-2);
+  color: var(--color-text);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+
+  &:hover {
+    background: var(--color-surface-muted);
+  }
+}
+
+.linkActive {
+  color: var(--color-primary);
+  font-weight: var(--font-weight-medium);
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  padding: var(--space-4);
+  box-sizing: border-box;
+
+  @include breakpoints.up('md') {
+    padding: var(--space-6);
+  }
+}

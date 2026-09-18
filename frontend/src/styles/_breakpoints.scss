@@ -1,0 +1,25 @@
+// `sass:map` is a built-in Sass module (part of Dart Sass itself, not a
+// package): it has to be `@use`d too, same as our own partials.
+@use 'sass:map';
+
+// Breakpoints are plain SCSS values (not CSS custom properties): a @media
+// condition is evaluated before the page has any CSS variables to read, so
+// it needs a build-time value instead.
+$breakpoints: (
+  sm: 480px,
+  md: 768px,
+  lg: 1024px,
+  xl: 1280px,
+);
+
+/// Wraps @content in a `min-width` media query for the named breakpoint.
+/// Usage: @include breakpoints.up('md') { ... }
+@mixin up($name) {
+  @if map.has-key($breakpoints, $name) {
+    @media (min-width: map.get($breakpoints, $name)) {
+      @content;
+    }
+  } @else {
+    @error "Unknown breakpoint `#{$name}`. Known breakpoints: #{map.keys($breakpoints)}.";
+  }
+}
