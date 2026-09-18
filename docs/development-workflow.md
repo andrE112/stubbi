@@ -8,6 +8,7 @@ How changes get from an idea to `main`. The same rules are written briefly in [`
 - Documentation is updated in the **same PR** as the code it describes.
 - Small, focused PRs: one feature, fix or chore per branch.
 - Automated checks (lint, typecheck, tests, build) must pass before merging.
+- Architecture decisions are written as ADRs with status `Proposed`. **Only the author accepts or rejects them** ([review process](adr/README.md#review-process)).
 
 ## 2. Branching model
 
@@ -49,7 +50,7 @@ Branch names are lowercase kebab-case after the prefix.
 **Commits** follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`
 
 - Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `build`, `perf`
-- Scopes (optional): `auth`, `users`, `tickets`, `comments`, `notifications`, `reports`, `api`, `web`, `shared`, `infra`
+- Scopes (optional): `auth`, `users`, `tickets`, `comments`, `notifications`, `reports`, `frontend`, `backend`, `shared`, `infra`
 
 **Pull requests**
 
@@ -85,7 +86,7 @@ flowchart TD
     B --> C["Write or refine the spec in vision-and-features.md"]
     C --> D["Plan the implementation<br/>Plan agent for large features"]
     D --> E["Create a feature branch"]
-    E --> F["Define the API contract in packages/shared"]
+    E --> F["Define the API contract in shared/"]
     F --> G1["Backend: module, migration, tests"]
     F --> G2["Frontend: pages, components, tests"]
     G1 --> H["Integrate and verify in the running app"]
@@ -101,9 +102,12 @@ flowchart TD
 A change is done when:
 
 - [ ] It meets the agreed spec for the feature
+- [ ] Every ADR it relies on has been accepted by the author
 - [ ] Permissions are enforced in the API and covered by tests
 - [ ] Unit/integration tests are added or updated, and the full suite passes locally and in CI
 - [ ] Lint and typecheck pass
+- [ ] No new dependency unless it meets [ADR-002](adr/002-minimal-dependencies.md) and is listed in the dependency table
+- [ ] Code stays beginner-readable: plain names, small functions, a short comment where a concept is new
 - [ ] It was verified in the running app (not only through tests)
 - [ ] `/code-review` findings are resolved (and `/security-review` for sensitive areas)
 - [ ] Docs are updated per the table below
@@ -114,9 +118,11 @@ A change is done when:
 | Kind of change | Update |
 |---|---|
 | New or changed feature, role or permission | `docs/vision-and-features.md` |
-| New module, dependency, infrastructure piece or pattern | `docs/architecture.md` (+ an ADR if it's a significant decision) |
+| New module, infrastructure piece or pattern | `docs/architecture.md` |
+| New dependency | Dependency table in `docs/architecture.md` §3 (must satisfy ADR-002) |
+| Significant technical decision, or a change to one | New ADR in `docs/adr/` with status `Proposed` + index in `docs/adr/README.md`; the author decides |
 | Database schema change | ER diagram in `docs/architecture.md` §7 |
-| New or changed endpoint conventions | `docs/api-conventions.md` (from Step 1) |
+| New or changed endpoint conventions | `docs/api-conventions.md` |
 | Progress on a roadmap step | Status and checkboxes in `docs/roadmap.md` |
 | Workflow or tooling change | This file and `CLAUDE.md` |
 
