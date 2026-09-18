@@ -99,7 +99,7 @@ Every error uses the same shape:
 | `403` | `PASSWORD_CHANGE_REQUIRED` | User must set a new password first |
 | `404` | `NOT_FOUND` | Doesn't exist, **or** the user may not see it |
 | `409` | `CONFLICT` | Business rule violated: invalid status transition, email already used |
-| `413` | `FILE_TOO_LARGE` | Upload exceeds the size limit |
+| `413` | `PAYLOAD_TOO_LARGE` | Request body (100 KB for JSON) or file upload exceeds the size limit |
 | `429` | `TOO_MANY_REQUESTS` | Rate limit hit (e.g. repeated failed logins) |
 | `500` | `INTERNAL_ERROR` | Unexpected error. The message is generic; details only go to the server log |
 

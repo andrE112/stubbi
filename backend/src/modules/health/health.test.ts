@@ -56,6 +56,19 @@ describe('errors shared by every /api route', () => {
 
     const body = apiErrorSchema.parse(await res.json());
     expect(body.error.code).toBe('NOT_FOUND');
+    expect(body.error.message).toBe('No route for GET /api/does-not-exist.');
+  });
+
+  it('returns 413 PAYLOAD_TOO_LARGE for a JSON body over the 100 KB limit', async () => {
+    const res = await fetch(`${baseUrl}/api/health`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'x'.repeat(200_000) }),
+    });
+    expect(res.status).toBe(413);
+
+    const body = apiErrorSchema.parse(await res.json());
+    expect(body.error.code).toBe('PAYLOAD_TOO_LARGE');
   });
 
   it('returns 400 VALIDATION_ERROR for a malformed JSON body', async () => {
