@@ -36,7 +36,8 @@ export async function apiFetch<T>(path: string, schema: Schema<T>, init?: Reques
     },
   });
 
-  const body: unknown = await response.json();
+  // An error page from a proxy (e.g. while the backend restarts) may not be JSON at all.
+  const body: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {
     const parsedError = apiErrorSchema.safeParse(body);

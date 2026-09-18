@@ -9,6 +9,7 @@ COPY shared/package.json shared/
 COPY backend/package.json backend/
 COPY frontend/package.json frontend/
 RUN npm ci --workspace @stubbi/frontend
+COPY tsconfig.base.json ./
 COPY shared shared
 COPY frontend frontend
 RUN npm run build --workspace @stubbi/frontend
