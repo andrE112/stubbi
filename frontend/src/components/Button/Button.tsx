@@ -9,9 +9,16 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
 };
 
-export function Button({ variant = 'primary', className, ...nativeProps }: ButtonProps) {
+// `type` defaults to "button" (the HTML default is "submit"), so a Button inside a form
+// only submits it when explicitly asked to with type="submit".
+export function Button({
+  variant = 'primary',
+  type = 'button',
+  className,
+  ...nativeProps
+}: ButtonProps) {
   const variantClass = variant === 'secondary' ? styles.secondary : styles.primary;
   const classes = [styles.button, variantClass, className].filter(Boolean).join(' ');
 
-  return <button className={classes} {...nativeProps} />;
+  return <button type={type} className={classes} {...nativeProps} />;
 }

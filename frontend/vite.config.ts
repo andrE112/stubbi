@@ -1,9 +1,8 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// `vitest/config` re-exports Vite's own `defineConfig` plus an extra `test`
-// option, so this one file configures the dev server, the production build
-// and Vitest together.
+// Configures the dev server and the production build. Test settings live in vitest.config.ts,
+// so building the app (e.g. in Docker) doesn't need the test tools installed.
 export default defineConfig({
   plugins: [react()],
   server: {
@@ -20,9 +19,5 @@ export default defineConfig({
     proxy: {
       '/api': 'http://localhost:3000',
     },
-  },
-  test: {
-    // Simulates a browser DOM in Node.js, so component tests can render into it.
-    environment: 'jsdom',
   },
 });

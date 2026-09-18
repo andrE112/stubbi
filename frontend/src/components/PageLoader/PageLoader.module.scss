@@ -1,0 +1,8 @@
+.loader {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  padding: var(--space-6);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+}

@@ -14,7 +14,8 @@ export function requestLogger(req: Request, res: Response, next: NextFunction) {
     logger.info('request completed', {
       requestId,
       method: req.method,
-      path: req.path,
+      // originalUrl keeps the full path (e.g. /api/health); routers strip their mount prefix from req.path.
+      path: req.originalUrl,
       status: res.statusCode,
       durationMs: Date.now() - startedAt,
     });
