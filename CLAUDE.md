@@ -45,3 +45,4 @@ The author is **new to React and Node.js**.
 - PR title in Conventional Commit style; PR body uses the template in `docs/development-workflow.md`.
 - GitHub CLI is at `C:\Program Files\GitHub CLI\gh.exe` (may not be on PATH). If it's unavailable, push the branch and give the author the compare link: `https://github.com/andrE112/stubbi/compare/main...<branch>?expand=1`.
 - Platform: Windows 11 dev machine; Docker is available. Keep scripts cross-platform (no bash-only npm scripts).
+- **The author works in this same folder**, often with dev servers running. Never `git switch` it away from the branch under test: create other branches in a separate worktree (`git worktree add .claude/worktrees/<name> -b <branch> origin/main`), and never stop the author's dev servers.
