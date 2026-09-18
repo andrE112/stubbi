@@ -36,6 +36,11 @@ export async function apiFetch<T>(path: string, schema: Schema<T>, init?: Reques
     },
   });
 
+  // 204 No Content (e.g. after a DELETE) has no body: the schema receives `undefined`.
+  if (response.status === 204) {
+    return schema.parse(undefined);
+  }
+
   // An error page from a proxy (e.g. while the backend restarts) may not be JSON at all.
   const body: unknown = await response.json().catch(() => null);
 

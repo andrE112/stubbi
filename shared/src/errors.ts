@@ -8,7 +8,7 @@ export const errorCodeSchema = z.enum([
   'PASSWORD_CHANGE_REQUIRED',
   'NOT_FOUND',
   'CONFLICT',
-  'FILE_TOO_LARGE',
+  'PAYLOAD_TOO_LARGE',
   'TOO_MANY_REQUESTS',
   'INTERNAL_ERROR',
 ]);
