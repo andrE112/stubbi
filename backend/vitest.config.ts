@@ -1,0 +1,15 @@
+// Vitest configuration for the backend workspace (docs/architecture.md §11 testing strategy).
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  test: {
+    environment: 'node',
+    // config.ts reads process.env as soon as it's imported, so tests need these set
+    // before any test file runs. TEST_DATABASE_URL lets CI point at its own database.
+    env: {
+      NODE_ENV: 'test',
+      DATABASE_URL:
+        process.env.TEST_DATABASE_URL ?? 'postgresql://stubbi:stubbi@localhost:5432/stubbi_test',
+    },
+  },
+});

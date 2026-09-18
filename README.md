@@ -6,7 +6,7 @@ It is being built as a diploma thesis project.
 
 ## Status
 
-📐 **Architecture decided (all ADRs accepted); project boilerplate (Step 2) is next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
+🧱 **Project skeleton in place (Step 2): frontend, backend, database, Docker demo and CI. Authentication (Step 3) is next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
 
 ## Documentation
 
@@ -25,4 +25,66 @@ React 19.3 + Vite + SCSS · Node.js 24 LTS + Express 5 · PostgreSQL 18 + Prisma
 
 ## Getting started
 
-Setup instructions arrive with the project boilerplate in [Roadmap Step 2](docs/roadmap.md#step-2--boilerplate).
+### Prerequisites
+
+- [Node.js 24.21.0 LTS](https://nodejs.org/) (includes npm)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), running
+
+### Development
+
+```bash
+npm install
+```
+
+Copy `backend/.env.example` to `backend/.env` (the defaults work with the development database). Then start PostgreSQL in Docker:
+
+```bash
+npm run db:up
+```
+
+Start the backend and the frontend, each in its own terminal:
+
+```bash
+npm run dev:backend
+```
+
+```bash
+npm run dev:frontend
+```
+
+Open http://localhost:5173. The home page should say **API healthy**.
+
+### Checks
+
+| Command | What it does |
+|---|---|
+| `npm run lint` | ESLint over the whole repository |
+| `npm run format:check` | Prettier formatting check (`npm run format` fixes it) |
+| `npm run typecheck` | TypeScript type check of all workspaces |
+| `npm test` | Unit, component and integration tests (needs `npm run db:up`) |
+| `npm run test:e2e` | End-to-end tests in a real browser; run `npx playwright install chromium` once first |
+
+GitHub Actions runs **everything** on every pull request and every push to `main`, in two parallel jobs:
+- **Format, lint, types, tests, build:** `format:check`, `lint`, `typecheck`, all unit, component and integration tests (against a PostgreSQL service), and the frontend build.
+- **End-to-end tests (Playwright):** installs Chromium, applies database migrations, starts the backend and frontend dev servers and runs `test:e2e`. If a test fails, the HTML report with traces is attached to the run as the `playwright-report` artifact.
+
+### Laptop demo (production-like)
+
+Build and start the whole app (database, backend and nginx serving the built frontend) in Docker:
+
+```bash
+docker compose -f compose.prod.yaml up --build -d
+```
+
+Open http://localhost:8080. Stop it with `docker compose -f compose.prod.yaml down`. The demo uses its own database volume, separate from development.
+
+### Repository layout
+
+```text
+frontend/   React app (Vite, React Router, SCSS)
+backend/    Express API (Prisma, PostgreSQL)
+shared/     Zod schemas and types used by both
+docker/     Dockerfiles, nginx config, database init script
+e2e/        Playwright end-to-end tests
+docs/       Documentation and architecture decisions
+```
