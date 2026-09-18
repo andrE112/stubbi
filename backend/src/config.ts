@@ -6,7 +6,9 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   // z.coerce.number() turns the string from process.env into a number before validating it.
   PORT: z.coerce.number().int().positive().default(3000),
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required.'),
+  DATABASE_URL: z
+    .string({ error: 'DATABASE_URL is required.' })
+    .min(1, 'DATABASE_URL is required.'),
 });
 
 function loadConfig() {
