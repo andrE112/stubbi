@@ -98,7 +98,7 @@ flowchart TB
 - [x] `compose.yaml` with PostgreSQL 18 (and a test database)
 - [x] Dockerfiles for backend and frontend (multi-stage) and a first `compose.prod.yaml`
 - [x] Tests: backend integration tests (health, 404, invalid/oversized JSON), frontend component and API-client tests, shared schema tests, Playwright smoke tests (18 unit/integration tests + 2 E2E)
-- [x] GitHub Actions: install → format check → lint → typecheck → test (PostgreSQL service) → build on every PR
+- [x] GitHub Actions on every PR, in two parallel jobs: install → format check → lint → typecheck → test (PostgreSQL service) → build; and Playwright E2E (Chromium, migrations, dev servers, report uploaded on failure)
 - [x] `.env.example` files and a *Getting started* section in `README.md`
 - [x] PR template in `.github/pull_request_template.md`
 

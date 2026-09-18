@@ -64,7 +64,9 @@ Open http://localhost:5173. The home page should say **API healthy**.
 | `npm test` | Unit, component and integration tests (needs `npm run db:up`) |
 | `npm run test:e2e` | End-to-end tests in a real browser; run `npx playwright install chromium` once first |
 
-CI runs format, lint, typecheck, tests and the frontend build on every pull request.
+GitHub Actions runs **everything** on every pull request and every push to `main`, in two parallel jobs:
+- **Format, lint, types, tests, build:** `format:check`, `lint`, `typecheck`, all unit, component and integration tests (against a PostgreSQL service), and the frontend build.
+- **End-to-end tests (Playwright):** installs Chromium, applies database migrations, starts the backend and frontend dev servers and runs `test:e2e`. If a test fails, the HTML report with traces is attached to the run as the `playwright-report` artifact.
 
 ### Laptop demo (production-like)
 

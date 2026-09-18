@@ -1,4 +1,6 @@
-# Runs on every pull request and on pushes to main: formatting, lint, type check, tests, build.
+# Runs on every pull request and on pushes to main. Two jobs run in parallel:
+#   checks: formatting, lint, type check, unit/component/integration tests, frontend build
+#   e2e:    Playwright end-to-end tests through the whole stack in a real browser
 name: CI
 
 on:
@@ -10,7 +12,8 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  checks:
+    name: Format, lint, types, tests, build
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -53,8 +56,66 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
-      - name: Test
+      - name: Unit, component and integration tests
         run: npm test
 
       - name: Build frontend
         run: npm run build
+
+  e2e:
+    name: End-to-end tests (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # The database the backend dev server uses during the end-to-end tests.
+    services:
+      postgres:
+        image: postgres:18.6
+        env:
+          POSTGRES_USER: stubbi
+          POSTGRES_PASSWORD: stubbi
+          POSTGRES_DB: stubbi
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U stubbi -d stubbi"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+
+    # Settings for the backend that Playwright starts (in place of backend/.env).
+    env:
+      NODE_ENV: development
+      PORT: 3000
+      DATABASE_URL: postgresql://stubbi:stubbi@localhost:5432/stubbi
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install the Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Apply database migrations
+        run: npm run db:deploy -w @stubbi/backend
+
+      # Playwright starts the backend and frontend dev servers itself (playwright.config.ts).
+      - name: End-to-end tests
+        run: npm run test:e2e
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

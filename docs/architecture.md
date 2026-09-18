@@ -535,7 +535,7 @@ flowchart TB
 - **Integration tests** start the Express app on a random port and call it with `fetch` against the `stubbi_test` database. They cover every endpoint's success path and its `400`/`401`/`403`/`404`/`409` cases.
 - **Component tests** render pages and components in jsdom.
 - **End-to-end tests** run the whole app in a browser for the key journeys: requester submits a ticket, support resolves it, requester confirms.
-- CI runs lint, typecheck and all tests on every pull request.
+- CI runs **every test layer** on every pull request and push to `main`, in two parallel GitHub Actions jobs: *checks* (format, lint, typecheck, unit/component/integration tests, build) and *e2e* (Playwright in Chromium against the dev servers and a PostgreSQL service; the HTML report is uploaded when a test fails).
 
 ## 12. Security considerations
 
