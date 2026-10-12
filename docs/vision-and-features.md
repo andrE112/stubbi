@@ -59,7 +59,7 @@ flowchart LR
 
 1. An admin creates the account (name, email, role) and sets a **temporary password**.
 2. On first login the user **must choose a new password** before doing anything else.
-3. Users can change their own password in their profile.
+3. Users can change their own password in their profile. Every new password must be **at least 8 characters** and contain an upper-case letter, a lower-case letter, a digit and a special character. The same rules apply to the temporary password an admin sets.
 4. If a user forgets their password, an admin sets a new temporary password (step 2 applies again).
 5. Admins **deactivate** accounts instead of deleting them, so ticket history stays intact. Deactivated users can't log in.
 
@@ -205,7 +205,7 @@ Follow-up decisions made in Step 1 for simplicity, accepted by the author togeth
 
 | Area | Requirement |
 |---|---|
-| Security | OWASP Top 10 aware; strong password hashing; httpOnly session cookies; every permission checked in the API; login rate limiting; audit trail for ticket and admin changes |
+| Security | OWASP Top 10 aware; strong password hashing (Argon2id); short-lived access tokens with rotating refresh tokens in httpOnly cookies; every permission checked in the API; login rate limiting; audit trail for ticket and admin changes |
 | Usability | English UI; clear empty, loading and error states; usable from 360 px phone width up to desktop, optimised for desktop |
 | Accessibility | Target WCAG 2.1 AA: keyboard navigation, visible focus, labelled form fields, sufficient contrast |
 | Browsers | Current versions of Chrome, Edge and Firefox |
