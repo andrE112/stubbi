@@ -46,6 +46,29 @@
   font-weight: var(--font-weight-bold);
 }
 
+.nav {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  // Pushes the account info and log out button to the far right of the header,
+  // regardless of how many nav links sit before it.
+  margin-left: auto;
+}
+
+.accountInfo {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.role {
+  text-transform: lowercase;
+}
+
 .link {
   padding: var(--space-1) var(--space-2);
   color: var(--color-text);
