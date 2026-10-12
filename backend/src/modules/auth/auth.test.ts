@@ -398,3 +398,40 @@ describe('cross-origin protection on /api/auth', () => {
     expect(res.status).toBe(200);
   });
 });
+
+// Changing a password must end every login that existed before it, including the
+// caller's own, which immediately gets a replacement.
+describe('refresh tokens after a password change', () => {
+  it('revokes the old refresh token and issues a new one', async () => {
+    const user = await createTestUser();
+    const loginRes = await login(user.email, user.password);
+    const oldCookie = getCookiePair(loginRes, REFRESH_COOKIE_NAME)!;
+    const { accessToken } = authResponseSchema.parse(await loginRes.json());
+
+    const changeRes = await fetch(`${baseUrl}/api/auth/password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+        Cookie: oldCookie,
+      },
+      body: JSON.stringify({ currentPassword: user.password, newPassword: 'Brand!New9' }),
+    });
+    expect(changeRes.status).toBe(200);
+
+    const newCookie = getCookiePair(changeRes, REFRESH_COOKIE_NAME)!;
+    expect(newCookie).not.toBe(oldCookie);
+
+    const withOld = await fetch(`${baseUrl}/api/auth/refresh`, {
+      method: 'POST',
+      headers: { Cookie: oldCookie },
+    });
+    expect(withOld.status).toBe(401);
+
+    const withNew = await fetch(`${baseUrl}/api/auth/refresh`, {
+      method: 'POST',
+      headers: { Cookie: newCookie },
+    });
+    expect(withNew.status).toBe(200);
+  });
+});

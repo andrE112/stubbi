@@ -55,12 +55,30 @@ describe('access tokens', () => {
     });
   });
 
-  it('rejects a tampered token', async () => {
+  it('rejects a token whose claims were edited after signing', async () => {
     const token = await createAccessToken(user);
-    // Flip the last character of the signature: still well-formed, no longer valid.
-    const tampered = token.slice(0, -1) + (token.endsWith('a') ? 'b' : 'a');
+    const [header, payload, signature] = token.split('.');
 
-    expect(await verifyAccessToken(tampered)).toBeNull();
+    // Someone tries to promote themselves by rewriting the role in the token.
+    const claims = JSON.parse(Buffer.from(payload!, 'base64url').toString('utf8'));
+    claims.role = 'ADMIN';
+    const forged = Buffer.from(JSON.stringify(claims), 'utf8').toString('base64url');
+
+    expect(await verifyAccessToken(`${header}.${forged}.${signature}`)).toBeNull();
+  });
+
+  it('rejects a token with a damaged signature', async () => {
+    const token = await createAccessToken(user);
+    const [header, payload, signature] = token.split('.');
+
+    // Change a character in the middle of the signature, which always alters a whole
+    // byte. (Changing the last character would not: it carries spare bits that
+    // several characters encode the same way.)
+    const middle = Math.floor(signature!.length / 2);
+    const swapped = signature![middle] === 'a' ? 'b' : 'a';
+    const damaged = signature!.slice(0, middle) + swapped + signature!.slice(middle + 1);
+
+    expect(await verifyAccessToken(`${header}.${payload}.${damaged}`)).toBeNull();
   });
 
   it('rejects an expired token', async () => {
@@ -122,5 +140,44 @@ describe('refresh token rotation', () => {
 
   it('an unknown token is invalid', async () => {
     expect(await rotateRefreshToken('this-token-was-never-issued')).toEqual({ status: 'invalid' });
+  });
+});
+
+// Regression tests: the grace window must be measured from the FIRST exchange.
+// If every replay moved `usedAt` forward, someone holding a stolen token could keep
+// replaying it just inside the window and reuse detection would never fire.
+describe('refresh token reuse window', () => {
+  it('keeps the first-use time when a token is replayed inside the grace window', async () => {
+    const first = await issueRefreshToken(userId);
+
+    expect((await rotateRefreshToken(first.token)).status).toBe('ok');
+    const afterFirstUse = await prisma.refreshToken.findUnique({
+      where: { tokenHash: hashRefreshToken(first.token) },
+    });
+
+    // A second presentation inside the window counts as a race (two browser tabs).
+    expect((await rotateRefreshToken(first.token)).status).toBe('ok');
+    const afterReplay = await prisma.refreshToken.findUnique({
+      where: { tokenHash: hashRefreshToken(first.token) },
+    });
+
+    expect(afterReplay?.usedAt?.getTime()).toBe(afterFirstUse?.usedAt?.getTime());
+  });
+
+  it('detects a replay once the window has passed, and revokes the whole family', async () => {
+    const first = await issueRefreshToken(userId);
+    await rotateRefreshToken(first.token);
+
+    // Pretend the first exchange happened a minute ago.
+    const used = await prisma.refreshToken.update({
+      where: { tokenHash: hashRefreshToken(first.token) },
+      data: { usedAt: new Date(Date.now() - 60_000) },
+    });
+
+    expect((await rotateRefreshToken(first.token)).status).toBe('reused');
+
+    const family = await prisma.refreshToken.findMany({ where: { familyId: used.familyId } });
+    expect(family.length).toBeGreaterThan(1);
+    expect(family.every((row) => row.revokedAt !== null)).toBe(true);
   });
 });

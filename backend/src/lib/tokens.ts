@@ -121,7 +121,17 @@ export async function rotateRefreshToken(presentedToken: string): Promise<Rotati
     }
 
     const token = randomBytes(REFRESH_TOKEN_BYTES).toString('base64url');
-    await tx.refreshToken.update({ where: { id: existing.id }, data: { usedAt: now } });
+    // `usedAt` records the FIRST exchange and is never moved afterwards. If it were
+    // rewritten on every presentation, replaying a stolen token just inside the grace
+    // window would keep pushing the deadline forward and reuse would never be detected.
+    // `updateMany ... usedAt: null` also makes two simultaneous rotations safe: only one
+    // of them matches, the other falls through as a race inside the grace window.
+    if (!existing.usedAt) {
+      await tx.refreshToken.updateMany({
+        where: { id: existing.id, usedAt: null },
+        data: { usedAt: now },
+      });
+    }
     await tx.refreshToken.create({
       data: {
         userId: existing.userId,
@@ -151,23 +161,12 @@ export async function revokeTokenFamily(presentedToken: string): Promise<void> {
 
 /**
  * Ends every login of a user: used when an account is deactivated, its role changes,
- * or its password changes. `keepToken` lets the user who just changed their own
- * password stay logged in on the device they are using.
+ * or its password changes. Nothing is kept: a caller who should stay logged in (the
+ * person changing their own password) is given a brand-new token afterwards.
  */
-export async function revokeAllTokensForUser(userId: number, keepToken?: string): Promise<void> {
-  const keepFamily = keepToken
-    ? await prisma.refreshToken.findUnique({
-        where: { tokenHash: hashRefreshToken(keepToken) },
-        select: { familyId: true },
-      })
-    : null;
-
+export async function revokeAllTokensForUser(userId: number): Promise<void> {
   await prisma.refreshToken.updateMany({
-    where: {
-      userId,
-      revokedAt: null,
-      ...(keepFamily ? { familyId: { not: keepFamily.familyId } } : {}),
-    },
+    where: { userId, revokedAt: null },
     data: { revokedAt: new Date() },
   });
 }

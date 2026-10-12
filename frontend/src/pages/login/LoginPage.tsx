@@ -5,7 +5,7 @@ import { login } from '../../api/auth.ts';
 import { ApiRequestError } from '../../api/client.ts';
 import { toFieldErrors, zodIssuesToDetails } from '../../api/formErrors.ts';
 import type { FieldErrors } from '../../api/formErrors.ts';
-import { redirectIfAuthenticated } from '../../auth/guards.ts';
+import { redirectIfAuthenticated, safeRedirectTarget } from '../../auth/guards.ts';
 import { Button } from '../../components/Button/Button.tsx';
 import { FormError } from '../../components/FormError/FormError.tsx';
 import { PasswordField } from '../../components/PasswordField/PasswordField.tsx';
@@ -53,11 +53,8 @@ export async function loginAction({
     throw error;
   }
 
-  // ?from=... is set by the requireUser() guard when it redirected a logged-out
-  // visitor here; only accept a path on this site, never a full URL, so a crafted
-  // link can't send a logged-in user somewhere else.
   const from = new URL(request.url).searchParams.get('from');
-  return redirect(from && from.startsWith('/') ? from : '/');
+  return redirect(safeRedirectTarget(from));
 }
 
 export function LoginPage() {

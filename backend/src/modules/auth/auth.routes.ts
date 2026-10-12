@@ -144,15 +144,11 @@ authRouter.post(
       currentPassword: string;
       newPassword: string;
     };
-    const currentRefreshToken = req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;
+    const result = await authService.changePassword(req.auth!.userId, currentPassword, newPassword);
 
-    const result = await authService.changePassword(
-      req.auth!.userId,
-      currentPassword,
-      newPassword,
-      currentRefreshToken,
-    );
-
+    // The old refresh token was revoked together with every other one, so the caller
+    // gets a fresh cookie and stays logged in here.
+    setRefreshCookie(res, result.refreshToken, result.refreshTokenExpiresAt);
     sendAuthResponse(res, 200, result);
   },
 );

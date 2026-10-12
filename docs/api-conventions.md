@@ -110,7 +110,7 @@ Every error uses the same shape:
 | Access token | A JWT valid for 10 minutes, returned by `POST /api/auth/login` and `POST /api/auth/refresh` in the JSON body. Every other request sends it as `Authorization: Bearer <token>`; see [ADR-006](adr/006-authentication.md) |
 | Refresh token | httpOnly cookie `stubbi_refresh`, flags `HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, plus `Secure` over HTTPS. Rotated on every refresh; reusing an old one revokes that login |
 | Expired access token | `401 UNAUTHENTICATED`. The client calls `POST /api/auth/refresh` once and retries the request |
-| CSRF protection | The access token travels in a header, which browsers never add on their own. `/api/auth/*` endpoints additionally require JSON or multipart bodies and an `Origin` matching the app's own origin |
+| CSRF protection | The access token travels in a header, which browsers never add on their own. The refresh cookie is `SameSite=Strict`, so browsers keep it off cross-site requests, and state-changing `/api/auth/*` requests that do carry an `Origin` header must match `APP_ORIGIN` (the address the browser uses) |
 | Current user | `GET /api/auth/me` returns the logged-in user or `401` |
 | Forced password change | While the user must set a new password, every endpoint except `me`, `password` and `logout` answers `403 PASSWORD_CHANGE_REQUIRED` |
 | Validation | Every body, query and route parameter is validated before the service is called; unknown fields are rejected |
