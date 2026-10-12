@@ -39,9 +39,10 @@ async function main() {
     const result = await prisma.user.upsert({
       where: { email: user.email },
       create: { ...user, passwordHash },
-      // Keep an existing account's own password and role untouched; only the basics
-      // are kept in sync so the seed stays idempotent instead of undoing real changes.
-      update: { fullName: user.fullName, isActive: true },
+      // Demo accounts are reset to this exact state, including the password and the
+      // "must change password" flag. That makes the seed the single description of the
+      // demo data, so the end-to-end tests and a demo can be repeated at any time.
+      update: { ...user, passwordHash },
     });
 
     // create() sets createdAt and updatedAt to the same instant; update() always
@@ -50,7 +51,7 @@ async function main() {
     console.log(
       wasCreated
         ? `created user ${result.email} (${result.role})`
-        : `user ${result.email} (${result.role}) already existed`,
+        : `reset user ${result.email} (${result.role})`,
     );
   }
 }

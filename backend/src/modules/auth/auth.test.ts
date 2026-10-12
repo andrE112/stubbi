@@ -343,3 +343,31 @@ describe('requirePasswordChanged', () => {
     expect(next).toHaveBeenCalledOnce();
   });
 });
+
+// The limiters are switched off while tests run, because every request here comes from
+// the same address and would share one counter. This test turns them on for itself.
+describe('login rate limiting', () => {
+  beforeAll(() => {
+    process.env.ENABLE_RATE_LIMIT = 'true';
+  });
+
+  afterAll(() => {
+    delete process.env.ENABLE_RATE_LIMIT;
+  });
+
+  it('answers 429 after too many failed attempts', async () => {
+    const user = await createTestUser();
+
+    let status = 0;
+    let body: unknown;
+    // The limit is 10 per window; a couple of extra attempts prove it stops there.
+    for (let attempt = 0; attempt < 12 && status !== 429; attempt += 1) {
+      const res = await login(user.email, 'Wrong!Password1');
+      status = res.status;
+      body = await res.json();
+    }
+
+    expect(status).toBe(429);
+    expect(apiErrorSchema.parse(body).error.code).toBe('TOO_MANY_REQUESTS');
+  });
+});

@@ -60,7 +60,9 @@ function tooManyRequests(_req: Request, res: Response) {
 // would make the test suite fail depending on how many login attempts earlier tests
 // happened to make. `skip` turns the limiters off under test, the same way
 // lib/logger.ts silences logging there; dev and production keep the real limit.
-const skipInTest = () => config.nodeEnv === 'test';
+// The test that checks the limit itself sets ENABLE_RATE_LIMIT=true while it runs.
+// `skip` is evaluated per request, so switching the variable takes effect immediately.
+const skipInTest = () => config.nodeEnv === 'test' && process.env.ENABLE_RATE_LIMIT !== 'true';
 
 const loginIpLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
