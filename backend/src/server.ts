@@ -4,10 +4,27 @@ import { createApp } from './app.ts';
 import { config } from './config.ts';
 import { prisma } from './db.ts';
 import { logger } from './lib/logger.ts';
+import { deleteExpiredRefreshTokens } from './lib/tokens.ts';
 
 const server = createApp().listen(config.port, () => {
   logger.info(`Server listening on http://localhost:${config.port}`);
 });
+
+// Housekeeping (ADR-006 "Cleanup"): expired and revoked refresh tokens are of no use
+// to anyone, so drop them once an hour instead of letting the table grow forever.
+const ONE_HOUR_MS = 60 * 60 * 1000;
+const cleanupTimer = setInterval(() => {
+  deleteExpiredRefreshTokens()
+    .then((count) => logger.info('deleted expired refresh tokens', { count }))
+    .catch((err: unknown) =>
+      logger.error('failed to delete expired refresh tokens', {
+        message: err instanceof Error ? err.message : String(err),
+      }),
+    );
+}, ONE_HOUR_MS);
+// unref() lets Node exit on its own (e.g. in tests) instead of this timer keeping
+// the process alive forever.
+cleanupTimer.unref();
 
 // Stop accepting new connections, then close the database connection, so nothing
 // is left half-finished when Docker or the terminal stops the process.
