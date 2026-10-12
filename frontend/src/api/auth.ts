@@ -1,6 +1,6 @@
 import { authResponseSchema, publicUserSchema } from '@stubbi/shared';
 import type { AuthResponse, ChangePasswordRequest, LoginRequest, PublicUser } from '@stubbi/shared';
-import { apiFetch, clearAccessToken, setAccessToken } from './client.ts';
+import { apiFetch, clearAccessToken, setAccessToken, setSessionLostHandler } from './client.ts';
 
 // The most recently known user, kept outside React in a plain module variable (like
 // the access token in client.ts). Route loaders are plain functions, not components,
@@ -14,6 +14,13 @@ let cachedUser: PublicUser | null = null;
 export function getCachedUser(): PublicUser | null {
   return cachedUser;
 }
+
+// When a refresh fails the login is over, so the remembered user has to go too.
+// Otherwise the route guards would keep letting the person onto protected pages
+// whose data then fails with 401.
+setSessionLostHandler(() => {
+  cachedUser = null;
+});
 
 function applyAuthResponse(response: AuthResponse): AuthResponse {
   setAccessToken(response.accessToken);
