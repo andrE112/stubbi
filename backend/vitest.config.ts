@@ -10,6 +10,8 @@ export default defineConfig({
       NODE_ENV: 'test',
       DATABASE_URL:
         process.env.TEST_DATABASE_URL ?? 'postgresql://stubbi:stubbi@localhost:5432/stubbi_test',
+      // Any value long enough to pass validation; tests sign and verify their own tokens.
+      JWT_SECRET: 'test-only-secret-at-least-32-characters-long',
     },
   },
 });
