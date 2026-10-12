@@ -1,13 +1,18 @@
 import { useLoaderData } from 'react-router';
+import type { LoaderFunctionArgs } from 'react-router';
 import type { HealthResponse } from '@stubbi/shared';
 import { getHealth } from '../../api/health.ts';
+import { requireUser } from '../../auth/guards.ts';
 import { Badge } from '../../components/Badge/Badge.tsx';
 import styles from './HomePage.module.scss';
 
 // A route loader: React Router calls this before rendering the page, and
 // hands the result to the component through useLoaderData below. That way
 // the page never renders in a "still loading" state for its own data.
-export async function homeLoader(): Promise<HealthResponse | null> {
+// Home is a protected page, so this checks login first (requireUser throws a
+// redirect to /login or /change-password when that's needed).
+export async function homeLoader({ request }: LoaderFunctionArgs): Promise<HealthResponse | null> {
+  await requireUser(request);
   return getHealth();
 }
 
