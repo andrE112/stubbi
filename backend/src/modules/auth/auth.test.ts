@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Request as ExpressRequest, Response as ExpressResponse } from 'express';
 import { apiErrorSchema, authResponseSchema, publicUserSchema, type Role } from '@stubbi/shared';
 import { createApp } from '../../app.ts';
+import { config } from '../../config.ts';
 import { prisma } from '../../db.ts';
 import { hashPassword } from '../../lib/password.ts';
 import { HttpError } from '../../lib/errors.ts';
@@ -369,5 +370,31 @@ describe('login rate limiting', () => {
 
     expect(status).toBe(429);
     expect(apiErrorSchema.parse(body).error.code).toBe('TOO_MANY_REQUESTS');
+  });
+});
+
+// The refresh cookie is sent by the browser automatically, so /api/auth also checks
+// where a state-changing request claims to come from (ADR-006 "CSRF").
+describe('cross-origin protection on /api/auth', () => {
+  it('rejects a request from another site', async () => {
+    const res = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'http://evil.example' },
+      body: JSON.stringify({ email: 'someone@stubbi.local', password: 'Whatever1!' }),
+    });
+
+    expect(res.status).toBe(403);
+    expect(apiErrorSchema.parse(await res.json()).error.code).toBe('FORBIDDEN');
+  });
+
+  it('allows a request from the app itself', async () => {
+    const user = await createTestUser();
+    const res = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: config.appOrigin },
+      body: JSON.stringify({ email: user.email, password: user.password }),
+    });
+
+    expect(res.status).toBe(200);
   });
 });

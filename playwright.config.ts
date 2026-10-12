@@ -26,6 +26,9 @@ export default defineConfig({
       url: 'http://localhost:3000/api/health',
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
+      // These tests log in many times from one address; the real limit (10 failed
+      // attempts per 15 minutes) would make repeated runs fail.
+      env: { LOGIN_RATE_LIMIT: '200' },
     },
     {
       command: 'npm run dev:frontend',
