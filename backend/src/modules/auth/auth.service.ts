@@ -110,22 +110,19 @@ export async function logout(presentedToken: string): Promise<void> {
   await revokeTokenFamily(presentedToken);
 }
 
-export type ChangePasswordResult = {
-  accessToken: string;
-  user: PublicUser;
-};
-
 /**
- * Sets a new password after checking the current one. Revokes every other login
- * (ADR-006 "Password change ... revoke all of the user's families"), but keeps the
- * caller's own refresh token so they are not logged out on the device they used.
+ * Sets a new password after checking the current one.
+ *
+ * Every refresh token of this user is revoked, including the caller's own, and the
+ * caller immediately gets a brand-new one. Anything that existed before the password
+ * change therefore stops working, while the person changing their password stays
+ * logged in on the device they are using.
  */
 export async function changePassword(
   userId: number,
   currentPassword: string,
   newPassword: string,
-  currentRefreshToken: string | undefined,
-): Promise<ChangePasswordResult> {
+): Promise<AuthResult> {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || !user.isActive) {
     throw sessionExpired();
@@ -144,9 +141,17 @@ export async function changePassword(
     data: { passwordHash: hashPassword(newPassword), mustChangePassword: false },
   });
 
-  await revokeAllTokensForUser(userId, currentRefreshToken);
+  await revokeAllTokensForUser(userId);
 
-  const accessToken = await createAccessToken(updated);
+  const [accessToken, refreshToken] = await Promise.all([
+    createAccessToken(updated),
+    issueRefreshToken(userId),
+  ]);
 
-  return { accessToken, user: toPublicUser(updated) };
+  return {
+    accessToken,
+    refreshToken: refreshToken.token,
+    refreshTokenExpiresAt: refreshToken.expiresAt,
+    user: toPublicUser(updated),
+  };
 }

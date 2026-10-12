@@ -64,3 +64,24 @@ export function requireRole(user: PublicUser, allowedRoles: Role[]): void {
     throw redirect('/forbidden');
   }
 }
+
+/**
+ * Turns the `?from=` value (set by requireUser() when it sent a logged-out visitor to
+ * the login page) into a safe place to go after logging in.
+ *
+ * Checking only for a leading "/" is not enough: "//evil.example" and "/\evil.example"
+ * also start with one, and browsers treat them as another site. Resolving the value
+ * against our own address and comparing origins rules that out, so a crafted link
+ * can't bounce someone to a copy of the login page after they signed in here.
+ */
+export function safeRedirectTarget(from: string | null | undefined): string {
+  if (!from) return '/';
+
+  try {
+    const target = new URL(from, window.location.origin);
+    if (target.origin !== window.location.origin) return '/';
+    return `${target.pathname}${target.search}${target.hash}`;
+  } catch {
+    return '/';
+  }
+}
