@@ -14,3 +14,53 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+/// The three roles (ADR-007). The same values live in shared/src/enums.ts.
+enum Role {
+  REQUESTER
+  SUPPORT
+  ADMIN
+}
+
+/// Someone who can log in. Admins create every account; nobody registers themselves.
+model User {
+  id           Int    @id @default(autoincrement())
+  /// Always stored lower-case, so logins are not case-sensitive.
+  email        String @unique
+  /// Argon2id hash with its parameters; never the password itself.
+  passwordHash String
+  fullName     String
+
+  role     Role    @default(REQUESTER)
+  isActive Boolean @default(true)
+  /// True after an admin sets a temporary password: the user must choose a new one.
+  mustChangePassword Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  refreshTokens RefreshToken[]
+}
+
+/// One row per issued refresh token (ADR-006). Only the hash of the token is stored,
+/// so a database leak gives nobody a usable token.
+model RefreshToken {
+  id   Int  @id @default(autoincrement())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  userId Int
+  /// All tokens rotated from one login share this value, so a stolen token can
+  /// revoke the whole chain at once.
+  familyId  String
+  tokenHash String @unique
+
+  expiresAt DateTime
+  /// Set when the token was exchanged for a new one. A second use means theft.
+  usedAt    DateTime?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+}

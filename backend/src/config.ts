@@ -9,6 +9,17 @@ const envSchema = z.object({
   DATABASE_URL: z
     .string({ error: 'DATABASE_URL is required.' })
     .min(1, 'DATABASE_URL is required.'),
+  // Signs the access tokens (ADR-006). A short secret would be easy to guess.
+  JWT_SECRET: z
+    .string({ error: 'JWT_SECRET is required.' })
+    .min(32, 'JWT_SECRET must be at least 32 characters long.'),
+  ACCESS_TOKEN_MINUTES: z.coerce.number().int().positive().max(60).default(10),
+  REFRESH_TOKEN_DAYS: z.coerce.number().int().positive().max(90).default(7),
+  // Send cookies only over HTTPS. False for http://localhost.
+  COOKIE_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
 });
 
 function loadConfig() {
@@ -25,6 +36,10 @@ function loadConfig() {
     nodeEnv: result.data.NODE_ENV,
     port: result.data.PORT,
     databaseUrl: result.data.DATABASE_URL,
+    jwtSecret: result.data.JWT_SECRET,
+    accessTokenMinutes: result.data.ACCESS_TOKEN_MINUTES,
+    refreshTokenDays: result.data.REFRESH_TOKEN_DAYS,
+    cookieSecure: result.data.COOKIE_SECURE,
   };
 }
 

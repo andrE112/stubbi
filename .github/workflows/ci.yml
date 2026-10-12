@@ -88,6 +88,7 @@ jobs:
       NODE_ENV: development
       PORT: 3000
       DATABASE_URL: postgresql://stubbi:stubbi@localhost:5432/stubbi
+      JWT_SECRET: ci-only-secret-at-least-32-characters-long
 
     steps:
       - uses: actions/checkout@v7
