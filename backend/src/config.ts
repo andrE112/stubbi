@@ -13,6 +13,14 @@ const envSchema = z.object({
   JWT_SECRET: z
     .string({ error: 'JWT_SECRET is required.' })
     .min(32, 'JWT_SECRET must be at least 32 characters long.'),
+  // The address the browser uses. Requests to /api/auth must come from it (CSRF check).
+  // In development that is the Vite dev server, in the demo the nginx container.
+  APP_ORIGIN: z
+    .url('APP_ORIGIN must be a full URL, e.g. http://localhost:5173.')
+    .default('http://localhost:5173'),
+  // Failed logins allowed per 15 minutes, per IP address and per email. The
+  // end-to-end tests raise it, because they sign in many times from one address.
+  LOGIN_RATE_LIMIT: z.coerce.number().int().positive().max(1000).default(10),
   ACCESS_TOKEN_MINUTES: z.coerce.number().int().positive().max(60).default(10),
   REFRESH_TOKEN_DAYS: z.coerce.number().int().positive().max(90).default(7),
   // Send cookies only over HTTPS. False for http://localhost.
@@ -37,6 +45,8 @@ function loadConfig() {
     port: result.data.PORT,
     databaseUrl: result.data.DATABASE_URL,
     jwtSecret: result.data.JWT_SECRET,
+    appOrigin: result.data.APP_ORIGIN,
+    loginRateLimit: result.data.LOGIN_RATE_LIMIT,
     accessTokenMinutes: result.data.ACCESS_TOKEN_MINUTES,
     refreshTokenDays: result.data.REFRESH_TOKEN_DAYS,
     cookieSecure: result.data.COOKIE_SECURE,

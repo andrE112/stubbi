@@ -66,7 +66,7 @@ const skipInTest = () => config.nodeEnv === 'test' && process.env.ENABLE_RATE_LI
 
 const loginIpLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 10,
+  limit: config.loginRateLimit,
   standardHeaders: true,
   legacyHeaders: false,
   skip: skipInTest,
@@ -75,7 +75,7 @@ const loginIpLimiter = rateLimit({
 
 const loginEmailLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 10,
+  limit: config.loginRateLimit,
   standardHeaders: true,
   legacyHeaders: false,
   skip: skipInTest,

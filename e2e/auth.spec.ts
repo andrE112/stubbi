@@ -51,9 +51,9 @@ test('a new user must choose a password before using the app', async ({ page }) 
   await expect(page).toHaveURL(/\/change-password/);
 
   const newPassword = 'Fresh!Start9';
-  await page.getByLabel('Current password').fill(REQUESTER.password);
+  await page.getByLabel('Current password', { exact: true }).fill(REQUESTER.password);
   await page.getByLabel('New password', { exact: true }).fill(newPassword);
-  await page.getByLabel('Repeat new password').fill(newPassword);
+  await page.getByLabel('Repeat new password', { exact: true }).fill(newPassword);
   await page.getByRole('button', { name: /change password|save/i }).click();
 
   await expect(page).toHaveURL(/\/$/);
