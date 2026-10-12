@@ -180,3 +180,41 @@ describe('apiFetch refreshing an expired access token (ADR-006)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('a session that has ended', () => {
+  it('forgets the cached user when the refresh fails', async () => {
+    const { getCachedUser, login } = await import('./auth.ts');
+
+    // Log in first, so there is a cached user and an access token.
+    mockFetch(
+      Response.json({
+        accessToken: 'token-1',
+        user: {
+          id: 1,
+          email: 'ada@stubbi.local',
+          fullName: 'Ada Admin',
+          role: 'ADMIN',
+          mustChangePassword: false,
+        },
+      }),
+    );
+    await login({ email: 'ada@stubbi.local', password: 'Stubbi!Demo1' });
+    expect(getCachedUser()).not.toBeNull();
+
+    // Now every call fails with 401, including the refresh attempt.
+    const unauthorized = () =>
+      Response.json(
+        { error: { code: 'UNAUTHENTICATED', message: 'Session expired.' } },
+        {
+          status: 401,
+        },
+      );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(unauthorized())),
+    );
+
+    await expect(apiFetch('/tickets', passThrough)).rejects.toBeInstanceOf(ApiRequestError);
+    expect(getCachedUser()).toBeNull();
+  });
+});

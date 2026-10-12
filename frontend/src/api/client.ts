@@ -46,6 +46,17 @@ export function clearAccessToken(): void {
   accessToken = null;
 }
 
+// Called when a refresh fails, which means the login is really over (the refresh
+// cookie expired, was revoked, or the account was deactivated). auth.ts registers a
+// handler here to forget the cached user as well, so the app stops showing pages as
+// if someone were still logged in. A callback avoids client.ts importing auth.ts,
+// which imports client.ts.
+let onSessionLost: (() => void) | null = null;
+
+export function setSessionLostHandler(handler: () => void): void {
+  onSessionLost = handler;
+}
+
 // Several requests can get a 401 at the same time (e.g. a page that fires off
 // multiple fetches once the access token has expired). Without this, each one
 // would start its own POST /api/auth/refresh. Keeping the in-flight promise here
@@ -66,6 +77,7 @@ function refreshAccessToken(): Promise<boolean> {
       })
       .catch(() => {
         clearAccessToken();
+        onSessionLost?.();
         return false;
       })
       .finally(() => {
