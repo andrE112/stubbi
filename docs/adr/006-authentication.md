@@ -1,8 +1,8 @@
 # ADR-006: Authentication with JWT access tokens and rotating refresh tokens
 
-- **Status:** Proposed (revision of an accepted ADR, reopened by the author)
+- **Status:** Accepted
 - **Proposed on:** 2026-09-18
-- **Decided on:** —
+- **Decided on:** 2026-10-12
 
 **History**
 
@@ -10,7 +10,8 @@
 |---|---|
 | 2026-09-15 | First proposed: server-side sessions stored in PostgreSQL, identified by an httpOnly cookie |
 | 2026-09-18 | That version was accepted |
-| 2026-09-18 | The author reopened this ADR to replace sessions with **JWT access tokens + rotating refresh tokens**. This document is the new proposal; the session design is kept below under *Alternatives considered* and in git history |
+| 2026-09-18 | The author reopened this ADR to replace sessions with **JWT access tokens + rotating refresh tokens**. The session design is kept below under *Alternatives considered* and in git history |
+| 2026-10-12 | The author accepted this version |
 
 ## Context
 

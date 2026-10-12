@@ -37,7 +37,7 @@ Resources are plural nouns; nesting only shows real ownership (a comment belongs
 Planned resource overview (details are defined per feature):
 
 ```text
-/api/auth/login | logout | me | password
+/api/auth/login | refresh | logout | me | password
 /api/users            /api/users/:id
 /api/categories       /api/categories/:id
 /api/tickets          /api/tickets/:id
@@ -107,10 +107,12 @@ Every error uses the same shape:
 
 | Topic | Convention |
 |---|---|
-| Session | httpOnly cookie `stubbi_session` set by `POST /api/auth/login`; see [ADR-006](adr/006-authentication.md). **Proposal pending:** ADR-006 is reopened to use a Bearer JWT access token plus a rotating refresh-token cookie instead; this table changes if it is accepted |
-| Cookie flags | `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` whenever served over HTTPS |
-| CSRF protection | State-changing requests (`POST`, `PATCH`, `DELETE`) must be JSON or multipart and pass an `Origin` check against the app's own origin |
+| Access token | A JWT valid for 10 minutes, returned by `POST /api/auth/login` and `POST /api/auth/refresh` in the JSON body. Every other request sends it as `Authorization: Bearer <token>`; see [ADR-006](adr/006-authentication.md) |
+| Refresh token | httpOnly cookie `stubbi_refresh`, flags `HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, plus `Secure` over HTTPS. Rotated on every refresh; reusing an old one revokes that login |
+| Expired access token | `401 UNAUTHENTICATED`. The client calls `POST /api/auth/refresh` once and retries the request |
+| CSRF protection | The access token travels in a header, which browsers never add on their own. `/api/auth/*` endpoints additionally require JSON or multipart bodies and an `Origin` matching the app's own origin |
 | Current user | `GET /api/auth/me` returns the logged-in user or `401` |
+| Forced password change | While the user must set a new password, every endpoint except `me`, `password` and `logout` answers `403 PASSWORD_CHANGE_REQUIRED` |
 | Validation | Every body, query and route parameter is validated before the service is called; unknown fields are rejected |
 | Rate limits | Login attempts are limited per IP and per email |
 
