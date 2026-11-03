@@ -1,5 +1,6 @@
 // Reads and validates the environment variables the backend needs (docs/architecture.md §5.3).
 // process.env values are always strings, so Zod both checks and converts them.
+import path from 'node:path';
 import { z } from 'zod';
 
 const envSchema = z.object({
@@ -28,6 +29,9 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  // The folder uploaded files are stored in (F-13). A relative path is taken from the folder
+  // the backend is started in, so the default ends up as backend/uploads.
+  UPLOAD_DIR: z.string().min(1, 'UPLOAD_DIR must not be empty.').default('uploads'),
 });
 
 function loadConfig() {
@@ -50,6 +54,9 @@ function loadConfig() {
     accessTokenMinutes: result.data.ACCESS_TOKEN_MINUTES,
     refreshTokenDays: result.data.REFRESH_TOKEN_DAYS,
     cookieSecure: result.data.COOKIE_SECURE,
+    // path.resolve turns a relative folder into a full path, so it never depends on
+    // which folder a later piece of code happens to run in.
+    uploadDir: path.resolve(result.data.UPLOAD_DIR),
   };
 }
 

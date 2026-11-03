@@ -33,6 +33,10 @@ services:
       JWT_SECRET: ${JWT_SECRET:-demo-only-secret-please-change-me-32-chars}
       # The address the browser opens; /api/auth requests must come from it.
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
+      # Uploaded files are kept in the `uploads` volume, so they survive a rebuild.
+      UPLOAD_DIR: /app/backend/uploads
+    volumes:
+      - uploads:/app/backend/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -61,3 +65,4 @@ services:
 
 volumes:
   pgdata:
+  uploads:
