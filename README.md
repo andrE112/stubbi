@@ -6,7 +6,7 @@ It is being built as a diploma thesis project.
 
 ## Status
 
-🧱 **Project skeleton in place (Step 2): frontend, backend, database, Docker demo and CI. Authentication (Step 3) is next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
+🔐 **Logins and permissions work (Step 3): accounts, login, token refresh, forced password change. Managing users and categories (Step 4) is next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
 
 ## Documentation
 
@@ -52,7 +52,21 @@ npm run dev:backend
 npm run dev:frontend
 ```
 
-Open http://localhost:5173. The home page should say **API healthy**.
+Create the demo accounts once (safe to repeat; it resets them):
+
+```bash
+npm run db:seed -w @stubbi/backend
+```
+
+Open http://localhost:5173 and log in. All demo accounts use the password `Stubbi!Demo1`:
+
+| Email | Role | Note |
+|---|---|---|
+| admin@stubbi.local | Admin | Ada Admin |
+| support@stubbi.local | Support | Sam Support |
+| requester@stubbi.local | Requester | Rita Requester, must choose a new password on first login |
+
+After logging in, the home page shows **API healthy**.
 
 ### Checks
 
