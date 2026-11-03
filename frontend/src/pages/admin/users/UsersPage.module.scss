@@ -1,0 +1,49 @@
+@use '../../../styles/breakpoints';
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 1100px;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+
+  h1 {
+    margin: 0;
+  }
+}
+
+// The filter form: stacked on a phone, in one row from the "md" breakpoint up.
+.filters {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+
+  @include breakpoints.up('md') {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: var(--space-4);
+  }
+}
+
+.filterButtons {
+  display: flex;
+  gap: var(--space-3);
+  // Lines the buttons up with the inputs next to them, which have a margin below.
+  margin-bottom: var(--space-4);
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

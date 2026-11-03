@@ -55,9 +55,8 @@ export async function redirectIfAuthenticated(): Promise<void> {
 }
 
 /**
- * Restricts a page to specific roles. Not used by any route yet (every page so far
- * only needs requireUser), but added now so later steps can call it right after
- * requireUser() in a loader, e.g. `requireRole(user, ['ADMIN'])`.
+ * Restricts a page to specific roles. Call it right after requireUser() in a loader,
+ * e.g. `requireRole(user, ['ADMIN'])`; anyone else is sent to /forbidden.
  */
 export function requireRole(user: PublicUser, allowedRoles: Role[]): void {
   if (!allowedRoles.includes(user.role)) {

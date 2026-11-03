@@ -1,0 +1,64 @@
+@use '../../styles/mixins';
+
+// A <dialog> centres itself on screen when it is opened with showModal(), so the
+// rules here only style the box. They must not set `display`, or the dialog would
+// show even while it is closed.
+.dialog {
+  // Nearly the full width on a phone, with a small gap at both sides.
+  width: calc(100% - var(--space-5));
+  max-width: 32rem;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  color: var(--color-text);
+  background: var(--color-surface);
+
+  // The dimmed layer behind a modal dialog.
+  &::backdrop {
+    background: var(--color-overlay);
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.closeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-lg);
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-surface-muted);
+    color: var(--color-text);
+  }
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+}
+
+.body {
+  padding: var(--space-5);
+}
