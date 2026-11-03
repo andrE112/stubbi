@@ -31,7 +31,7 @@ flowchart TB
 | 1 | Tech stack & architecture | Confirmed stack, ADRs, roles, lifecycle, domain model, API conventions | ✅ |
 | 2 | Boilerplate | Running monorepo (frontend + backend + database), CI green | ✅ |
 | 3 | Authentication & authorization | Login/logout, tokens, forced password change, role checks | ✅ |
-| 4 | Users & categories | Admin manages accounts and categories | ⬜ |
+| 4 | Users & categories | Admin manages accounts and categories | ✅ |
 | 5 | Core ticket management | Full ticket lifecycle end to end | ⬜ |
 | 6 | Comments & attachments | Conversation, internal notes, files, activity timeline | ⬜ |
 | 7 | Notifications | In-app live and email notifications | ⬜ |
@@ -154,15 +154,22 @@ flowchart TB
 
 **Goal:** an admin can manage the accounts and categories that tickets depend on.
 
-- [ ] Admin user management: list and search, create with a temporary password, edit name/email/role, deactivate/reactivate, set a new temporary password (F-03, F-04)
-- [ ] Categories: list, create, rename, activate/deactivate (F-05)
-- [ ] Profile page: view own details, change password
-- [ ] `AuditLog` entries for admin actions
-- [ ] Own components needed: Table, TextField, Select, Dialog, Badge
-- [ ] Tests for admin-only access, validation and deactivation ending sessions
+- [x] Admin user management: list and search, create with a temporary password, edit name/email/role, deactivate/reactivate, set a new temporary password (F-03, F-04)
+- [x] Categories: list, create, rename, activate/deactivate (F-05)
+- [x] Profile page: view own details, change password
+- [x] `AuditLog` entries for admin actions
+- [x] Own components needed: Table, Select, Dialog, Pagination (Badge and TextField came in earlier steps)
+- [x] Tests for admin-only access, validation and deactivation ending sessions
+- [x] The role check and the forced-password-change gate are now applied to real endpoints (the gap left open in Step 3)
+- [x] Seeded starter categories: Hardware, Software, Account & access, Network, Other
 
-**Agents & skills:** backend and frontend in parallel; `/code-review`.
+**Guards against locking everyone out:** an admin cannot change their own role or deactivate their own account, and the last active admin cannot be demoted or deactivated. Changing a role or deactivating an account also ends that user's sessions at once.
+
+**Agents & skills:** backend and frontend in parallel; `/code-review` and `/security-review`.
 **Done when:** an admin can create Support and Requester accounts and configure categories through the UI.
+**How it went:** the data model, shared contract, temporary-password generation and audit helper were written in the main session, then two subagents built the API and the admin screens in parallel. 182 unit, component and integration tests plus 9 end-to-end tests. Two bugs were found and fixed: searching for `%` matched every user, because the database reads it as a wildcard, and category names could repeat with different capitals. The end-to-end suite now also deletes the accounts and categories it creates.
+
+**Not built yet (planned for later):** there is no screen that shows the audit log; entries are only written. Reports in Step 8 can surface them.
 
 ---
 

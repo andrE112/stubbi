@@ -140,11 +140,11 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 
 | ID | Feature | Short description | Priority | Roadmap step | Status |
 |---|---|---|---|---|---|
-| F-01 | Authentication | Login, logout, sessions | Must | 3 | Planned |
-| F-02 | Role-based access control | Role and ownership checks enforced in the API | Must | 3 | Planned |
-| F-03 | Password management | Forced password change on first login, change own password, admin sets temporary password | Must | 3–4 | Planned |
-| F-04 | User management | Admin creates, edits and deactivates accounts and assigns roles | Must | 4 | Planned |
-| F-05 | Categories | Admin manages ticket categories | Must | 4 | Planned |
+| F-01 | Authentication | Login, logout, sessions | Must | 3 | Done |
+| F-02 | Role-based access control | Role and ownership checks enforced in the API | Must | 3 | Done |
+| F-03 | Password management | Forced password change on first login, change own password, admin sets temporary password | Must | 3–4 | Done |
+| F-04 | User management | Admin creates, edits and deactivates accounts and assigns roles | Must | 4 | Done |
+| F-05 | Categories | Admin manages ticket categories | Must | 4 | Done |
 | F-06 | Create ticket | Form with title, description, category, priority, attachments | Must | 5 | Planned |
 | F-07 | Ticket lists | Role-specific lists with filters, sorting, pagination, search | Must | 5 | Planned |
 | F-08 | Ticket detail & editing | View and update fields within permissions | Must | 5 | Planned |
