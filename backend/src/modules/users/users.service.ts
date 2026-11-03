@@ -5,10 +5,12 @@ import type {
   CreateUserRequest,
   Page,
   PaginationQuery,
+  Role,
   TemporaryPasswordResponse,
   UpdateUserRequest,
   User,
   UserListQuery,
+  UserOption,
 } from '@stubbi/shared';
 import { prisma } from '../../db.ts';
 import { recordAudit } from '../../lib/audit.ts';
@@ -64,6 +66,18 @@ export async function listUsers(query: PaginationQuery & UserListQuery): Promise
   ]);
 
   return { items: users.map(toUser), page, pageSize, total };
+}
+
+/**
+ * Active users as choices for a dropdown ("assign to", "create on behalf of"), sorted by
+ * name. Without `roles` every role is included.
+ */
+export async function listUserOptions(roles?: Role[]): Promise<UserOption[]> {
+  return prisma.user.findMany({
+    where: { isActive: true, role: roles && { in: roles } },
+    select: { id: true, fullName: true, role: true },
+    orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+  });
 }
 
 export async function getUser(id: number): Promise<User> {
