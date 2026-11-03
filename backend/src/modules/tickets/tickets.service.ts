@@ -1,4 +1,5 @@
-// Business rules for tickets (F-06 to F-11, docs/vision-and-features.md §5 and §8).
+// Business rules for tickets, their comments and files (F-06 to F-13,
+// docs/vision-and-features.md §5 and §8).
 //
 // The routes only check that someone is logged in. Everything else is decided here, in
 // this order for every function that touches an existing ticket:
@@ -6,12 +7,15 @@
 //   2. check the rules (policy and lifecycle files) and refuse with 403, 409 or 400,
 //   3. write the change together with its history entry in ONE database transaction,
 //   4. load the ticket again and return it in full.
-import { MAX_ID } from '@stubbi/shared';
+import { AUTO_CLOSE_AFTER_DAYS, MAX_ID } from '@stubbi/shared';
 import type {
   AssignTicketRequest,
+  Attachment,
   ChangeStatusRequest,
+  CreateCommentRequest,
   CreateTicketRequest,
   Page,
+  TicketComment,
   TicketDetail,
   TicketEvent,
   TicketListItem,
@@ -22,14 +26,20 @@ import { prisma } from '../../db.ts';
 import { recordAudit } from '../../lib/audit.ts';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../lib/errors.ts';
 import { escapeLikePattern } from '../../lib/search.ts';
+import { deleteStoredFiles, storeFiles } from '../../lib/uploads.ts';
+import type { CheckedFile, StoredFile } from '../../lib/uploads.ts';
 import type { Prisma } from '../../generated/prisma/client.ts';
 import { findTransition, isStaff, transitionInputProblems } from './ticket-status.ts';
 import type { Actor } from './ticket-status.ts';
 import {
+  canAddInternalNote,
   canAssign,
+  canAttachToTicket,
+  canComment,
   canDelete,
   canEditPriorityAndCategory,
   canEditText,
+  canSeeInternal,
   canUnassign,
   canView,
   ticketActions,
@@ -49,20 +59,37 @@ const listInclude = {
   assignee: personFields,
 } satisfies Prisma.TicketInclude;
 
+// Files, oldest first, with the person who uploaded each one.
+const attachmentsInclude = {
+  orderBy: { id: 'asc' },
+  include: { uploadedBy: personFields },
+} as const;
+
 const detailInclude = {
   ...listInclude,
   createdBy: personFields,
   // Oldest first. The id grows with every row, so it also orders entries made in the same moment.
   events: {
     orderBy: { id: 'asc' },
-    include: { actor: personFields, comment: { select: { body: true } } },
+    include: { actor: personFields, comment: { select: { body: true, isInternal: true } } },
   },
+  // The conversation. A comment written together with a status change is shown inside
+  // that history entry instead, so only comments without one (`event: { is: null }`).
+  comments: {
+    where: { event: { is: null } },
+    orderBy: { id: 'asc' },
+    include: { author: personFields, attachments: attachmentsInclude },
+  },
+  // Files on the ticket itself; a comment's files come with the comment.
+  attachments: { ...attachmentsInclude, where: { commentId: null } },
 } satisfies Prisma.TicketInclude;
 
 // The types of what those includes return, so the mapping functions are fully typed.
 type ListRow = Prisma.TicketGetPayload<{ include: typeof listInclude }>;
 type DetailRow = Prisma.TicketGetPayload<{ include: typeof detailInclude }>;
 type EventRow = DetailRow['events'][number];
+type CommentRow = DetailRow['comments'][number];
+type AttachmentRow = DetailRow['attachments'][number];
 
 function toListItem(ticket: ListRow): TicketListItem {
   return {
@@ -79,7 +106,10 @@ function toListItem(ticket: ListRow): TicketListItem {
   };
 }
 
-function toEvent(event: EventRow): TicketEvent {
+function toEvent(event: EventRow, actor: Actor): TicketEvent {
+  // Status changes only ever come with public comments. Should one ever be linked to an
+  // internal note, a requester still doesn't get to read it.
+  const comment = event.comment?.isInternal && !canSeeInternal(actor) ? null : event.comment;
   // `details` is stored as free-form JSON, but this file is the only place that writes it,
   // always in the shape the shared schema describes, so the cast is safe.
   return {
@@ -88,11 +118,38 @@ function toEvent(event: EventRow): TicketEvent {
     details: event.details,
     createdAt: event.createdAt.toISOString(),
     actor: event.actor,
-    comment: event.comment?.body ?? null,
+    comment: comment?.body ?? null,
   } as TicketEvent;
 }
 
+function toAttachment(file: AttachmentRow): Attachment {
+  // The storage key (where the file lies on disk) never leaves the server.
+  return {
+    id: file.id,
+    fileName: file.fileName,
+    mimeType: file.mimeType,
+    sizeBytes: file.sizeBytes,
+    uploadedBy: file.uploadedBy,
+    createdAt: file.createdAt.toISOString(),
+  };
+}
+
+function toComment(comment: CommentRow): TicketComment {
+  return {
+    id: comment.id,
+    author: comment.author,
+    body: comment.body,
+    isInternal: comment.isInternal,
+    createdAt: comment.createdAt.toISOString(),
+    attachments: comment.attachments.map(toAttachment),
+  };
+}
+
 function toDetail(ticket: DetailRow, actor: Actor): TicketDetail {
+  // Requesters never receive internal notes, and so never their files either.
+  const comments = ticket.comments.filter(
+    (comment) => !comment.isInternal || canSeeInternal(actor),
+  );
   return {
     ...toListItem(ticket),
     description: ticket.description,
@@ -100,7 +157,9 @@ function toDetail(ticket: DetailRow, actor: Actor): TicketDetail {
     createdBy: ticket.createdBy,
     resolvedAt: ticket.resolvedAt?.toISOString() ?? null,
     closedAt: ticket.closedAt?.toISOString() ?? null,
-    events: ticket.events.map(toEvent),
+    events: ticket.events.map((event) => toEvent(event, actor)),
+    comments: comments.map(toComment),
+    attachments: ticket.attachments.map(toAttachment),
     // What this person may do next, worked out from the rules, so the page never has to.
     actions: ticketActions(ticket, actor),
   };
@@ -137,11 +196,12 @@ type ChangeEventType = Exclude<TicketEvent['type'], 'CREATED'>;
  * Adds one entry to a ticket's history. `db` is the transaction the change itself runs
  * in (Prisma calls it `tx`), so the entry is saved together with the change or not at all.
  * Names are copied into `details`, so the history never needs extra look-ups later.
+ * `actorId` is null when the system made the change (the automatic close).
  */
 function addEvent(
   db: Prisma.TransactionClient,
   ticketId: number,
-  actorId: number,
+  actorId: number | null,
   type: ChangeEventType,
   details: Record<string, unknown>,
   commentId?: number,
@@ -495,16 +555,166 @@ export async function assignTicket(
 }
 
 // ---------------------------------------------------------------------------
+// Comments and files
+// ---------------------------------------------------------------------------
+
+/** The Attachment rows for files just written to disk. */
+function attachmentRows(stored: StoredFile[], ticketId: number, uploadedById: number) {
+  return stored.map((file) => ({ ...file, ticketId, uploadedById }));
+}
+
+/**
+ * A public comment or an internal note, with up to five files. A requester answering a
+ * ticket that waits for them puts it back to "In progress", so Support sees the answer.
+ */
+export async function addComment(
+  actor: Actor,
+  id: number,
+  input: CreateCommentRequest,
+  files: CheckedFile[],
+): Promise<TicketDetail> {
+  const ticket = await loadVisibleTicket(id, actor);
+
+  if (ticket.status === 'CLOSED') throw new ConflictError(TICKET_CLOSED);
+  if (input.isInternal) {
+    if (!canAddInternalNote(ticket, actor)) {
+      throw new ForbiddenError('Only Support and Admin can write internal notes.');
+    }
+  } else if (!canComment(ticket, actor)) {
+    // The only case left: the requester on a resolved ticket. Confirming or reopening
+    // it is a deliberate choice, made with the status buttons (which take a comment too).
+    throw new ConflictError(
+      'This ticket is resolved. Confirm the solution or reopen the ticket with a comment.',
+    );
+  }
+
+  const reopensForSupport =
+    !input.isInternal && !isStaff(actor.role) && ticket.status === 'WAITING_ON_REQUESTER';
+
+  await storeFiles(files, (stored) =>
+    prisma.$transaction(async (tx) => {
+      // A conditional update, as in changeStatus: it only applies if the status is still the
+      // one checked above, so a comment never lands on a ticket closed in the meantime.
+      // Even without a status change it records the activity in `updatedAt`.
+      const { count } = await tx.ticket.updateMany({
+        where: { id, status: ticket.status },
+        data: reopensForSupport ? { status: 'IN_PROGRESS' } : { updatedAt: new Date() },
+      });
+      if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
+
+      // The comment and its files' rows in one go (a "nested create").
+      await tx.comment.create({
+        data: {
+          ticketId: id,
+          authorId: actor.userId,
+          body: input.body,
+          isInternal: input.isInternal,
+          attachments: { create: attachmentRows(stored, id, actor.userId) },
+        },
+      });
+
+      if (reopensForSupport) {
+        await addEvent(tx, id, actor.userId, 'STATUS_CHANGED', {
+          from: 'WAITING_ON_REQUESTER',
+          to: 'IN_PROGRESS',
+          closeReason: null,
+        });
+      }
+    }),
+  );
+
+  return loadDetail(id, actor);
+}
+
+/** Files on the ticket itself, e.g. a screenshot that belongs to the description. */
+export async function addTicketAttachments(
+  actor: Actor,
+  id: number,
+  files: CheckedFile[],
+): Promise<TicketDetail> {
+  const ticket = await loadVisibleTicket(id, actor);
+
+  if (ticket.status === 'CLOSED') throw new ConflictError(TICKET_CLOSED);
+  if (!canAttachToTicket(ticket, actor)) {
+    throw new ForbiddenError('You can no longer add files to this ticket.');
+  }
+
+  await storeFiles(files, (stored) =>
+    prisma.$transaction(async (tx) => {
+      // Same check as for a comment: the status must still be the one the rules saw.
+      const { count } = await tx.ticket.updateMany({
+        where: { id, status: ticket.status },
+        data: { updatedAt: new Date() },
+      });
+      if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
+
+      await tx.attachment.createMany({ data: attachmentRows(stored, id, actor.userId) });
+    }),
+  );
+
+  return loadDetail(id, actor);
+}
+
+// ---------------------------------------------------------------------------
+// Automatic close
+// ---------------------------------------------------------------------------
+
+/**
+ * Closes every ticket that has been Resolved for AUTO_CLOSE_AFTER_DAYS days or longer
+ * without the requester confirming or reopening it. The history shows no person for it
+ * (actor null): the system did it. Runs at start-up and then hourly (server.ts).
+ * Returns how many tickets it closed.
+ */
+export async function closeStaleResolvedTickets(now = new Date()): Promise<number> {
+  const resolvedBefore = new Date(now.getTime() - AUTO_CLOSE_AFTER_DAYS * ONE_DAY_MS);
+  const stale = { status: 'RESOLVED', resolvedAt: { lte: resolvedBefore } } as const;
+  const tickets = await prisma.ticket.findMany({ where: stale, select: { id: true } });
+
+  let closed = 0;
+  // One short transaction per ticket: its close and its history entry, saved together.
+  for (const { id } of tickets) {
+    const changed = await prisma.$transaction(async (tx) => {
+      // Conditional again: if the requester reopened or confirmed it a moment ago, skip it.
+      const { count } = await tx.ticket.updateMany({
+        where: { id, ...stale },
+        data: { status: 'CLOSED', closedAt: now, closeReason: null },
+      });
+      if (count === 0) return false;
+
+      await addEvent(tx, id, null, 'STATUS_CHANGED', {
+        from: 'RESOLVED',
+        to: 'CLOSED',
+        closeReason: null,
+      });
+      return true;
+    });
+    if (changed) closed += 1;
+  }
+  return closed;
+}
+
+// ---------------------------------------------------------------------------
 // Delete
 // ---------------------------------------------------------------------------
 
-/** Deletes a ticket for good. Its comments and history go with it (onDelete: Cascade). */
+/**
+ * Deletes a ticket for good. Its comments, history and attachment rows go with it
+ * (onDelete: Cascade); the files themselves are then deleted from disk.
+ */
 export async function deleteTicket(actor: Actor, id: number): Promise<void> {
   const ticket = await loadVisibleTicket(id, actor);
   if (!canDelete(actor)) throw new ForbiddenError('Only an admin can delete a ticket.');
 
+  // Once the rows are gone nothing says where the files are, so look that up first.
+  const files = await prisma.attachment.findMany({
+    where: { ticketId: id },
+    select: { storageKey: true },
+  });
+
   const { count } = await prisma.ticket.deleteMany({ where: { id } });
   if (count === 0) throw new NotFoundError('Ticket not found.');
+
+  await deleteStoredFiles(files.map((file) => file.storageKey));
 
   // The ticket itself is gone, so the audit entry keeps its title for the record.
   await recordAudit({
