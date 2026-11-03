@@ -173,7 +173,8 @@ export async function ticketsLoader({ request }: LoaderFunctionArgs): Promise<Ti
       order: filters.order,
       page: filters.page,
     }),
-    listCategories(),
+    // Staff may filter by a deactivated category too: older tickets keep their category.
+    listCategories({ includeInactive: isStaff }),
   ]);
   return { tickets, categories, filters, isStaff };
 }
@@ -322,7 +323,7 @@ export function TicketsPage() {
           <option value="">All categories</option>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
-              {category.name}
+              {category.isActive ? category.name : `${category.name} (inactive)`}
             </option>
           ))}
         </Select>

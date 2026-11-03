@@ -16,10 +16,11 @@ export function toCategory(category: DbCategory): Category {
 
 /**
  * All categories sorted by name. Deactivated ones can't be chosen for new tickets, so
- * they are only included when an admin asks for them (to manage them).
+ * they are only included when Support or an admin asks for them: an admin to manage
+ * them, Support to filter the ticket list by them (older tickets keep their category).
  */
 export async function listCategories(role: Role, includeInactive: boolean): Promise<Category[]> {
-  const showInactive = role === 'ADMIN' && includeInactive;
+  const showInactive = (role === 'SUPPORT' || role === 'ADMIN') && includeInactive;
 
   const categories = await prisma.category.findMany({
     where: showInactive ? {} : { isActive: true },

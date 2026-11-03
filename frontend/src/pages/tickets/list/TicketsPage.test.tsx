@@ -183,6 +183,39 @@ describe('TicketsPage', () => {
     );
   });
 
+  it('lets staff filter by a deactivated category, and requesters only by active ones', async () => {
+    const withInactive = () =>
+      Response.json([
+        { id: 1, name: 'Hardware', isActive: true },
+        { id: 3, name: 'Printers', isActive: false },
+      ]);
+    const staffStub = await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': withInactive,
+    });
+    renderTicketsPage();
+
+    const select = (await screen.findByLabelText('Category')) as HTMLSelectElement;
+    expect(Array.from(select.options).map((option) => option.text)).toEqual([
+      'All categories',
+      'Hardware',
+      'Printers (inactive)',
+    ]);
+    expect(callsTo(staffStub, 'GET', '/api/categories')[0][0]).toBe(
+      '/api/categories?includeInactive=true',
+    );
+
+    cleanup();
+    await resetApiStub();
+    const requesterStub = await stubApiAs(requesterUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    renderTicketsPage();
+    await screen.findByLabelText('Category');
+    expect(callsTo(requesterStub, 'GET', '/api/categories')[0][0]).toBe('/api/categories');
+  });
+
   it('keeps text typed into the search box when the list reloads', async () => {
     const fetchStub = await stubApiAs(adminUser, {
       'GET /api/tickets': () => ticketPage([printer], 45),

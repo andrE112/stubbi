@@ -176,6 +176,7 @@ The UI hides what a user can't do, but **the API is the source of truth** and ch
 | Change priority / category | ❌ | ✅ | ✅ |
 | Assign / reassign | ❌ | To self or any active Support or Admin user | ✅ |
 | Delete ticket | ❌ | ❌ | ✅ |
+| See deactivated categories (to filter older tickets) | ❌ | ✅ | ✅ |
 | Manage accounts, categories, SLA targets | ❌ | ❌ | ✅ |
 | View reports | ❌ | Own statistics | ✅ |
 
