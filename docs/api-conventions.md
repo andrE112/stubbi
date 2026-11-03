@@ -64,6 +64,7 @@ Planned resource overview (details are defined per feature):
 | `POST /api/tickets/:id/status` | Per the lifecycle | `{ status, comment?, closeReason? }`. The lifecycle table decides who may make which change and when a comment or close reason is required. The comment is saved as a public comment linked to the history entry. Starting a `NEW`, unassigned ticket assigns it to the person who starts it |
 | `POST /api/tickets/:id/assignee` | Support, Admin | `{ assigneeId }` — any active Support or Admin user, or `null` to unassign (only while `NEW`) |
 | `DELETE /api/tickets/:id` | Admin | Deletes the ticket with its comments and history, and writes a `TICKET_DELETED` audit entry |
+| `GET /api/categories` | Everyone | Active categories, sorted by name. With `?includeInactive=true`, Support and Admin also get deactivated ones (Support to filter older tickets, Admin to manage them); requesters always get only active ones |
 | `GET /api/users/options` | Support, Admin | Active users as `{ id, fullName, role }` for pickers; repeat `role=` to filter (e.g. assignees: `role=SUPPORT&role=ADMIN`) |
 
 **`actions` in the ticket detail.** The server works out what the caller may do — `canEditText`, `canEditPriorityAndCategory`, `canAssign`, `canDelete` and `transitions` (each with `commentRequired` and `closeReasonRequired`) — so the frontend only shows buttons that will work. The server checks the same rules again on every request.
