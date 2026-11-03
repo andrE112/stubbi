@@ -216,6 +216,18 @@ describe('POST /api/categories', () => {
     expect(error.message).toContain('name');
   });
 
+  it('answers 409 CONFLICT for a name that differs only in upper/lower case', async () => {
+    const admin = await createTestUser({ role: 'ADMIN' });
+    const existing = await createCategory(`Casing ${uniqueTag()}`);
+
+    const response = await app.request('POST', '/api/categories', {
+      token: admin.token,
+      body: { name: existing.name.toUpperCase() },
+    });
+
+    expectApiError(response, 409, 'CONFLICT');
+  });
+
   it('rejects an invalid name with 400', async () => {
     const admin = await createTestUser({ role: 'ADMIN' });
 
