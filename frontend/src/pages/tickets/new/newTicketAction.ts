@@ -18,7 +18,6 @@ export type NewTicketActionResult = {
 // that ("expected number, received undefined") means nothing to a person, so it is replaced.
 const CHOICE_MESSAGES: Record<string, string> = {
   categoryId: 'Choose a category.',
-  requesterId: 'Choose the requester.',
 };
 
 function failure(
@@ -52,8 +51,8 @@ export async function newTicketAction({
     description: text(formData, 'description'),
     categoryId: optionalNumber(text(formData, 'categoryId')),
     priority: text(formData, 'priority'),
-    // Only Support and Admin see this dropdown; for everybody else the field is missing,
-    // and the ticket is created for the person themselves.
+    // Only Support and Admin see this dropdown. When it is missing, or left on "Myself",
+    // the ticket is created for the person themselves.
     requesterId: formData.has('requesterId')
       ? optionalNumber(text(formData, 'requesterId'))
       : undefined,
@@ -63,11 +62,6 @@ export async function newTicketAction({
     : toFieldErrors(zodIssuesToDetails(parsed.error.issues));
   for (const [field, message] of Object.entries(CHOICE_MESSAGES)) {
     if (fieldErrors[field]) fieldErrors[field] = message;
-  }
-  // Staff create tickets on behalf of somebody, so for them the dropdown is required.
-  // (The schema alone would accept an empty one, as "for myself".)
-  if (formData.has('requesterId') && text(formData, 'requesterId') === '') {
-    fieldErrors.requesterId = CHOICE_MESSAGES.requesterId;
   }
   if (!parsed.success || Object.keys(fieldErrors).length > 0) {
     return failure(null, fieldErrors);

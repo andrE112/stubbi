@@ -52,40 +52,49 @@ export const routes: RouteObject[] = [
     hydrateFallbackElement: <PageLoader />,
     loader: rootLoader,
     children: [
-      { index: true, element: <HomePage />, loader: homeLoader },
-      { path: 'login', element: <LoginPage />, loader: loginLoader, action: loginAction },
       {
-        path: 'change-password',
-        element: <ChangePasswordPage />,
-        loader: changePasswordLoader,
-        action: changePasswordAction,
+        // A route without a path only groups the pages below. Its errorElement shows a
+        // page's error (e.g. a ticket that doesn't exist) inside the layout, so the menu and
+        // "Log out" stay on screen. The root's errorElement above is for the rare case
+        // that the layout itself fails.
+        errorElement: <ErrorPage />,
+        children: [
+          { index: true, element: <HomePage />, loader: homeLoader },
+          { path: 'login', element: <LoginPage />, loader: loginLoader, action: loginAction },
+          {
+            path: 'change-password',
+            element: <ChangePasswordPage />,
+            loader: changePasswordLoader,
+            action: changePasswordAction,
+          },
+          // Tickets: every logged-in role. The API decides which tickets a person sees and
+          // what they may do with them. React Router ranks the fixed path "new" above ":id".
+          { path: 'tickets', element: <TicketsPage />, loader: ticketsLoader },
+          {
+            path: 'tickets/new',
+            element: <NewTicketPage />,
+            loader: newTicketLoader,
+            action: newTicketAction,
+          },
+          {
+            path: 'tickets/:id',
+            element: <TicketDetailPage />,
+            loader: ticketLoader,
+            action: ticketAction,
+          },
+          // Admin only: the loaders send everybody else to /forbidden.
+          { path: 'admin/users', element: <UsersPage />, loader: usersLoader, action: usersAction },
+          {
+            path: 'admin/categories',
+            element: <CategoriesPage />,
+            loader: categoriesLoader,
+            action: categoriesAction,
+          },
+          { path: 'profile', element: <ProfilePage />, loader: profileLoader },
+          { path: 'forbidden', element: <ForbiddenPage /> },
+          { path: '*', element: <NotFoundPage /> },
+        ],
       },
-      // Tickets: every logged-in role. The API decides which tickets a person sees and
-      // what they may do with them. React Router ranks the fixed path "new" above ":id".
-      { path: 'tickets', element: <TicketsPage />, loader: ticketsLoader },
-      {
-        path: 'tickets/new',
-        element: <NewTicketPage />,
-        loader: newTicketLoader,
-        action: newTicketAction,
-      },
-      {
-        path: 'tickets/:id',
-        element: <TicketDetailPage />,
-        loader: ticketLoader,
-        action: ticketAction,
-      },
-      // Admin only: the loaders send everybody else to /forbidden.
-      { path: 'admin/users', element: <UsersPage />, loader: usersLoader, action: usersAction },
-      {
-        path: 'admin/categories',
-        element: <CategoriesPage />,
-        loader: categoriesLoader,
-        action: categoriesAction,
-      },
-      { path: 'profile', element: <ProfilePage />, loader: profileLoader },
-      { path: 'forbidden', element: <ForbiddenPage /> },
-      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ];
