@@ -1,0 +1,73 @@
+import { z } from 'zod';
+import { emailSchema } from './auth.ts';
+import { roleSchema } from './enums.ts';
+
+// Request and response shapes for /api/users, the admin's account management (F-04).
+// Accounts hold a name, an email, a role and whether they are active: nothing else.
+
+export const fullNameSchema = z
+  .string()
+  .trim()
+  .min(2, 'Enter the full name.')
+  .max(100, 'The name may be at most 100 characters long.')
+  // `\p{Cc}` matches control characters (tabs, line breaks, the NUL byte). They are
+  // invisible, and PostgreSQL refuses the NUL byte outright, which would otherwise
+  // surface as an unexplained error instead of a message about the field.
+  .refine((name) => !/\p{Cc}/u.test(name), 'The name contains characters that are not allowed.');
+
+/** A user as an admin sees them in lists and detail views. */
+export const userSchema = z.object({
+  id: z.number().int().positive(),
+  email: z.string(),
+  fullName: z.string(),
+  role: roleSchema,
+  isActive: z.boolean(),
+  mustChangePassword: z.boolean(),
+  createdAt: z.string(),
+});
+export type User = z.infer<typeof userSchema>;
+
+export const createUserRequestSchema = z.object({
+  email: emailSchema,
+  fullName: fullNameSchema,
+  role: roleSchema,
+});
+export type CreateUserRequest = z.infer<typeof createUserRequestSchema>;
+
+/**
+ * Every field is optional: an admin sends only what they are changing.
+ * `.refine` rejects an empty body, which would otherwise look like a successful
+ * update that changed nothing.
+ */
+export const updateUserRequestSchema = z
+  .object({
+    email: emailSchema.optional(),
+    fullName: fullNameSchema.optional(),
+    role: roleSchema.optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'Change at least one field.',
+  });
+export type UpdateUserRequest = z.infer<typeof updateUserRequestSchema>;
+
+/**
+ * Returned when an admin creates an account or sets a new temporary password.
+ * The password is shown **once**, for the admin to pass on; only its hash is stored.
+ */
+export const temporaryPasswordResponseSchema = z.object({
+  user: userSchema,
+  temporaryPassword: z.string(),
+});
+export type TemporaryPasswordResponse = z.infer<typeof temporaryPasswordResponseSchema>;
+
+/** Filters for the user list: `?q=ada&role=ADMIN&isActive=true`. */
+export const userListQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  role: roleSchema.optional(),
+  isActive: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value === 'true')),
+});
+export type UserListQuery = z.infer<typeof userListQuerySchema>;

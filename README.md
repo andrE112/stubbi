@@ -6,7 +6,7 @@ It is being built as a diploma thesis project.
 
 ## Status
 
-🔐 **Logins and permissions work (Step 3): accounts, login, token refresh, forced password change. Managing users and categories (Step 4) is next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
+👤 **Admins can manage accounts and categories (Step 4), on top of the logins from Step 3. Tickets themselves (Step 5) are next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
 
 ## Documentation
 

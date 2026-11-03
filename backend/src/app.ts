@@ -9,6 +9,8 @@ import { notFoundHandler, errorHandler } from './middleware/error-handler.ts';
 import { originCheck } from './middleware/origin-check.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
+import { usersRouter } from './modules/users/users.routes.ts';
+import { categoriesRouter } from './modules/categories/categories.routes.ts';
 
 export function createApp() {
   const app = express();
@@ -25,6 +27,8 @@ export function createApp() {
   // whole API router without affecting other modules' GET requests.
   apiRouter.use('/auth', originCheck);
   apiRouter.use(authRouter);
+  apiRouter.use(usersRouter);
+  apiRouter.use(categoriesRouter);
   app.use('/api', apiRouter);
 
   // Runs for any /api request no module router matched.

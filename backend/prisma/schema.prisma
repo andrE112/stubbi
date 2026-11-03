@@ -40,6 +40,7 @@ model User {
   updatedAt DateTime @updatedAt
 
   refreshTokens RefreshToken[]
+  auditEntries  AuditLog[]
 }
 
 /// One row per issued refresh token (ADR-006). Only the hash of the token is stored,
@@ -63,4 +64,36 @@ model RefreshToken {
   @@index([userId])
   @@index([familyId])
   @@index([expiresAt])
+}
+
+/// What a ticket is about, e.g. "Hardware". Managed by admins (F-05).
+model Category {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+  /// Deactivated categories stay on old tickets but can't be chosen for new ones.
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// A record of what admins changed, so account and settings changes can be traced
+/// back later (docs/architecture.md §12 "Repudiation"). Never updated, only added to.
+model AuditLog {
+  id      Int   @id @default(autoincrement())
+  actor   User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  /// Null when the actor's account was deleted; the entry itself is kept.
+  actorId Int?
+
+  /// What happened, e.g. "USER_CREATED" (shared/src/enums.ts lists the values).
+  action     String
+  entityType String
+  entityId   Int
+  /// Extra context, e.g. which fields changed. Never contains passwords.
+  details    Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
 }

@@ -167,7 +167,7 @@ stubbi/
 └── docs/
 ```
 
-The tree shows the target layout; folders for later features appear in the step that builds them. **After Step 3** the code contains the `health` and `auth` modules, the backend `lib/` (errors, logger, password, tokens) and `middleware/` (request logger, error handler, requireAuth/requireRole, validate, origin check), and in the frontend: `api/` (client, auth, health), `auth/` (context and route guards), components `Button`, `Badge`, `PageLoader`, `TextField`, `PasswordField`, `FormError`, the `AppLayout` shell and the home, login, change-password, forbidden, not-found and error pages.
+The tree shows the target layout; folders for later features appear in the step that builds them. **After Step 4** the backend contains the `health`, `auth`, `users` and `categories` modules, `lib/` (errors, logger, password, tokens, audit, params, prisma-errors) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). The frontend contains `api/` (client, auth, health, users, categories), `auth/` (context and route guards), the components `Button`, `Badge`, `PageLoader`, `TextField`, `PasswordField`, `FormError`, `Table`, `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, admin (users, categories), forbidden, not-found and error pages.
 
 ## 5. Backend
 
