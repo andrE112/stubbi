@@ -10,7 +10,7 @@ import {
   resetApiStub,
   stubApiAs,
 } from '../../../test/stubApi.ts';
-import { makeDetail } from '../../../test/ticketFixtures.ts';
+import { makeDetail, makeFile } from '../../../test/ticketFixtures.ts';
 import { NewTicketPage, newTicketLoader } from './NewTicketPage.tsx';
 import { newTicketAction } from './newTicketAction.ts';
 
@@ -181,6 +181,83 @@ describe('NewTicketPage', () => {
     expect(bodyOf(callsTo(fetchStub, 'POST', '/api/tickets')[0][1])).not.toHaveProperty(
       'requesterId',
     );
+  });
+
+  describe('with files', () => {
+    function chooseFiles(files: File[]) {
+      fireEvent.change(screen.getByLabelText('Files (optional)'), { target: { files } });
+    }
+
+    it('uploads the chosen files once the ticket exists, then opens it', async () => {
+      const fetchStub = await stubApiAs(requesterUser, {
+        'GET /api/categories': categories,
+        'POST /api/tickets': () => Response.json(makeDetail({ id: 55 }), { status: 201 }),
+        'POST /api/tickets/55/attachments': () =>
+          Response.json(makeDetail({ id: 55 }), { status: 201 }),
+      });
+      const router = renderNewTicketPage();
+
+      await screen.findByLabelText('Title');
+      fillForm();
+      chooseFiles([makeFile('photo.png'), makeFile('error.log')]);
+      fireEvent.click(screen.getByRole('button', { name: 'Create ticket' }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/tickets/55'));
+      expect(router.state.location.search).toBe('');
+      // First the ticket, then its files: the upload needs the ticket's number.
+      const posts = fetchStub.mock.calls
+        .map(([url, init]) => `${init?.method ?? 'GET'} ${url}`)
+        .filter((call) => call.startsWith('POST /api/tickets'));
+      expect(posts).toEqual(['POST /api/tickets', 'POST /api/tickets/55/attachments']);
+      const sent = callsTo(fetchStub, 'POST', '/api/tickets/55/attachments')[0][1]?.body;
+      expect(sent).toBeInstanceOf(FormData);
+      expect((sent as FormData).getAll('files').map((file) => (file as File).name)).toEqual([
+        'photo.png',
+        'error.log',
+      ]);
+    });
+
+    it('still opens the new ticket when its files could not be attached', async () => {
+      await stubApiAs(requesterUser, {
+        'GET /api/categories': categories,
+        'POST /api/tickets': () => Response.json(makeDetail({ id: 55 }), { status: 201 }),
+        'POST /api/tickets/55/attachments': () =>
+          apiError(500, 'INTERNAL_ERROR', 'Something went wrong.'),
+      });
+      const router = renderNewTicketPage();
+
+      await screen.findByLabelText('Title');
+      fillForm();
+      chooseFiles([makeFile('photo.png')]);
+      fireEvent.click(screen.getByRole('button', { name: 'Create ticket' }));
+
+      // The ticket page reads the flag and tells the person (TicketConversation.test.tsx).
+      await waitFor(() => expect(router.state.location.pathname).toBe('/tickets/55'));
+      expect(router.state.location.search).toBe('?attachmentError=1');
+    });
+
+    it('checks the files before creating anything', async () => {
+      const fetchStub = await stubApiAs(requesterUser, { 'GET /api/categories': categories });
+      const router = renderNewTicketPage();
+
+      await screen.findByLabelText('Title');
+      fillForm();
+      chooseFiles([makeFile('setup.exe')]);
+      // The picker says so as soon as the file is chosen…
+      const message = '"setup.exe" is not a file type that can be uploaded.';
+      expect(screen.getByText(message)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Create ticket' }));
+
+      // …and the action refuses the form without calling the API. (actionData holds the
+      // answer of each route's action, by route.)
+      await waitFor(() =>
+        expect(Object.values(router.state.actionData ?? {})).toEqual([
+          { generalError: null, fieldErrors: { files: message } },
+        ]),
+      );
+      expect(callsTo(fetchStub, 'POST', '/api/tickets')).toHaveLength(0);
+      expect(router.state.location.pathname).toBe('/tickets/new');
+    });
   });
 
   it('shows the API message in the form and keeps what was typed', async () => {

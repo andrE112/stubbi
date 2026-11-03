@@ -1,21 +1,25 @@
 import { useState } from 'react';
-import { Link, useLoaderData } from 'react-router';
+import { Link, useLoaderData, useSearchParams } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
+import { AUTO_CLOSE_AFTER_DAYS } from '@stubbi/shared';
 import type { Category, TicketDetail, TicketTransitionOption, UserOption } from '@stubbi/shared';
 import { listCategories } from '../../../api/categories.ts';
 import { getTicket } from '../../../api/tickets.ts';
 import { listUserOptions } from '../../../api/users.ts';
 import { requireUser } from '../../../auth/guards.ts';
 import { Button } from '../../../components/Button/Button.tsx';
+import { FormError } from '../../../components/FormError/FormError.tsx';
 import { TicketPriorityBadge } from '../../../components/TicketPriorityBadge/TicketPriorityBadge.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
-import { formatDateTime } from '../../../tickets/format.ts';
+import { formatDate, formatDateTime } from '../../../tickets/format.ts';
 import { CLOSE_REASON_LABELS, transitionLabel } from '../../../tickets/labels.ts';
 import { AssignControl } from './AssignControl.tsx';
+import { CommentForm } from './CommentForm.tsx';
 import { DeleteTicketDialog } from './DeleteTicketDialog.tsx';
 import { EditTicketDialog } from './EditTicketDialog.tsx';
 import { StatusChangeDialog } from './StatusChangeDialog.tsx';
-import { TicketHistory } from './TicketHistory.tsx';
+import { TicketFiles } from './TicketFiles.tsx';
+import { TicketTimeline } from './TicketTimeline.tsx';
 import styles from './TicketDetailPage.module.scss';
 
 type TicketLoaderData = {
@@ -49,6 +53,12 @@ export async function ticketLoader({
   return { ticket, assignees, categories, currentUserId: user.id };
 }
 
+/** The day a resolved ticket closes by itself, unless the requester reopens it first. */
+function autoCloseDate(resolvedAt: string): string {
+  const days = AUTO_CLOSE_AFTER_DAYS * 24 * 60 * 60 * 1000;
+  return formatDate(new Date(Date.parse(resolvedAt) + days).toISOString());
+}
+
 // Which dialog is open, if any. A "union type": the value is exactly one of these shapes,
 // and `kind` tells which. null means no dialog.
 type OpenDialog =
@@ -61,6 +71,14 @@ export function TicketDetailPage() {
   const { ticket, assignees, categories, currentUserId } = useLoaderData<typeof ticketLoader>();
   const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
   const { actions } = ticket;
+  // The new ticket page sends the person here with ?attachmentError=1 when the ticket was
+  // created but its files could not be uploaded (newTicketAction.ts). The notice goes
+  // away once the ticket has files.
+  const [searchParams] = useSearchParams();
+  const attachmentFailed =
+    searchParams.get('attachmentError') === '1' && ticket.attachments.length === 0;
+  const autoClosesOn =
+    ticket.status === 'RESOLVED' && ticket.resolvedAt ? autoCloseDate(ticket.resolvedAt) : null;
 
   function closeDialog() {
     setOpenDialog(null);
@@ -78,6 +96,13 @@ export function TicketDetailPage() {
         </h1>
         <TicketStatusBadge status={ticket.status} />
       </header>
+
+      {attachmentFailed && (
+        <FormError>
+          The ticket was created, but its files could not be attached. You can add them on this
+          page.
+        </FormError>
+      )}
 
       {/* Every button comes from `actions`, which the API works out from its rules for
           this person and this ticket. The page never decides what is allowed itself. */}
@@ -124,6 +149,12 @@ export function TicketDetailPage() {
             <dd>{formatDateTime(ticket.resolvedAt)}</dd>
           </>
         )}
+        {autoClosesOn && (
+          <>
+            <dt>Closes automatically</dt>
+            <dd>{autoClosesOn}</dd>
+          </>
+        )}
         {ticket.closedAt && (
           <>
             <dt>Closed</dt>
@@ -152,7 +183,29 @@ export function TicketDetailPage() {
         <p className={styles.description}>{ticket.description}</p>
       </section>
 
-      <TicketHistory events={ticket.events} />
+      {(ticket.attachments.length > 0 || actions.canAttachToTicket) && (
+        <TicketFiles attachments={ticket.attachments} canAttach={actions.canAttachToTicket} />
+      )}
+
+      <TicketTimeline events={ticket.events} comments={ticket.comments} />
+
+      {/* The comment form, or why there is none. The API decides who may write what. */}
+      {actions.canComment || actions.canAddInternalNote ? (
+        <CommentForm
+          canComment={actions.canComment}
+          canAddInternalNote={actions.canAddInternalNote}
+          replyReopens={
+            ticket.status === 'WAITING_ON_REQUESTER' && ticket.requester.id === currentUserId
+          }
+        />
+      ) : ticket.status === 'RESOLVED' ? (
+        <p className={styles.notice}>
+          This ticket is resolved. Confirm the solution or reopen it with a comment.
+          {autoClosesOn && ` Otherwise it closes automatically on ${autoClosesOn}.`}
+        </p>
+      ) : ticket.status === 'CLOSED' ? (
+        <p className={styles.notice}>This ticket is closed.</p>
+      ) : null}
 
       {/* A dialog only exists while it is open, so each opening starts from scratch. */}
       {openDialog?.kind === 'status' && (

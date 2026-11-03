@@ -1,0 +1,412 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import type { TicketActions, TicketDetail } from '@stubbi/shared';
+import {
+  adminUser,
+  apiError,
+  callsTo,
+  requesterUser,
+  resetApiStub,
+  stubApiAs,
+} from '../../../test/stubApi.ts';
+import {
+  makeAttachment,
+  makeComment,
+  makeDetail,
+  makeFile,
+  noActions,
+} from '../../../test/ticketFixtures.ts';
+import { TicketDetailPage, ticketLoader } from './TicketDetailPage.tsx';
+import { ticketAction } from './ticketAction.ts';
+
+// The comments, internal notes and files on the ticket page (Step 6). The rest of the
+// page is tested in TicketDetailPage.test.tsx.
+
+afterEach(async () => {
+  cleanup();
+  await resetApiStub();
+});
+
+// A requester on their own open ticket may comment; Support and Admin may also write
+// internal notes and add files to the ticket.
+const requesterActions: TicketActions = { ...noActions, canComment: true };
+const staffActions: TicketActions = {
+  ...noActions,
+  canComment: true,
+  canAddInternalNote: true,
+  canAttachToTicket: true,
+};
+
+function ticketWith(actions: TicketActions, overrides: Partial<TicketDetail> = {}) {
+  return makeDetail({ status: 'IN_PROGRESS', actions, ...overrides });
+}
+
+// The page behind a memory router with the real loader and action.
+function renderTicketPage(path = '/tickets/12') {
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/tickets/:id',
+        element: <TicketDetailPage />,
+        loader: ticketLoader,
+        action: ticketAction,
+      },
+    ],
+    { initialEntries: [path] },
+  );
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
+// The FormData a request was sent with (a form with files is not JSON).
+function formOf(init: RequestInit | undefined): FormData {
+  expect(init?.body).toBeInstanceOf(FormData);
+  return init?.body as FormData;
+}
+
+function fileNames(formData: FormData): string[] {
+  return formData.getAll('files').map((file) => (file as File).name);
+}
+
+function choose(label: string, files: File[]) {
+  fireEvent.change(screen.getByLabelText(label), { target: { files } });
+}
+
+describe('the activity timeline', () => {
+  it('puts comments and history entries in one list by time, oldest first', async () => {
+    const sam = { id: 3, fullName: 'Sam Support' };
+    await stubApiAs(adminUser, {
+      'GET /api/tickets/12': () =>
+        Response.json(
+          ticketWith(noActions, {
+            events: [
+              {
+                id: 1,
+                type: 'CREATED',
+                details: null,
+                actor: { id: 2, fullName: 'Rita Requester' },
+                comment: null,
+                createdAt: '2026-11-02T09:00:00.000Z',
+              },
+              {
+                id: 2,
+                type: 'STATUS_CHANGED',
+                details: { from: 'NEW', to: 'IN_PROGRESS', closeReason: null },
+                actor: sam,
+                comment: null,
+                createdAt: '2026-11-02T10:00:00.000Z',
+              },
+            ],
+            comments: [
+              makeComment({
+                id: 1,
+                body: 'It is still jammed.\nPlease hurry.',
+                createdAt: '2026-11-02T09:30:00.000Z',
+              }),
+              makeComment({
+                id: 2,
+                author: sam,
+                body: 'Ordered a new roller.',
+                isInternal: true,
+                createdAt: '2026-11-02T10:30:00.000Z',
+                attachments: [makeAttachment({ fileName: 'order.pdf', uploadedBy: sam })],
+              }),
+            ],
+          }),
+        ),
+    });
+    renderTicketPage();
+
+    const region = await screen.findByRole('region', { name: 'Activity' });
+    // The timeline's own entries (a comment's file list is a list of its own).
+    const entries = Array.from(within(region).getAllByRole('list')[0].children);
+    expect(entries.map((entry) => entry.textContent)).toEqual([
+      expect.stringContaining('Rita Requester created the ticket'),
+      expect.stringContaining('It is still jammed.'),
+      expect.stringContaining('Sam Support changed the status from New to In progress'),
+      expect.stringContaining('Ordered a new roller.'),
+    ]);
+
+    // The comment keeps its line break (the page shows it with `white-space: pre-wrap`).
+    expect(within(entries[1] as HTMLElement).getByText(/still jammed/).textContent).toBe(
+      'It is still jammed.\nPlease hurry.',
+    );
+    // Only the internal note is marked as one, and its file is listed with it.
+    expect(within(entries[1] as HTMLElement).queryByText('Internal note')).toBeNull();
+    const note = within(entries[3] as HTMLElement);
+    expect(note.getByText('Internal note')).toBeTruthy();
+    expect(note.getByText('Sam Support')).toBeTruthy();
+    expect(note.getByRole('button', { name: 'Download order.pdf' })).toBeTruthy();
+    expect(note.getByText('2 KB, added by Sam Support')).toBeTruthy();
+  });
+});
+
+describe('the comment form', () => {
+  it('is there for the requester, without the internal-note checkbox', async () => {
+    await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () => Response.json(ticketWith(requesterActions)),
+    });
+    renderTicketPage();
+
+    expect(await screen.findByRole('form', { name: 'Add a comment' })).toBeTruthy();
+    expect(screen.getByLabelText('Comment')).toBeTruthy();
+    expect(screen.getByLabelText('Files (optional)')).toBeTruthy();
+    expect(screen.queryByLabelText(/Internal note/)).toBeNull();
+    // Only Support may add files to the ticket itself.
+    expect(screen.queryByRole('form', { name: 'Add files to the ticket' })).toBeNull();
+  });
+
+  it('tells the requester that answering reopens a ticket waiting for them', async () => {
+    await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () =>
+        Response.json(ticketWith(requesterActions, { status: 'WAITING_ON_REQUESTER' })),
+    });
+    renderTicketPage();
+
+    expect(
+      await screen.findByText(/Your comment moves the ticket back to In progress\./),
+    ).toBeTruthy();
+  });
+
+  it('is missing when the API allows no comment', async () => {
+    await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () => Response.json(ticketWith(noActions)),
+    });
+    renderTicketPage();
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('form', { name: 'Add a comment' })).toBeNull();
+    expect(screen.queryByText(/This ticket is/)).toBeNull();
+  });
+
+  it('explains a resolved ticket and the day it closes by itself', async () => {
+    await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () =>
+        Response.json(
+          ticketWith(
+            {
+              ...noActions,
+              transitions: [
+                { to: 'IN_PROGRESS', commentRequired: true, closeReasonRequired: false },
+                { to: 'CLOSED', commentRequired: false, closeReasonRequired: false },
+              ],
+            },
+            { status: 'RESOLVED', resolvedAt: '2026-11-02T10:00:00.000Z' },
+          ),
+        ),
+    });
+    renderTicketPage();
+
+    // Seven days after it was resolved, written in the reader's own date format.
+    const closesOn = new Date('2026-11-09T10:00:00.000Z').toLocaleDateString();
+    expect(
+      await screen.findByText(
+        `This ticket is resolved. Confirm the solution or reopen it with a comment. Otherwise it closes automatically on ${closesOn}.`,
+      ),
+    ).toBeTruthy();
+    const fields = within(document.querySelector('dl') as HTMLElement);
+    expect(fields.getByText('Closes automatically')).toBeTruthy();
+    expect(fields.getByText(closesOn)).toBeTruthy();
+    expect(screen.queryByRole('form', { name: 'Add a comment' })).toBeNull();
+  });
+
+  it('says that a closed ticket is closed', async () => {
+    await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () => Response.json(ticketWith(noActions, { status: 'CLOSED' })),
+    });
+    renderTicketPage();
+
+    expect(await screen.findByText('This ticket is closed.')).toBeTruthy();
+  });
+});
+
+describe('sending a comment', () => {
+  it('sends the text and the files as a form, then empties the form', async () => {
+    let ticket = ticketWith(requesterActions);
+    const fetchStub = await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () => Response.json(ticket),
+      'POST /api/tickets/12/comments': () => {
+        ticket = ticketWith(requesterActions, {
+          comments: [makeComment({ body: 'Still jammed.' })],
+        });
+        return Response.json(ticket, { status: 201 });
+      },
+    });
+    renderTicketPage();
+
+    fireEvent.change(await screen.findByLabelText('Comment'), {
+      target: { value: '  Still jammed.  ' },
+    });
+    choose('Files (optional)', [makeFile('photo.png'), makeFile('log.txt')]);
+    expect(screen.getByRole('list', { name: 'Chosen files' }).children).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+
+    await waitFor(() =>
+      expect(callsTo(fetchStub, 'POST', '/api/tickets/12/comments')).toHaveLength(1),
+    );
+    const [, init] = callsTo(fetchStub, 'POST', '/api/tickets/12/comments')[0];
+    const sent = formOf(init);
+    expect(sent.get('body')).toBe('Still jammed.');
+    expect(sent.get('isInternal')).toBe('false');
+    expect(fileNames(sent)).toEqual(['photo.png', 'log.txt']);
+    // No Content-Type of our own: the browser sets multipart/form-data with its boundary.
+    expect(init?.headers).not.toHaveProperty('Content-Type');
+
+    // The page shows the new comment, and the form is empty again.
+    const region = await screen.findByRole('region', { name: 'Activity' });
+    expect(await within(region).findByText('Still jammed.')).toBeTruthy();
+    await waitFor(() =>
+      expect((screen.getByLabelText('Comment') as HTMLTextAreaElement).value).toBe(''),
+    );
+    expect(screen.queryByRole('list', { name: 'Chosen files' })).toBeNull();
+  });
+
+  it('lets Support send an internal note', async () => {
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
+      'POST /api/tickets/12/comments': () =>
+        Response.json(ticketWith(staffActions), { status: 201 }),
+    });
+    renderTicketPage();
+
+    fireEvent.change(await screen.findByLabelText('Comment'), {
+      target: { value: 'Checked the logs.' },
+    });
+    fireEvent.click(screen.getByLabelText('Internal note — only Support and Admin can see it'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add internal note' }));
+
+    await waitFor(() =>
+      expect(callsTo(fetchStub, 'POST', '/api/tickets/12/comments')).toHaveLength(1),
+    );
+    const sent = formOf(callsTo(fetchStub, 'POST', '/api/tickets/12/comments')[0][1]);
+    expect(sent.get('isInternal')).toBe('true');
+    expect(fileNames(sent)).toEqual([]);
+  });
+
+  it('checks the text and the files before calling the API', async () => {
+    const fetchStub = await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () => Response.json(ticketWith(requesterActions)),
+    });
+    renderTicketPage();
+
+    await screen.findByLabelText('Comment');
+    choose('Files (optional)', [makeFile('tool.exe')]);
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+
+    expect(await screen.findByText('Write a short explanation.')).toBeTruthy();
+    expect(screen.getByText('"tool.exe" is not a file type that can be uploaded.')).toBeTruthy();
+    expect(callsTo(fetchStub, 'POST', '/api/tickets/12/comments')).toHaveLength(0);
+  });
+
+  it('shows a file the API refused as too large next to the file picker', async () => {
+    await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () => Response.json(ticketWith(requesterActions)),
+      'POST /api/tickets/12/comments': () =>
+        apiError(413, 'PAYLOAD_TOO_LARGE', 'A file is larger than 10 MB.'),
+    });
+    renderTicketPage();
+
+    fireEvent.change(await screen.findByLabelText('Comment'), { target: { value: 'Photo.' } });
+    choose('Files (optional)', [makeFile('photo.png')]);
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+
+    const message = await screen.findByText('A file is larger than 10 MB.');
+    expect(screen.getByLabelText('Files (optional)').getAttribute('aria-describedby')).toContain(
+      message.id,
+    );
+    // What was typed is still there, to send again.
+    expect((screen.getByLabelText('Comment') as HTMLTextAreaElement).value).toBe('Photo.');
+  });
+
+  it('shows a refused comment as a message in the form', async () => {
+    await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () => Response.json(ticketWith(requesterActions)),
+      'POST /api/tickets/12/comments': () =>
+        apiError(409, 'CONFLICT', 'This ticket is closed. It can no longer be commented on.'),
+    });
+    renderTicketPage();
+
+    fireEvent.change(await screen.findByLabelText('Comment'), { target: { value: 'Hello?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'This ticket is closed. It can no longer be commented on.',
+    );
+  });
+});
+
+describe('the files on the ticket', () => {
+  it('lists the files, and a failed download says why', async () => {
+    const fetchStub = await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () =>
+        Response.json(ticketWith(noActions, { attachments: [makeAttachment({ id: 5 })] })),
+      'GET /api/attachments/5/download': () => apiError(404, 'NOT_FOUND', 'Attachment not found.'),
+    });
+    renderTicketPage();
+
+    const files = within(await screen.findByRole('region', { name: 'Files' }));
+    expect(files.getByText('2 KB, added by Rita Requester')).toBeTruthy();
+    fireEvent.click(files.getByRole('button', { name: 'Download photo.png' }));
+
+    expect((await files.findByRole('alert')).textContent).toBe('Attachment not found.');
+    expect(callsTo(fetchStub, 'GET', '/api/attachments/5/download')).toHaveLength(1);
+  });
+
+  it('is left out when there are no files and none may be added', async () => {
+    await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () => Response.json(ticketWith(noActions)),
+    });
+    renderTicketPage();
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('region', { name: 'Files' })).toBeNull();
+  });
+
+  it('uploads files to the ticket when allowed', async () => {
+    let ticket = ticketWith(staffActions);
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/tickets/12': () => Response.json(ticket),
+      'POST /api/tickets/12/attachments': () => {
+        ticket = ticketWith(staffActions, {
+          attachments: [makeAttachment({ fileName: 'manual.pdf' })],
+        });
+        return Response.json(ticket, { status: 201 });
+      },
+    });
+    renderTicketPage();
+
+    const files = within(await screen.findByRole('region', { name: 'Files' }));
+    expect(files.getByText('No files yet.')).toBeTruthy();
+    choose('Add files', [makeFile('manual.pdf')]);
+    fireEvent.click(files.getByRole('button', { name: 'Upload' }));
+
+    expect(await files.findByRole('button', { name: 'Download manual.pdf' })).toBeTruthy();
+    const sent = formOf(callsTo(fetchStub, 'POST', '/api/tickets/12/attachments')[0][1]);
+    expect(fileNames(sent)).toEqual(['manual.pdf']);
+  });
+
+  it('asks for a file before uploading', async () => {
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
+    });
+    renderTicketPage();
+
+    const files = within(await screen.findByRole('region', { name: 'Files' }));
+    fireEvent.click(files.getByRole('button', { name: 'Upload' }));
+
+    expect(await files.findByText('Choose at least one file.')).toBeTruthy();
+    expect(callsTo(fetchStub, 'POST', '/api/tickets/12/attachments')).toHaveLength(0);
+  });
+
+  it('says when the files of a new ticket could not be attached', async () => {
+    await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () => Response.json(ticketWith(noActions)),
+    });
+    renderTicketPage('/tickets/12?attachmentError=1');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'The ticket was created, but its files could not be attached. You can add them on this page.',
+    );
+  });
+});

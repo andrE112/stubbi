@@ -1,0 +1,39 @@
+@use '../../../styles/mixins';
+
+.form {
+  padding: var(--space-4) var(--space-4) 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+// While an internal note is being written the form takes the internal-note look, so the
+// person sees before sending that the requester won't read it.
+.internal {
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning);
+  border-left-width: 4px;
+}
+
+.hint {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+
+  input {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0;
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+}
