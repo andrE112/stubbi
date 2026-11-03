@@ -77,7 +77,7 @@ describe('NewTicketPage', () => {
 
     const requester = (await screen.findByLabelText('Requester')) as HTMLSelectElement;
     expect(Array.from(requester.options).map((option) => option.text)).toEqual([
-      'Choose the requester…',
+      'Myself',
       'Rita Requester',
       'Ralf Requester',
     ]);
@@ -120,7 +120,6 @@ describe('NewTicketPage', () => {
     expect(await screen.findByText('The title must be at least 5 characters long.')).toBeTruthy();
     expect(screen.getByText('Describe the problem.')).toBeTruthy();
     expect(screen.getByText('Choose a category.')).toBeTruthy();
-    expect(screen.getByText('Choose the requester.')).toBeTruthy();
     expect(callsTo(fetchStub, 'POST', '/api/tickets')).toHaveLength(0);
   });
 
@@ -164,6 +163,24 @@ describe('NewTicketPage', () => {
       priority: 'MEDIUM',
       requesterId: 7,
     });
+  });
+
+  it('lets staff open a ticket for themselves by leaving the requester on "Myself"', async () => {
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/categories': categories,
+      'GET /api/users/options': requesterOptions,
+      'POST /api/tickets': () => Response.json(makeDetail({ id: 57 }), { status: 201 }),
+    });
+    const router = renderNewTicketPage();
+
+    await screen.findByLabelText('Title');
+    fillForm();
+    fireEvent.click(screen.getByRole('button', { name: 'Create ticket' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/tickets/57'));
+    expect(bodyOf(callsTo(fetchStub, 'POST', '/api/tickets')[0][1])).not.toHaveProperty(
+      'requesterId',
+    );
   });
 
   it('shows the API message in the form and keeps what was typed', async () => {

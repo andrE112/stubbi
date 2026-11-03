@@ -62,7 +62,8 @@ export function NewTicketPage() {
             defaultValue=""
             error={result?.fieldErrors.requesterId}
           >
-            <option value="">Choose the requester…</option>
+            {/* Staff can also report a problem of their own. */}
+            <option value="">Myself</option>
             {requesters.map((requester) => (
               <option key={requester.id} value={requester.id}>
                 {requester.fullName}
