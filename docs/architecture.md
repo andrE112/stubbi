@@ -66,7 +66,7 @@ Every package in the project must appear here with its reason ([ADR-002](adr/002
 | backend | `jose` | Creates and verifies the JWT access tokens ([ADR-006](adr/006-authentication.md)); no dependencies of its own | 3 |
 | backend | `cookie-parser` | Reads the refresh-token cookie (official Express middleware) | 3 |
 | backend | `express-rate-limit` | Limits repeated login attempts | 3 |
-| backend | `multer` | Parses file uploads (official Express middleware) | 6 |
+| backend | `multer` | Parses file uploads (official Express middleware). Pinned to 2.5.0 although it was only 12 days old when added, because 2.0–2.4 have a denial-of-service advisory (GHSA-q7qp-rjg7-q26m) | 6 |
 | backend | `nodemailer` | Sends notification emails over SMTP | 7 |
 
 Charts for dashboards (Step 8) start as own SVG components. A chart library is added only if that proves insufficient, and it must meet ADR-002.
@@ -243,6 +243,39 @@ sequenceDiagram
 ```
 
 Express 5 forwards errors thrown in `async` handlers to `errorHandler` automatically. Services throw typed errors (`NotFoundError`, `ForbiddenError`, `ConflictError`), and `errorHandler` turns them into the [error format](api-conventions.md#4-errors).
+
+### File uploads (Step 6)
+
+A comment can carry up to 5 files, and files can also be attached to the ticket itself. Uploads are `multipart/form-data` requests, parsed by `multer` into memory (never more than 5 × 10 MB). Nothing is written to disk until every check has passed.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant A as requireAuth + requirePasswordChanged
+    participant M as multer (memory)
+    participant S as service
+    participant D as UPLOAD_DIR on disk
+    participant DB as PostgreSQL
+
+    B->>A: POST /api/tickets/42/comments (body, isInternal, files)
+    A->>M: Logged in, password set
+    M->>M: At most 5 files, 10 MB each (otherwise 400 / 413)
+    M->>S: Fields + files in memory
+    S->>DB: Load ticket: visible? may comment? (404 / 403 / 409)
+    S->>S: Each file: allowed extension, first bytes match, safe name (400)
+    S->>D: Write each file under a random name
+    S->>DB: Comment + Attachment rows (+ status change) in one transaction
+    alt Transaction fails
+        S->>D: Delete the files written for this request
+    end
+    S-->>B: 201 with the updated ticket
+```
+
+- **The type is decided by the server**, from the extension on the allow-list (`shared/src/attachments.ts`), and the file's first bytes must match it (e.g. a PNG starts with `89 50 4E 47`). The browser's own claim is ignored.
+- **Stored names are random** (`crypto.randomUUID()`), so the name a user chose never becomes part of a path. The original name is only stored in the database, for display and the download.
+- **Downloads** go through `GET /api/attachments/:id/download`, which checks the same visibility rules as the ticket, hides files on internal notes from requesters, and sends the file with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`, so a browser never runs an uploaded file as a page.
+- The access token is sent in a header, so a plain link can't download a file. The frontend fetches it with the token and hands it to the browser as a download.
 
 ### 5.3 Cross-cutting concerns
 
