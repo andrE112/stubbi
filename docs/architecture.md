@@ -340,6 +340,7 @@ erDiagram
     COMMENT |o--o{ ATTACHMENT : "includes"
     TICKET ||--o{ TICKET_EVENT : "records"
     USER |o--o{ TICKET_EVENT : "performs"
+    COMMENT |o--o| TICKET_EVENT : "explains"
     USER ||--o{ NOTIFICATION : "receives"
     USER ||--o{ AUDIT_LOG : "performs"
 
@@ -414,6 +415,7 @@ erDiagram
         int actorId FK "null when done by the system"
         enum type "CREATED, STATUS_CHANGED, ASSIGNED, ..."
         json details "old and new values"
+        int commentId FK "nullable: the note written with a status change"
         datetime createdAt
     }
     NOTIFICATION {
@@ -448,8 +450,8 @@ Tables are added step by step, so each migration stays small:
 |---|---|
 | 3 | `User`, `RefreshToken` |
 | 4 | `Category`, `AuditLog` |
-| 5 | `Ticket` (without SLA columns), `TicketEvent` |
-| 6 | `Comment`, `Attachment` |
+| 5 | `Ticket` (without SLA columns), `TicketEvent`, `Comment` (some status changes require a note, so comments arrive here; Step 6 adds the open conversation) |
+| 6 | `Attachment` |
 | 7 | `Notification` |
 | 9 | `SlaTarget`, and the ticket columns `responseDueAt`, `resolutionDueAt`, `firstRespondedAt` |
 
