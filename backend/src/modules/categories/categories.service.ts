@@ -29,10 +29,28 @@ export async function listCategories(role: Role, includeInactive: boolean): Prom
   return categories.map(toCategory);
 }
 
+/**
+ * Refuses a name another category already uses, ignoring upper and lower case:
+ * "Hardware" and "hardware" would look like a mistake in the category list.
+ * The database's unique index only catches exact repeats, so this check comes first.
+ */
+async function ensureNameIsFree(name: string, exceptId?: number): Promise<void> {
+  const clash = await prisma.category.findFirst({
+    where: {
+      name: { equals: name, mode: 'insensitive' },
+      id: exceptId ? { not: exceptId } : undefined,
+    },
+    select: { id: true },
+  });
+  if (clash) throw new ConflictError(NAME_TAKEN);
+}
+
 export async function createCategory(
   actorId: number,
   input: CreateCategoryRequest,
 ): Promise<Category> {
+  await ensureNameIsFree(input.name);
+
   let category: DbCategory;
   try {
     category = await prisma.category.create({ data: { name: input.name } });
@@ -70,6 +88,10 @@ export async function updateCategory(
     (field) => input[field] !== undefined && input[field] !== existing[field],
   );
   if (changedFields.length === 0) return toCategory(existing);
+
+  if (input.name !== undefined && changedFields.includes('name')) {
+    await ensureNameIsFree(input.name, id);
+  }
 
   let updated: DbCategory;
   try {
