@@ -1,0 +1,234 @@
+// Business rules for managing user accounts (F-04, ADR-007, docs/vision-and-features.md §3).
+// Only admins reach this code; the routes check that. Everything here decides whether a
+// change is allowed, performs it and writes the audit entry.
+import type {
+  CreateUserRequest,
+  Page,
+  PaginationQuery,
+  TemporaryPasswordResponse,
+  UpdateUserRequest,
+  User,
+  UserListQuery,
+} from '@stubbi/shared';
+import { prisma } from '../../db.ts';
+import { recordAudit } from '../../lib/audit.ts';
+import { ConflictError, NotFoundError } from '../../lib/errors.ts';
+import { generateTemporaryPassword, hashPassword } from '../../lib/password.ts';
+import { isUniqueConstraintError } from '../../lib/prisma-errors.ts';
+import { revokeAllTokensForUser } from '../../lib/tokens.ts';
+import type { Prisma, User as DbUser } from '../../generated/prisma/client.ts';
+
+const EMAIL_TAKEN = 'A user with this email address already exists.';
+
+/** Turns a database row into what the API sends. Leaves out the password hash. */
+export function toUser(user: DbUser): User {
+  return {
+    id: user.id,
+    email: user.email,
+    fullName: user.fullName,
+    role: user.role,
+    isActive: user.isActive,
+    mustChangePassword: user.mustChangePassword,
+    // Dates travel as ISO 8601 strings (docs/api-conventions.md §1).
+    createdAt: user.createdAt.toISOString(),
+  };
+}
+
+/**
+ * Prisma's `contains` becomes a SQL `LIKE '%text%'`, where `%` and `_` are wildcards
+ * and are not escaped for us. A backslash in front turns them (and the backslash
+ * itself) into plain characters, so searching for "50%" finds "50%" and not everything.
+ */
+function escapeLikePattern(text: string): string {
+  return text.replace(/[\\%_]/g, '\\$&');
+}
+
+/** One page of users, filtered by the query and sorted by full name. */
+export async function listUsers(query: PaginationQuery & UserListQuery): Promise<Page<User>> {
+  const { page, pageSize, q, role, isActive } = query;
+
+  // A filter set to `undefined` is simply left out of the query by Prisma.
+  const where: Prisma.UserWhereInput = {
+    role,
+    isActive,
+    // `mode: 'insensitive'` ignores upper/lower case. An empty `q` means "no search".
+    OR: q
+      ? [
+          { fullName: { contains: escapeLikePattern(q), mode: 'insensitive' } },
+          { email: { contains: escapeLikePattern(q), mode: 'insensitive' } },
+        ]
+      : undefined,
+  };
+
+  const [total, users] = await Promise.all([
+    prisma.user.count({ where }),
+    prisma.user.findMany({
+      where,
+      // The id breaks ties, so users with the same name never jump between pages.
+      orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+  ]);
+
+  return { items: users.map(toUser), page, pageSize, total };
+}
+
+export async function getUser(id: number): Promise<User> {
+  const user = await prisma.user.findUnique({ where: { id } });
+  if (!user) throw new NotFoundError('User not found.');
+  return toUser(user);
+}
+
+/**
+ * Creates an account with a generated temporary password. The user has to replace it
+ * at the first login (`mustChangePassword`). The password is returned once, for the
+ * admin to pass on; only its hash is stored.
+ */
+export async function createUser(
+  actorId: number,
+  input: CreateUserRequest,
+): Promise<TemporaryPasswordResponse> {
+  const temporaryPassword = generateTemporaryPassword();
+
+  let user: DbUser;
+  try {
+    user = await prisma.user.create({
+      data: {
+        email: input.email,
+        fullName: input.fullName,
+        role: input.role,
+        passwordHash: hashPassword(temporaryPassword),
+        mustChangePassword: true,
+      },
+    });
+  } catch (err: unknown) {
+    if (isUniqueConstraintError(err)) throw new ConflictError(EMAIL_TAKEN);
+    throw err;
+  }
+
+  await recordAudit({
+    actorId,
+    action: 'USER_CREATED',
+    entityType: 'User',
+    entityId: user.id,
+    details: { email: user.email, role: user.role },
+  });
+
+  return { user: toUser(user), temporaryPassword };
+}
+
+// The fields an admin may change, used to work out which ones actually changed.
+const EDITABLE_FIELDS = ['email', 'fullName', 'role', 'isActive'] as const;
+
+/**
+ * Changes an account. Only the fields that are sent are touched.
+ *
+ * Rules that protect against locking everybody out:
+ * - an admin can't change their own role or deactivate themselves (another admin can);
+ * - the last active admin can't be demoted or deactivated.
+ *
+ * Changing the role or deactivating ends the user's sessions, because the old role would
+ * otherwise stay valid for as long as their refresh token lives.
+ */
+export async function updateUser(
+  actorId: number,
+  id: number,
+  input: UpdateUserRequest,
+): Promise<User> {
+  const existing = await prisma.user.findUnique({ where: { id } });
+  if (!existing) throw new NotFoundError('User not found.');
+
+  // Only real changes count: a form that sends the unchanged role along is fine.
+  const changedFields = EDITABLE_FIELDS.filter(
+    (field) => input[field] !== undefined && input[field] !== existing[field],
+  );
+  if (changedFields.length === 0) return toUser(existing);
+
+  const roleChanges = changedFields.includes('role');
+  const deactivates = input.isActive === false && existing.isActive;
+  const reactivates = input.isActive === true && !existing.isActive;
+
+  if (id === actorId) {
+    if (roleChanges) throw new ConflictError('You cannot change your own role.');
+    if (deactivates) throw new ConflictError('You cannot deactivate your own account.');
+  }
+
+  if (existing.role === 'ADMIN' && existing.isActive && (roleChanges || deactivates)) {
+    // Two admins removing each other within the same few milliseconds could slip past
+    // this check. That is accepted: it would need exact timing, and the database can
+    // still be repaired by hand.
+    const otherActiveAdmins = await prisma.user.count({
+      where: { role: 'ADMIN', isActive: true, id: { not: id } },
+    });
+    if (otherActiveAdmins === 0) {
+      throw new ConflictError('The last active admin cannot be demoted or deactivated.');
+    }
+  }
+
+  let updated: DbUser;
+  try {
+    updated = await prisma.user.update({
+      where: { id },
+      data: {
+        email: input.email,
+        fullName: input.fullName,
+        role: input.role,
+        isActive: input.isActive,
+      },
+    });
+  } catch (err: unknown) {
+    if (isUniqueConstraintError(err)) throw new ConflictError(EMAIL_TAKEN);
+    throw err;
+  }
+
+  if (roleChanges || deactivates) {
+    await revokeAllTokensForUser(id);
+  }
+
+  // Activating and deactivating have their own audit actions; everything else
+  // (name, email, role) is one USER_UPDATED entry listing the field names.
+  const otherFields = changedFields.filter((field) => field !== 'isActive');
+  if (otherFields.length > 0) {
+    await recordAudit({
+      actorId,
+      action: 'USER_UPDATED',
+      entityType: 'User',
+      entityId: id,
+      details: { fields: otherFields },
+    });
+  }
+  if (deactivates) {
+    await recordAudit({ actorId, action: 'USER_DEACTIVATED', entityType: 'User', entityId: id });
+  }
+  if (reactivates) {
+    await recordAudit({ actorId, action: 'USER_REACTIVATED', entityType: 'User', entityId: id });
+  }
+
+  return toUser(updated);
+}
+
+/**
+ * Sets a new temporary password for a user who forgot theirs (there is no reset by
+ * email, docs/vision-and-features.md §9). The user must choose their own at the next
+ * login, and every session they have ends now.
+ */
+export async function resetPassword(
+  actorId: number,
+  id: number,
+): Promise<TemporaryPasswordResponse> {
+  const existing = await prisma.user.findUnique({ where: { id } });
+  if (!existing) throw new NotFoundError('User not found.');
+
+  const temporaryPassword = generateTemporaryPassword();
+  const updated = await prisma.user.update({
+    where: { id },
+    data: { passwordHash: hashPassword(temporaryPassword), mustChangePassword: true },
+  });
+
+  await revokeAllTokensForUser(id);
+  // No details: the audit log must never hold a password, and nothing else changed.
+  await recordAudit({ actorId, action: 'USER_PASSWORD_RESET', entityType: 'User', entityId: id });
+
+  return { user: toUser(updated), temporaryPassword };
+}
