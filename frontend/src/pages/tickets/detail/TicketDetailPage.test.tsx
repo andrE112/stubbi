@@ -554,6 +554,27 @@ describe('TicketDetailPage', () => {
         assigneeId: null,
       });
     });
+
+    it('does not offer "Unassigned" once work has started', async () => {
+      await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () =>
+          Response.json(
+            ticketWith(staffActions, {
+              status: 'IN_PROGRESS',
+              assignee: { id: 3, fullName: 'Sam Support' },
+            }),
+          ),
+        'GET /api/users/options': assigneeOptions,
+        'GET /api/categories': categories,
+      });
+      renderTicketPage();
+
+      const select = (await screen.findByLabelText('Assignee')) as HTMLSelectElement;
+      expect(Array.from(select.options).map((option) => option.text)).toEqual([
+        'Ada Admin',
+        'Sam Support',
+      ]);
+    });
   });
 
   describe('deleting', () => {
