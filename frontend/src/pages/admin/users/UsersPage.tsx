@@ -94,13 +94,19 @@ export function UsersPage() {
 
   // What the person has typed into the filter form but not applied yet.
   const [draft, setDraft] = useState(toDraft(filters));
-  // The form should show the filters of the address again whenever the list is loaded
-  // anew (a link, the back button, "Clear"). Comparing with the last filters we saw and
+  // The form should show the filters of the address again whenever those filters
+  // change (a link, the back button, "Clear"). Comparing with the last ones we saw and
   // updating during the render is React's way to do that without an effect; see
   // "Adjusting some state when a prop changes" in the React docs.
-  const [seenFilters, setSeenFilters] = useState(filters);
-  if (filters !== seenFilters) {
-    setSeenFilters(filters);
+  //
+  // The comparison is on the values, not on the object: the loader builds a new object
+  // every time the list reloads, and reloads also happen after deactivating someone or
+  // resetting a password. Comparing objects would throw away whatever the person had
+  // typed into the search box but not applied yet.
+  const filtersKey = `${filters.q}|${filters.role}|${filters.isActive}`;
+  const [seenFiltersKey, setSeenFiltersKey] = useState(filtersKey);
+  if (filtersKey !== seenFiltersKey) {
+    setSeenFiltersKey(filtersKey);
     setDraft(toDraft(filters));
   }
 
