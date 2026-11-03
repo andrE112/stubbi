@@ -6,7 +6,11 @@ export const categoryNameSchema = z
   .string()
   .trim()
   .min(2, 'Enter a category name.')
-  .max(50, 'The name may be at most 50 characters long.');
+  .max(50, 'The name may be at most 50 characters long.')
+  // `\p{Cc}` matches control characters (tabs, line breaks, the NUL byte). They are
+  // invisible, and PostgreSQL refuses the NUL byte outright, which would otherwise
+  // surface as an unexplained error instead of a message about the field.
+  .refine((name) => !/\p{Cc}/u.test(name), 'The name contains characters that are not allowed.');
 
 export const categorySchema = z.object({
   id: z.number().int().positive(),
