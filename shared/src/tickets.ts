@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { closeReasonSchema, ticketPrioritySchema, ticketStatusSchema } from './enums.ts';
+import { attachmentSchema } from './attachments.ts';
 import { idQuerySchema, idSchema, oneOrMany } from './ids.ts';
 import { paginationQuerySchema } from './pagination.ts';
 
@@ -38,6 +39,9 @@ export const statusCommentSchema = z
   .min(1, 'Write a short explanation.')
   .max(5_000, 'The comment may be at most 5,000 characters long.')
   .refine((text) => !text.includes('\0'), 'The comment contains characters that are not allowed.');
+
+/** The text of a comment or internal note: the same rules as the note on a status change. */
+export const commentBodySchema = statusCommentSchema;
 
 // ---------------------------------------------------------------------------
 // Requests
@@ -79,9 +83,27 @@ export const assignTicketRequestSchema = z.object({
 });
 export type AssignTicketRequest = z.infer<typeof assignTicketRequestSchema>;
 
+/**
+ * POST /api/tickets/:id/comments. It is sent as a form (multipart/form-data) because it
+ * can carry files, and form fields are always text: `isInternal` arrives as "true" or
+ * "false". The files themselves are checked separately (shared/src/attachments.ts).
+ */
+export const createCommentRequestSchema = z.object({
+  body: commentBodySchema,
+  /** An internal note is only for Support and Admin. Only they may send "true". */
+  isInternal: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+});
+export type CreateCommentRequest = z.output<typeof createCommentRequestSchema>;
+
 // ---------------------------------------------------------------------------
 // The list query: ?status=NEW&status=IN_PROGRESS&assignee=me&sort=priority&page=2
 // ---------------------------------------------------------------------------
+
+/** A resolved ticket the requester neither confirms nor reopens is closed after this many days. */
+export const AUTO_CLOSE_AFTER_DAYS = 7;
 
 /** The longest search text the ticket list accepts. */
 export const TICKET_SEARCH_MAX_LENGTH = 100;
@@ -174,6 +196,21 @@ export const ticketEventSchema = z.discriminatedUnion('type', [
 ]);
 export type TicketEvent = z.infer<typeof ticketEventSchema>;
 
+/**
+ * A comment or internal note in the conversation, with its files. (A note written
+ * together with a status change is part of that history entry instead.)
+ */
+export const ticketCommentSchema = z.object({
+  id: idSchema,
+  author: personSchema,
+  body: z.string(),
+  /** Only Support and Admin ever receive internal notes. */
+  isInternal: z.boolean(),
+  createdAt: z.string(),
+  attachments: z.array(attachmentSchema),
+});
+export type TicketComment = z.infer<typeof ticketCommentSchema>;
+
 /** A status change the current user may make, and what it needs. */
 export const ticketTransitionOptionSchema = z.object({
   to: ticketStatusSchema,
@@ -191,6 +228,12 @@ export const ticketActionsSchema = z.object({
   canEditPriorityAndCategory: z.boolean(),
   canAssign: z.boolean(),
   canDelete: z.boolean(),
+  /** May write a public comment now (requesters: not while Resolved; nobody once Closed). */
+  canComment: z.boolean(),
+  /** May write an internal note (Support and Admin, until Closed). */
+  canAddInternalNote: z.boolean(),
+  /** May attach files to the ticket itself (the same people who may edit its description). */
+  canAttachToTicket: z.boolean(),
   transitions: z.array(ticketTransitionOptionSchema),
 });
 export type TicketActions = z.infer<typeof ticketActionsSchema>;
@@ -204,6 +247,10 @@ export const ticketDetailSchema = ticketListItemSchema.extend({
   closedAt: z.string().nullable(),
   /** Oldest first. */
   events: z.array(ticketEventSchema),
+  /** The conversation, oldest first. Internal notes only for Support and Admin. */
+  comments: z.array(ticketCommentSchema),
+  /** Files attached to the ticket itself (e.g. when it was created), oldest first. */
+  attachments: z.array(attachmentSchema),
   actions: ticketActionsSchema,
 });
 export type TicketDetail = z.infer<typeof ticketDetailSchema>;
