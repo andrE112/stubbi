@@ -1,0 +1,91 @@
+// /tickets endpoints (F-06 to F-11, docs/api-conventions.md §2). The routes only read the
+// request and hand it to the service, which holds every rule.
+import { Router } from 'express';
+import type {
+  AssignTicketRequest,
+  ChangeStatusRequest,
+  CreateTicketRequest,
+  TicketListQuery,
+  UpdateTicketRequest,
+} from '@stubbi/shared';
+import {
+  assignTicketRequestSchema,
+  changeStatusRequestSchema,
+  createTicketRequestSchema,
+  ticketListQuerySchema,
+  updateTicketRequestSchema,
+} from '@stubbi/shared';
+import { parseIdParam } from '../../lib/params.ts';
+import { requireAuth, requirePasswordChanged } from '../../middleware/require-auth.ts';
+import { validate, validateQuery } from '../../middleware/validate.ts';
+import * as ticketsService from './tickets.service.ts';
+
+export const ticketsRouter = Router();
+
+// Everyone who is logged in may call these; the service decides what each role may do.
+// First "who are you?" (401), then "do you still have to set a new password?" (403).
+const loggedIn = [requireAuth, requirePasswordChanged];
+
+ticketsRouter.get(
+  '/tickets',
+  ...loggedIn,
+  validateQuery(ticketListQuerySchema),
+  async (req, res) => {
+    const query = res.locals.query as TicketListQuery;
+    res.status(200).json(await ticketsService.listTickets(req.auth!, query));
+  },
+);
+
+ticketsRouter.post(
+  '/tickets',
+  ...loggedIn,
+  validate(createTicketRequestSchema),
+  async (req, res) => {
+    const input = req.body as CreateTicketRequest;
+    res.status(201).json(await ticketsService.createTicket(req.auth!, input));
+  },
+);
+
+ticketsRouter.get('/tickets/:id', ...loggedIn, async (req, res) => {
+  const id = parseIdParam(req.params.id, 'Ticket');
+  res.status(200).json(await ticketsService.getTicket(req.auth!, id));
+});
+
+ticketsRouter.patch(
+  '/tickets/:id',
+  ...loggedIn,
+  validate(updateTicketRequestSchema),
+  async (req, res) => {
+    const id = parseIdParam(req.params.id, 'Ticket');
+    const input = req.body as UpdateTicketRequest;
+    res.status(200).json(await ticketsService.updateTicket(req.auth!, id, input));
+  },
+);
+
+ticketsRouter.post(
+  '/tickets/:id/status',
+  ...loggedIn,
+  validate(changeStatusRequestSchema),
+  async (req, res) => {
+    const id = parseIdParam(req.params.id, 'Ticket');
+    const input = req.body as ChangeStatusRequest;
+    res.status(200).json(await ticketsService.changeStatus(req.auth!, id, input));
+  },
+);
+
+ticketsRouter.post(
+  '/tickets/:id/assignee',
+  ...loggedIn,
+  validate(assignTicketRequestSchema),
+  async (req, res) => {
+    const id = parseIdParam(req.params.id, 'Ticket');
+    const input = req.body as AssignTicketRequest;
+    res.status(200).json(await ticketsService.assignTicket(req.auth!, id, input));
+  },
+);
+
+ticketsRouter.delete('/tickets/:id', ...loggedIn, async (req, res) => {
+  const id = parseIdParam(req.params.id, 'Ticket');
+  await ticketsService.deleteTicket(req.auth!, id);
+  res.status(204).end();
+});

@@ -1,4 +1,9 @@
-import { pageSchema, temporaryPasswordResponseSchema, userSchema } from '@stubbi/shared';
+import {
+  pageSchema,
+  temporaryPasswordResponseSchema,
+  userOptionSchema,
+  userSchema,
+} from '@stubbi/shared';
 import type {
   CreateUserRequest,
   Page,
@@ -6,6 +11,7 @@ import type {
   TemporaryPasswordResponse,
   UpdateUserRequest,
   User,
+  UserOption,
 } from '@stubbi/shared';
 import { apiFetch } from './client.ts';
 
@@ -54,6 +60,16 @@ export function updateUser(id: number, data: UpdateUserRequest): Promise<User> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
+}
+
+/**
+ * GET /api/users/options?role=SUPPORT&role=ADMIN: the people for a dropdown (staff only).
+ * Repeating `role` means "any of these roles".
+ */
+export function listUserOptions(roles: Role[]): Promise<UserOption[]> {
+  const params = new URLSearchParams();
+  for (const role of roles) params.append('role', role);
+  return apiFetch(`/users/options?${params.toString()}`, userOptionSchema.array());
 }
 
 /** POST /api/users/:id/password-reset. Sets a new temporary password, shown only once. */

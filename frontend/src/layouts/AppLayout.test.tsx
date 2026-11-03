@@ -54,10 +54,27 @@ describe('AppLayout navigation', () => {
     expect(nav.getByRole('link', { name: 'Profile' })).toBeTruthy();
   });
 
+  it('offers the tickets to staff, with the list called "Tickets"', async () => {
+    const nav = await renderLayout(support);
+
+    expect(nav.getByRole('link', { name: 'Tickets' }).getAttribute('href')).toBe('/tickets');
+    expect(nav.getByRole('link', { name: 'New ticket' }).getAttribute('href')).toBe('/tickets/new');
+    expect(nav.queryByRole('link', { name: 'My tickets' })).toBeNull();
+  });
+
+  it('calls the ticket list "My tickets" for a requester', async () => {
+    const nav = await renderLayout({ ...admin, id: 3, role: 'REQUESTER' });
+
+    expect(nav.getByRole('link', { name: 'My tickets' }).getAttribute('href')).toBe('/tickets');
+    expect(nav.getByRole('link', { name: 'New ticket' })).toBeTruthy();
+    expect(nav.queryByRole('link', { name: 'Tickets' })).toBeNull();
+  });
+
   it('shows no profile link when nobody is logged in', async () => {
     const nav = await renderLayout(null);
 
     expect(nav.getByRole('link', { name: 'Home' })).toBeTruthy();
+    expect(nav.queryByRole('link', { name: 'New ticket' })).toBeNull();
     expect(nav.queryByRole('link', { name: 'Profile' })).toBeNull();
   });
 

@@ -1,6 +1,7 @@
 // GET/POST /users, GET/PATCH /users/:id, POST /users/:id/password-reset: account
 // management for admins (F-04, docs/api-conventions.md §2).
 import { Router } from 'express';
+import { z } from 'zod';
 import type {
   CreateUserRequest,
   PaginationQuery,
@@ -9,7 +10,9 @@ import type {
 } from '@stubbi/shared';
 import {
   createUserRequestSchema,
+  oneOrMany,
   paginationQuerySchema,
+  roleSchema,
   updateUserRequestSchema,
   userListQuerySchema,
 } from '@stubbi/shared';
@@ -25,6 +28,12 @@ export const usersRouter = Router();
 // then "are you an admin?" (403 FORBIDDEN).
 const adminOnly = [requireAuth, requirePasswordChanged, requireRole('ADMIN')];
 
+// Support and Admin may read the short list of people for dropdowns (`/users/options`).
+const staffOnly = [requireAuth, requirePasswordChanged, requireRole('SUPPORT', 'ADMIN')];
+
+// `?role=SUPPORT` or `?role=SUPPORT&role=ADMIN`: one role or several, always as a list.
+const optionsQuerySchema = z.object({ role: oneOrMany(roleSchema) });
+
 // The list's query string is the shared pagination fields plus the user filters.
 const listQuerySchema = paginationQuerySchema.extend(userListQuerySchema.shape);
 
@@ -32,6 +41,17 @@ usersRouter.get('/users', ...adminOnly, validateQuery(listQuerySchema), async (_
   const query = res.locals.query as PaginationQuery & UserListQuery;
   res.status(200).json(await usersService.listUsers(query));
 });
+
+// Registered before `/users/:id`, otherwise Express would read "options" as an ID.
+usersRouter.get(
+  '/users/options',
+  ...staffOnly,
+  validateQuery(optionsQuerySchema),
+  async (_req, res) => {
+    const { role } = res.locals.query as z.infer<typeof optionsQuerySchema>;
+    res.status(200).json(await usersService.listUserOptions(role));
+  },
+);
 
 usersRouter.get('/users/:id', ...adminOnly, async (req, res) => {
   const id = parseIdParam(req.params.id, 'User');

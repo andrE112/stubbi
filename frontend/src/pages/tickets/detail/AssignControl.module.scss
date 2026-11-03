@@ -1,0 +1,21 @@
+.control {
+  padding: var(--space-4) var(--space-4) 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  // Lines the buttons up with the dropdown next to them, which has a margin below.
+  margin-bottom: var(--space-4);
+}

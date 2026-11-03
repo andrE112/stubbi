@@ -1,9 +1,6 @@
 // Reads route parameters such as the `:id` in /api/users/:id.
+import { MAX_ID } from '@stubbi/shared';
 import { NotFoundError } from './errors.ts';
-
-// Database IDs are 32-bit integers (PostgreSQL `integer`). A larger number can't exist,
-// and handing one to the database would fail with a 500 instead of a clean 404.
-const MAX_ID = 2_147_483_647;
 
 /**
  * Turns a route parameter into a positive integer ID.

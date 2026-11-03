@@ -173,7 +173,7 @@ stubbi/
 └── docs/
 ```
 
-The tree shows the target layout; folders for later features appear in the step that builds them. **After Step 4** the backend contains the `health`, `auth`, `users` and `categories` modules, `lib/` (errors, logger, password, tokens, audit, params, prisma-errors) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). The frontend contains `api/` (client, auth, health, users, categories), `auth/` (context and route guards), the components `Button`, `Badge`, `PageLoader`, `TextField`, `PasswordField`, `FormError`, `Table`, `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, admin (users, categories), forbidden, not-found and error pages.
+The tree shows the target layout; folders for later features appear in the step that builds them. **After Step 5** the backend contains the `health`, `auth`, `users`, `categories` and `tickets` modules (`tickets` holds the lifecycle table `ticket-status.ts` and the permission rules `tickets.policy.ts`, both pure functions), `lib/` (errors, logger, password, tokens, audit, params, prisma-errors, search) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). `shared/` adds the ticket schemas and `ids.ts` (the 32-bit ID limit and the repeated-query-parameter helper). The frontend contains `api/` (client, auth, health, users, categories, tickets), `auth/` (context and route guards), `tickets/` (labels and date formatting), the components `Button`, `Badge`, `TicketStatusBadge`, `TicketPriorityBadge`, `PageLoader`, `TextField`, `TextArea`, `PasswordField`, `FormError`, `FormActions`, `Table`, `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, tickets (list, new, detail), admin (users, categories), forbidden, not-found and error pages. A page's error is shown inside the layout, so the menu stays available.
 
 ## 5. Backend
 
@@ -340,6 +340,7 @@ erDiagram
     COMMENT |o--o{ ATTACHMENT : "includes"
     TICKET ||--o{ TICKET_EVENT : "records"
     USER |o--o{ TICKET_EVENT : "performs"
+    COMMENT |o--o| TICKET_EVENT : "explains"
     USER ||--o{ NOTIFICATION : "receives"
     USER ||--o{ AUDIT_LOG : "performs"
 
@@ -414,6 +415,7 @@ erDiagram
         int actorId FK "null when done by the system"
         enum type "CREATED, STATUS_CHANGED, ASSIGNED, ..."
         json details "old and new values"
+        int commentId FK "nullable: the note written with a status change"
         datetime createdAt
     }
     NOTIFICATION {
@@ -448,8 +450,8 @@ Tables are added step by step, so each migration stays small:
 |---|---|
 | 3 | `User`, `RefreshToken` |
 | 4 | `Category`, `AuditLog` |
-| 5 | `Ticket` (without SLA columns), `TicketEvent` |
-| 6 | `Comment`, `Attachment` |
+| 5 | `Ticket` (without SLA columns), `TicketEvent`, `Comment` (some status changes require a note, so comments arrive here; Step 6 adds the open conversation) |
+| 6 | `Attachment` |
 | 7 | `Notification` |
 | 9 | `SlaTarget`, and the ticket columns `responseDueAt`, `resolutionDueAt`, `firstRespondedAt` |
 
