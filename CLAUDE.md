@@ -34,7 +34,7 @@ The author is **new to React and Node.js**.
 - Setup: `npm install`, copy `backend/.env.example` → `backend/.env`, start Docker Desktop, `npm run db:up`.
 - Run: `npm run dev:backend` (port 3000) and `npm run dev:frontend` (port 5173, proxies `/api`).
 - Before every PR: `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and `npm run test:e2e` when UI or API behaviour changed.
-- Database: `npm run db:migrate -w @stubbi/backend -- --name <change>` after editing `schema.prisma`.
+- Database: `npm run db:migrate -w @stubbi/backend -- --name <change>` after editing `schema.prisma`, **then `npm run db:generate -w @stubbi/backend`**: Prisma 7's migrate does not regenerate the client, and a stale client shows up as missing model types. Apply new migrations to the test database too (`DATABASE_URL=…/stubbi_test npm run db:deploy -w @stubbi/backend`).
 - Demo: `docker compose -f compose.prod.yaml up --build -d` → http://localhost:8080.
 - Never add a dependency without ADR-002's checks; npm install scripts need an `allowScripts` entry in the root `package.json`.
 - `npm audit` should report 0 vulnerabilities. Never run `npm audit fix --force` (it downgrades major versions, e.g. Prisma 7 → 6); fix transitive advisories with root `overrides` instead, as documented in `docs/architecture.md` §3.
