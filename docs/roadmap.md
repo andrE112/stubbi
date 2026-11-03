@@ -199,7 +199,8 @@ flowchart TB
 - [ ] A requester's comment on a *Waiting on Requester* ticket moves it back to *In Progress*
 - [ ] Attachments on tickets and comments: size limit, type allow-list, stored on disk in the `uploads` volume, download only after a permission check (F-13)
 - [ ] Activity timeline merging comments and ticket events
-- [ ] Requester confirms or reopens a resolved ticket; auto-close after 7 days (timer job)
+- [ ] Auto-close a resolved ticket after 7 days (timer job). Confirming and reopening by the requester moved to Step 5
+- [ ] The `Comment` table already exists from Step 5; this step adds the open comment thread on top of it
 
 **Agents & skills:** `/security-review` (file uploads) and `/code-review`.
 **Done when:** the MVP is complete and a full support conversation with files works end to end.

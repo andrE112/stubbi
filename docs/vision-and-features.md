@@ -110,7 +110,7 @@ stateDiagram-v2
 | — | New | Requester (for themselves), Support, Admin (for any requester) | Ticket created |
 | New | In Progress | Support, Admin | If the ticket has no assignee, the user who starts work becomes the assignee |
 | In Progress | Waiting on Requester | Support, Admin | Requires a public comment saying what is needed |
-| Waiting on Requester | In Progress | Requester (automatically, by commenting), Support, Admin | — |
+| Waiting on Requester | In Progress | Requester (automatically, by commenting; from Step 6), Support, Admin | — |
 | In Progress, Waiting on Requester | Resolved | Support, Admin | Requires a public comment describing the solution |
 | Resolved | In Progress | Requester (own ticket) | Reopen; requires a comment saying why |
 | Resolved | Closed | Requester (own ticket), system | The requester confirms, or the system closes the ticket automatically after 7 days |
@@ -145,10 +145,10 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 | F-03 | Password management | Forced password change on first login, change own password, admin sets temporary password | Must | 3–4 | Done |
 | F-04 | User management | Admin creates, edits and deactivates accounts and assigns roles | Must | 4 | Done |
 | F-05 | Categories | Admin manages ticket categories | Must | 4 | Done |
-| F-06 | Create ticket | Form with title, description, category, priority, attachments | Must | 5 | Planned |
+| F-06 | Create ticket | Form with title, description, category and priority (the requester suggests one, default Medium; Support may change it later). Attachments come in Step 6 | Must | 5 | Planned |
 | F-07 | Ticket lists | Role-specific lists with filters, sorting, pagination, search | Must | 5 | Planned |
 | F-08 | Ticket detail & editing | View and update fields within permissions | Must | 5 | Planned |
-| F-09 | Assignment | Assign to self or another Support user, reassign | Must | 5 | Planned |
+| F-09 | Assignment | Assign to self or to any active Support or Admin user, reassign | Must | 5 | Planned |
 | F-10 | Status workflow | Lifecycle from §5 enforced in the API | Must | 5 | Planned |
 | F-11 | Ticket history | Audit trail of every change | Must | 5 | Planned |
 | F-12 | Comments & internal notes | Public conversation plus Support-only notes | Must | 6 | Planned |
@@ -174,7 +174,7 @@ The UI hides what a user can't do, but **the API is the source of truth** and ch
 | Read / write internal notes | ❌ | ✅ | ✅ |
 | Change status | Per lifecycle §5 (reopen / confirm) | Per lifecycle §5 | Per lifecycle §5 |
 | Change priority / category | ❌ | ✅ | ✅ |
-| Assign / reassign | ❌ | To self or another Support user | ✅ |
+| Assign / reassign | ❌ | To self or any active Support or Admin user | ✅ |
 | Delete ticket | ❌ | ❌ | ✅ |
 | Manage accounts, categories, SLA targets | ❌ | ❌ | ✅ |
 | View reports | ❌ | Own statistics | ✅ |
