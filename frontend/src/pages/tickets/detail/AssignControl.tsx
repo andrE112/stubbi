@@ -40,7 +40,11 @@ export function AssignControl({ ticket, assignees, currentUserId }: AssignContro
           label="Assignee"
           defaultValue={assigneeId === undefined ? '' : String(assigneeId)}
         >
-          <option value="">Unassigned</option>
+          {/* Once work has started somebody stays responsible (the API refuses to unassign),
+              so "Unassigned" is only offered while the ticket is new or has nobody yet. */}
+          {(ticket.status === 'NEW' || assigneeId === undefined) && (
+            <option value="">Unassigned</option>
+          )}
           {assignees.map((person) => (
             <option key={person.id} value={person.id}>
               {person.fullName}
