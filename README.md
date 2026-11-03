@@ -6,7 +6,7 @@ It is being built as a diploma thesis project.
 
 ## Status
 
-👤 **Admins can manage accounts and categories (Step 4), on top of the logins from Step 3. Tickets themselves (Step 5) are next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
+🎫 **Tickets work end to end (Step 5): requesters open them, Support picks them up, works through the lifecycle and resolves them, and requesters confirm or reopen. Comments and attachments (Step 6) are next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
 
 ## Documentation
 
