@@ -5,6 +5,7 @@ import { config } from './config.ts';
 import { prisma } from './db.ts';
 import { logger } from './lib/logger.ts';
 import { deleteExpiredRefreshTokens } from './lib/tokens.ts';
+import { closeStaleResolvedTickets } from './modules/tickets/tickets.service.ts';
 
 const server = createApp().listen(config.port, () => {
   logger.info(`Server listening on http://localhost:${config.port}`);
@@ -25,6 +26,24 @@ const cleanupTimer = setInterval(() => {
 // unref() lets Node exit on its own (e.g. in tests) instead of this timer keeping
 // the process alive forever.
 cleanupTimer.unref();
+
+// Resolved tickets the requester neither confirms nor reopens are closed by the system
+// after AUTO_CLOSE_AFTER_DAYS days (docs/vision-and-features.md §5). Checked once right
+// away, so a server that was off for a while catches up, and then once an hour.
+function autoCloseTickets() {
+  closeStaleResolvedTickets()
+    .then((count) => {
+      if (count > 0) logger.info('closed resolved tickets automatically', { count });
+    })
+    .catch((err: unknown) =>
+      logger.error('failed to close resolved tickets automatically', {
+        message: err instanceof Error ? err.message : String(err),
+      }),
+    );
+}
+autoCloseTickets();
+const autoCloseTimer = setInterval(autoCloseTickets, ONE_HOUR_MS);
+autoCloseTimer.unref();
 
 // Stop accepting new connections, then close the database connection, so nothing
 // is left half-finished when Docker or the terminal stops the process.

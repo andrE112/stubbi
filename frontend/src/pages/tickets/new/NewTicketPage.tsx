@@ -1,4 +1,6 @@
-import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { useActionData, useLoaderData, useNavigation, useSubmit } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import { TICKET_PRIORITIES } from '@stubbi/shared';
 import type { Category, UserOption } from '@stubbi/shared';
@@ -6,6 +8,7 @@ import { listCategories } from '../../../api/categories.ts';
 import { listUserOptions } from '../../../api/users.ts';
 import { requireUser } from '../../../auth/guards.ts';
 import { Button } from '../../../components/Button/Button.tsx';
+import { FileInput } from '../../../components/FileInput/FileInput.tsx';
 import { FormActions } from '../../../components/FormActions/FormActions.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
 import { Select } from '../../../components/Select/Select.tsx';
@@ -43,6 +46,17 @@ export function NewTicketPage() {
   const result = useActionData<typeof newTicketAction>();
   const navigation = useNavigation();
   const saving = navigation.state !== 'idle';
+  const [files, setFiles] = useState<File[]>([]);
+  const submit = useSubmit();
+
+  // The files live in React state (see FileInput), so the form is sent from here with
+  // the files added, as multipart/form-data: the format that can carry files.
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    for (const file of files) formData.append('files', file);
+    void submit(formData, { method: 'post', encType: 'multipart/form-data' });
+  }
 
   return (
     <div className={styles.page}>
@@ -50,8 +64,8 @@ export function NewTicketPage() {
 
       {/* `noValidate` turns off the browser's own pop-up messages: the shared schema
           checks the form (the same rules as the API) and the messages show under the
-          fields. <Form> submits to this route's action without reloading the page. */}
-      <Form method="post" noValidate className={styles.form}>
+          fields. submit() sends it to this route's action without reloading the page. */}
+      <form method="post" noValidate onSubmit={handleSubmit} className={styles.form}>
         {result?.generalError && <FormError>{result.generalError}</FormError>}
 
         {requesters && (
@@ -116,12 +130,20 @@ export function NewTicketPage() {
           ))}
         </Select>
 
+        <FileInput
+          id="ticket-files"
+          label="Files (optional)"
+          files={files}
+          onChange={setFiles}
+          error={result?.fieldErrors.files}
+        />
+
         <FormActions>
           <Button type="submit" disabled={saving}>
             {saving ? 'Creating…' : 'Create ticket'}
           </Button>
         </FormActions>
-      </Form>
+      </form>
     </div>
   );
 }

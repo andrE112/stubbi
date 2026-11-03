@@ -27,6 +27,9 @@ COPY --from=deps --chown=node:node /app/backend/src/generated backend/src/genera
 COPY --chown=node:node package.json ./
 COPY --chown=node:node shared shared
 COPY --chown=node:node backend backend
+# The folder for uploaded files (UPLOAD_DIR). compose.prod.yaml mounts a volume here; a
+# new volume takes over this folder's owner, so the node user can write to it.
+RUN mkdir -p /app/backend/uploads && chown node:node /app/backend/uploads
 # Don't run as root inside the container.
 USER node
 WORKDIR /app/backend

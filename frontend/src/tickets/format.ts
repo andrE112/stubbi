@@ -8,3 +8,11 @@ export function formatDate(isoDate: string): string {
 export function formatDateTime(isoDate: string): string {
   return new Date(isoDate).toLocaleString();
 }
+
+/** A file size for people: "512 B", "48 KB", "2.5 MB" (1 KB = 1024 bytes). */
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  // Number(...) drops a trailing ".0": "10 MB" instead of "10.0 MB".
+  return `${Number((bytes / (1024 * 1024)).toFixed(1))} MB`;
+}

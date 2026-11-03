@@ -38,6 +38,9 @@ const staffActions: TicketActions = {
   canEditPriorityAndCategory: true,
   canAssign: true,
   canDelete: false,
+  canComment: true,
+  canAddInternalNote: true,
+  canAttachToTicket: true,
   transitions: [
     { to: 'WAITING_ON_REQUESTER', commentRequired: true, closeReasonRequired: false },
     { to: 'RESOLVED', commentRequired: true, closeReasonRequired: false },
@@ -171,7 +174,7 @@ describe('TicketDetailPage', () => {
     expect(screen.getByLabelText('Category')).toBeTruthy();
   });
 
-  describe('history', () => {
+  describe('activity', () => {
     it('writes every event as a sentence, with the comment when there is one', async () => {
       const sam = { id: 3, fullName: 'Sam Support' };
       const events: TicketDetail['events'] = [
@@ -253,7 +256,7 @@ describe('TicketDetailPage', () => {
       });
       renderTicketPage();
 
-      const history = within(await screen.findByRole('region', { name: 'History' }));
+      const history = within(await screen.findByRole('region', { name: 'Activity' }));
       expect(history.getAllByRole('listitem')).toHaveLength(9);
       for (const sentence of [
         'Rita Requester created the ticket',
@@ -282,11 +285,12 @@ describe('TicketDetailPage', () => {
       renderTicketPage();
 
       fireEvent.click(await screen.findByRole('button', { name: 'Resolve' }));
-      await screen.findByRole('dialog', { name: 'Resolve' });
-      // A required comment is not marked "(optional)".
-      expect(screen.getByLabelText('Comment')).toBeTruthy();
+      const dialog = await screen.findByRole('dialog', { name: 'Resolve' });
+      // A required comment is not marked "(optional)". (The page's own comment form has a
+      // "Comment" field too, hence the look inside the dialog.)
+      expect(within(dialog).getByLabelText('Comment')).toBeTruthy();
 
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Resolve' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Resolve' }));
 
       expect(await screen.findByText('Write a short explanation.')).toBeTruthy();
       expect(callsTo(fetchStub, 'POST', '/api/tickets/12/status')).toHaveLength(0);
@@ -307,7 +311,7 @@ describe('TicketDetailPage', () => {
 
       fireEvent.click(await screen.findByRole('button', { name: 'Resolve' }));
       const dialog = await screen.findByRole('dialog', { name: 'Resolve' });
-      fireEvent.change(screen.getByLabelText('Comment'), {
+      fireEvent.change(within(dialog).getByLabelText('Comment'), {
         target: { value: '  Cleared the jam.  ' },
       });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Resolve' }));
@@ -424,7 +428,7 @@ describe('TicketDetailPage', () => {
 
       fireEvent.click(await screen.findByRole('button', { name: 'Resolve' }));
       const dialog = await screen.findByRole('dialog', { name: 'Resolve' });
-      fireEvent.change(screen.getByLabelText('Comment'), { target: { value: 'Done.' } });
+      fireEvent.change(within(dialog).getByLabelText('Comment'), { target: { value: 'Done.' } });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Resolve' }));
 
       const alert = await screen.findByRole('alert');

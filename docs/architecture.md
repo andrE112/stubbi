@@ -66,7 +66,7 @@ Every package in the project must appear here with its reason ([ADR-002](adr/002
 | backend | `jose` | Creates and verifies the JWT access tokens ([ADR-006](adr/006-authentication.md)); no dependencies of its own | 3 |
 | backend | `cookie-parser` | Reads the refresh-token cookie (official Express middleware) | 3 |
 | backend | `express-rate-limit` | Limits repeated login attempts | 3 |
-| backend | `multer` | Parses file uploads (official Express middleware) | 6 |
+| backend | `multer` | Parses file uploads (official Express middleware). Pinned to 2.5.0 although it was only 12 days old when added, because 2.0–2.4 have a denial-of-service advisory (GHSA-q7qp-rjg7-q26m) | 6 |
 | backend | `nodemailer` | Sends notification emails over SMTP | 7 |
 
 Charts for dashboards (Step 8) start as own SVG components. A chart library is added only if that proves insufficient, and it must meet ADR-002.
@@ -151,9 +151,8 @@ stubbi/
 │           ├── auth/         # auth.routes.ts, auth.service.ts, auth.test.ts
 │           ├── users/
 │           ├── categories/
-│           ├── tickets/      # + tickets.policy.ts, ticket-status.ts (state machine)
-│           ├── comments/
-│           ├── attachments/
+│           ├── tickets/      # + tickets.policy.ts, ticket-status.ts (state machine), comments
+│           ├── attachments/  # downloads (uploads arrive through tickets/)
 │           ├── notifications/
 │           ├── sla/
 │           └── reports/
@@ -173,7 +172,7 @@ stubbi/
 └── docs/
 ```
 
-The tree shows the target layout; folders for later features appear in the step that builds them. **After Step 5** the backend contains the `health`, `auth`, `users`, `categories` and `tickets` modules (`tickets` holds the lifecycle table `ticket-status.ts` and the permission rules `tickets.policy.ts`, both pure functions), `lib/` (errors, logger, password, tokens, audit, params, prisma-errors, search) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). `shared/` adds the ticket schemas and `ids.ts` (the 32-bit ID limit and the repeated-query-parameter helper). The frontend contains `api/` (client, auth, health, users, categories, tickets), `auth/` (context and route guards), `tickets/` (labels and date formatting), the components `Button`, `Badge`, `TicketStatusBadge`, `TicketPriorityBadge`, `PageLoader`, `TextField`, `TextArea`, `PasswordField`, `FormError`, `FormActions`, `Table`, `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, tickets (list, new, detail), admin (users, categories), forbidden, not-found and error pages. A page's error is shown inside the layout, so the menu stays available.
+The tree shows the target layout; folders for later features appear in the step that builds them. **After Step 6** the backend contains the `health`, `auth`, `users`, `categories`, `tickets` and `attachments` modules (`tickets` holds the lifecycle table `ticket-status.ts`, the permission rules `tickets.policy.ts`, both pure functions, and the comments, internal notes and uploads; `attachments` serves downloads), `lib/` (errors, logger, password, tokens, audit, params, prisma-errors, search, uploads) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). `shared/` adds the ticket and comment schemas, `attachments.ts` (file limits and the type allow-list) and `ids.ts` (the 32-bit ID limit and the repeated-query-parameter helper). The frontend contains `api/` (client, auth, health, users, categories, tickets, attachments), `auth/` (context and route guards), `tickets/` (labels, date and file-size formatting, file checks), the components `Button`, `Badge`, `TicketStatusBadge`, `TicketPriorityBadge`, `PageLoader`, `TextField`, `TextArea`, `FileInput`, `PasswordField`, `FormError`, `FormActions`, `Table`, `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, tickets (list, new, detail with the *Activity* timeline, *Files* section and comment form), admin (users, categories), forbidden, not-found and error pages. A page's error is shown inside the layout, so the menu stays available.
 
 ## 5. Backend
 
@@ -186,9 +185,8 @@ flowchart TB
         auth["auth<br/>login, logout, me, password"]
         users["users<br/>accounts, roles"]
         categories["categories"]
-        tickets["tickets<br/>CRUD, assignment, status machine"]
-        comments["comments<br/>replies, internal notes"]
-        attachments["attachments<br/>upload, download"]
+        tickets["tickets<br/>CRUD, assignment, status machine,<br/>comments, internal notes, uploads"]
+        attachments["attachments<br/>download"]
         sla["sla<br/>targets, due dates"]
         notifications["notifications<br/>in-app, email, live stream"]
         reports["reports"]
@@ -200,15 +198,13 @@ flowchart TB
     tickets --> users
     tickets --> categories
     tickets --> sla
-    comments --> tickets
     attachments --> tickets
     reports --> tickets
     tickets -. "events" .-> notifications
-    comments -. "events" .-> notifications
-    auth & users & categories & tickets & comments & attachments & sla & notifications & reports --> prisma
+    auth & users & categories & tickets & attachments & sla & notifications & reports --> prisma
 ```
 
-Solid arrows are service calls. Dotted arrows are **events** on an in-process `EventEmitter`: `tickets` emits `ticket.assigned`, `notifications` reacts. That way `tickets` doesn't need to know that notifications exist.
+Comments and uploads live in the `tickets` module, because every rule about them depends on the ticket (who may see it, its status); `lib/uploads.ts` holds the file handling they share. Only the download has its own `attachments` module. Solid arrows are service calls. Dotted arrows are **events** on an in-process `EventEmitter`: `tickets` emits `ticket.assigned`, `notifications` reacts. That way `tickets` doesn't need to know that notifications exist.
 
 ### 5.2 Request lifecycle
 
@@ -244,6 +240,39 @@ sequenceDiagram
 
 Express 5 forwards errors thrown in `async` handlers to `errorHandler` automatically. Services throw typed errors (`NotFoundError`, `ForbiddenError`, `ConflictError`), and `errorHandler` turns them into the [error format](api-conventions.md#4-errors).
 
+### File uploads (Step 6)
+
+A comment can carry up to 5 files, and files can also be attached to the ticket itself. Uploads are `multipart/form-data` requests, parsed by `multer` into memory (never more than 5 × 10 MB). Nothing is written to disk until every check has passed.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant A as requireAuth + requirePasswordChanged
+    participant M as multer (memory)
+    participant S as service
+    participant D as UPLOAD_DIR on disk
+    participant DB as PostgreSQL
+
+    B->>A: POST /api/tickets/42/comments (body, isInternal, files)
+    A->>M: Logged in, password set
+    M->>M: At most 5 files, 10 MB each (otherwise 400 / 413)
+    M->>S: Fields + files in memory
+    S->>DB: Load ticket: visible? may comment? (404 / 403 / 409)
+    S->>S: Each file: allowed extension, first bytes match, safe name (400)
+    S->>D: Write each file under a random name
+    S->>DB: Comment + Attachment rows (+ status change) in one transaction
+    alt Transaction fails
+        S->>D: Delete the files written for this request
+    end
+    S-->>B: 201 with the updated ticket
+```
+
+- **The type is decided by the server**, from the extension on the allow-list (`shared/src/attachments.ts`), and the file's first bytes must match it (e.g. a PNG starts with `89 50 4E 47`). The browser's own claim is ignored.
+- **Stored names are random** (`crypto.randomUUID()`), so the name a user chose never becomes part of a path. The original name is only stored in the database, for display and the download.
+- **Downloads** go through `GET /api/attachments/:id/download`, which checks the same visibility rules as the ticket, hides files on internal notes from requesters, and sends the file with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`, so a browser never runs an uploaded file as a page.
+- The access token is sent in a header, so a plain link can't download a file. The frontend fetches it with the token and hands it to the browser as a download.
+
 ### 5.3 Cross-cutting concerns
 
 | Concern | Approach |
@@ -253,7 +282,7 @@ Express 5 forwards errors thrown in `async` handlers to `errorHandler` automatic
 | Errors | Typed error classes + one `errorHandler`; unexpected errors are logged with details and returned as a generic `500` |
 | Logging | Small own logger in `lib/logger.ts` printing one JSON line per event, with a request ID for every request |
 | Events | `node:events` `EventEmitter` in `lib/events.ts` with typed event names |
-| Scheduled jobs | `setInterval` timers started in `server.ts`: auto-close resolved tickets, delete expired sessions |
+| Scheduled jobs | `setInterval` timers started in `server.ts`, run once at startup and then every hour: close tickets that have been *Resolved* for 7 days (the history shows the system as the actor), and delete expired refresh tokens |
 | TypeScript rules | Erasable syntax only (no `enum`, no parameter properties); relative imports end in `.ts` |
 
 ## 6. Frontend
@@ -544,6 +573,8 @@ flowchart LR
 ```
 
 In development, only `db` and `mailpit` run in Docker (`compose.yaml`). The backend runs with `node --watch`, and the frontend with the Vite dev server, which proxies `/api` to the backend.
+
+**Uploaded files (Step 6)** are stored in the folder `UPLOAD_DIR`. In development that is `backend/uploads` (ignored by git and Docker); in the demo it is the `uploads` volume at `/app/backend/uploads`, so files survive rebuilding the containers. nginx accepts request bodies up to 55 MB (5 files of 10 MB plus the form fields). The tests write their files to the system's temporary folder.
 
 ## 11. Testing strategy
 

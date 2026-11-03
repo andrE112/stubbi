@@ -1,0 +1,124 @@
+import type { TicketComment, TicketEvent } from '@stubbi/shared';
+import { Badge } from '../../../components/Badge/Badge.tsx';
+import { formatDateTime } from '../../../tickets/format.ts';
+import { CLOSE_REASON_LABELS, PRIORITY_LABELS, STATUS_LABELS } from '../../../tickets/labels.ts';
+import { AttachmentList } from './AttachmentList.tsx';
+import styles from './TicketTimeline.module.scss';
+
+// Turns one history entry into a sentence, e.g. "Sam Support changed the status from New
+// to In progress". `event.type` decides which fields `event.details` has (TypeScript
+// follows along inside each `case`).
+function describeEvent(event: TicketEvent): string {
+  // The system makes some changes itself (closing a resolved ticket after 7 days):
+  // then there is no actor.
+  const actor = event.actor?.fullName ?? 'The system';
+
+  switch (event.type) {
+    case 'CREATED':
+      return `${actor} created the ticket`;
+
+    case 'DETAILS_EDITED':
+      return `${actor} edited the ${event.details.fields.join(' and ')}`;
+
+    case 'PRIORITY_CHANGED':
+      return `${actor} changed the priority from ${PRIORITY_LABELS[event.details.from]} to ${PRIORITY_LABELS[event.details.to]}`;
+
+    case 'CATEGORY_CHANGED':
+      return `${actor} changed the category from ${event.details.from.name} to ${event.details.to.name}`;
+
+    case 'ASSIGNED': {
+      const { from, to } = event.details;
+      if (!to) return `${actor} unassigned the ticket${from ? ` from ${from.fullName}` : ''}`;
+      if (!from) return `${actor} assigned the ticket to ${to.fullName}`;
+      return `${actor} reassigned the ticket from ${from.fullName} to ${to.fullName}`;
+    }
+
+    case 'STATUS_CHANGED': {
+      const { from, to, closeReason } = event.details;
+      const sentence = `${actor} changed the status from ${STATUS_LABELS[from]} to ${STATUS_LABELS[to]}`;
+      return closeReason ? `${sentence} (reason: ${CLOSE_REASON_LABELS[closeReason]})` : sentence;
+    }
+  }
+}
+
+// One entry of the timeline: either a change from the history or a comment. Like
+// OpenDialog in TicketDetailPage.tsx, `kind` tells which of the two it is.
+type TimelineEntry =
+  | { kind: 'event'; createdAt: string; event: TicketEvent }
+  | { kind: 'comment'; createdAt: string; comment: TicketComment };
+
+/**
+ * Puts the comments and the history entries into one list, oldest first, so the page
+ * reads like the story of the ticket. Both lists arrive sorted already; they only have
+ * to be interleaved by time.
+ */
+function mergeTimeline(events: TicketEvent[], comments: TicketComment[]): TimelineEntry[] {
+  const entries: TimelineEntry[] = [
+    // Comments first: sort() keeps the order of entries with the same time, so a reply
+    // shows before the status change it caused ("Waiting on requester" -> "In progress").
+    ...comments.map((comment) => ({
+      kind: 'comment' as const,
+      createdAt: comment.createdAt,
+      comment,
+    })),
+    ...events.map((event) => ({ kind: 'event' as const, createdAt: event.createdAt, event })),
+  ];
+  // Date.parse turns the ISO text into milliseconds, which can be subtracted.
+  return entries.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+}
+
+function EventItem({ event }: { event: TicketEvent }) {
+  return (
+    <li className={styles.event}>
+      <p className={styles.sentence}>{describeEvent(event)}</p>
+      <time className={styles.time} dateTime={event.createdAt}>
+        {formatDateTime(event.createdAt)}
+      </time>
+      {/* The note written together with the change, e.g. what solved the problem. */}
+      {event.comment && <p className={styles.eventComment}>{event.comment}</p>}
+    </li>
+  );
+}
+
+function CommentItem({ comment }: { comment: TicketComment }) {
+  // An internal note looks clearly different, so Support never mistakes it for
+  // something the requester can read (only Support and Admin ever receive one).
+  const className = comment.isInternal ? `${styles.comment} ${styles.internal}` : styles.comment;
+
+  return (
+    <li className={className}>
+      <div className={styles.commentHeader}>
+        <span className={styles.author}>{comment.author.fullName}</span>
+        <time className={styles.time} dateTime={comment.createdAt}>
+          {formatDateTime(comment.createdAt)}
+        </time>
+        {comment.isInternal && <Badge tone="warning">Internal note</Badge>}
+      </div>
+      <p className={styles.body}>{comment.body}</p>
+      {comment.attachments.length > 0 && <AttachmentList attachments={comment.attachments} />}
+    </li>
+  );
+}
+
+type TicketTimelineProps = {
+  events: TicketEvent[];
+  comments: TicketComment[];
+};
+
+/** The conversation and the history of the ticket in one list, oldest first. */
+export function TicketTimeline({ events, comments }: TicketTimelineProps) {
+  return (
+    <section aria-labelledby="activity-heading">
+      <h2 id="activity-heading">Activity</h2>
+      <ol className={styles.list}>
+        {mergeTimeline(events, comments).map((entry) =>
+          entry.kind === 'event' ? (
+            <EventItem key={`event-${entry.event.id}`} event={entry.event} />
+          ) : (
+            <CommentItem key={`comment-${entry.comment.id}`} comment={entry.comment} />
+          ),
+        )}
+      </ol>
+    </section>
+  );
+}

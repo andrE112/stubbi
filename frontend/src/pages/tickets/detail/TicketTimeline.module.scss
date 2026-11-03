@@ -1,0 +1,69 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// A change from the history: a quiet line, so the conversation stands out.
+.event {
+  padding: var(--space-2) var(--space-4);
+  border-left: 3px solid var(--color-border);
+}
+
+.sentence {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+}
+
+.time {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+// The note written with a change. `pre-wrap` keeps the author's line breaks.
+.eventComment {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--color-border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+// A comment: a card, like the description.
+.comment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+// An internal note: a tinted card with a thick edge, plus the "Internal note" badge, so
+// it is told apart from a public comment by more than its colour.
+.internal {
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning);
+  border-left-width: 4px;
+}
+
+.commentHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.author {
+  font-weight: var(--font-weight-bold);
+}
+
+.body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

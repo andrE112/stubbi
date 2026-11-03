@@ -6,7 +6,7 @@ It is being built as a diploma thesis project.
 
 ## Status
 
-🎫 **Tickets work end to end (Step 5): requesters open them, Support picks them up, works through the lifecycle and resolves them, and requesters confirm or reopen. Comments and attachments (Step 6) are next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
+💬 **The MVP is complete (Step 6): tickets with their full lifecycle, a conversation with files on every ticket, Support-only internal notes, and resolved tickets that close themselves after 7 days. Notifications (Step 7) are next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
 
 ## Documentation
 
@@ -90,7 +90,13 @@ Build and start the whole app (database, backend and nginx serving the built fro
 docker compose -f compose.prod.yaml up --build -d
 ```
 
-Open http://localhost:8080. Stop it with `docker compose -f compose.prod.yaml down`. The demo uses its own database volume, separate from development.
+The demo has its own database, separate from development. Create the demo accounts in it once (safe to repeat; it resets them):
+
+```bash
+docker compose -f compose.prod.yaml exec backend npm run db:seed
+```
+
+Open http://localhost:8080 and log in with the accounts above. Stop it with `docker compose -f compose.prod.yaml down`. Its database and uploaded files are kept in Docker volumes until you remove them with `down -v`.
 
 ### Repository layout
 

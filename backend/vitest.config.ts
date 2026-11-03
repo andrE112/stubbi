@@ -1,9 +1,15 @@
 // Vitest configuration for the backend workspace (docs/architecture.md §11 testing strategy).
+import os from 'node:os';
+import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
     environment: 'node',
+    // All test files share one test database. Some tests briefly change global state
+    // (e.g. "only one active admin" deactivates the others), which made tests in other
+    // files fail now and then. One file at a time costs a few seconds and removes that.
+    fileParallelism: false,
     // config.ts reads process.env as soon as it's imported, so tests need these set
     // before any test file runs. TEST_DATABASE_URL lets CI point at its own database.
     env: {
@@ -12,6 +18,10 @@ export default defineConfig({
         process.env.TEST_DATABASE_URL ?? 'postgresql://stubbi:stubbi@localhost:5432/stubbi_test',
       // Any value long enough to pass validation; tests sign and verify their own tokens.
       JWT_SECRET: 'test-only-secret-at-least-32-characters-long',
+      // Uploaded test files go to the system's temporary folder, never to backend/uploads.
+      // The folder name starts with a dot on purpose: downloads must work from a path like
+      // that (Express's sendFile refuses dot folders unless it is given the folder as root).
+      UPLOAD_DIR: path.join(os.tmpdir(), '.stubbi-test', 'uploads'),
     },
   },
 });
