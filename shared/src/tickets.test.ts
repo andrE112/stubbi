@@ -94,3 +94,18 @@ describe('changing a status', () => {
     ).toBe(false);
   });
 });
+
+describe('IDs', () => {
+  it('refuses numbers too large for the database', () => {
+    const tooBig = 3_000_000_000;
+    expect(ticketListQuerySchema.safeParse({ categoryId: String(tooBig) }).success).toBe(false);
+    expect(ticketListQuerySchema.safeParse({ assignee: String(tooBig) }).success).toBe(false);
+    expect(
+      createTicketRequestSchema.safeParse({
+        title: 'A valid title',
+        description: 'Text',
+        categoryId: tooBig,
+      }).success,
+    ).toBe(false);
+  });
+});

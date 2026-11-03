@@ -25,6 +25,14 @@ export function AssignControl({ ticket, assignees, currentUserId }: AssignContro
   const assigneeId = ticket.assignee?.id;
   const error = result?.generalError ?? result?.fieldErrors.assigneeId;
 
+  // The current assignee may have been deactivated since, and is then missing from the
+  // list of active people. They are added back, so the dropdown shows who really has the
+  // ticket instead of silently showing (and on "Assign" choosing) somebody else.
+  const options =
+    ticket.assignee && !assignees.some((person) => person.id === ticket.assignee?.id)
+      ? [...assignees, ticket.assignee]
+      : assignees;
+
   return (
     <fetcher.Form method="post" className={styles.control} aria-label="Assign ticket">
       <input type="hidden" name="intent" value="assign" />
@@ -45,7 +53,7 @@ export function AssignControl({ ticket, assignees, currentUserId }: AssignContro
           {(ticket.status === 'NEW' || assigneeId === undefined) && (
             <option value="">Unassigned</option>
           )}
-          {assignees.map((person) => (
+          {options.map((person) => (
             <option key={person.id} value={person.id}>
               {person.fullName}
             </option>

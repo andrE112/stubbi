@@ -6,6 +6,7 @@
 //   2. check the rules (policy and lifecycle files) and refuse with 403, 409 or 400,
 //   3. write the change together with its history entry in ONE database transaction,
 //   4. load the ticket again and return it in full.
+import { MAX_ID } from '@stubbi/shared';
 import type {
   AssignTicketRequest,
   ChangeStatusRequest,
@@ -158,8 +159,6 @@ const TICKET_CLOSED = 'A closed ticket cannot be changed.';
 // Read
 // ---------------------------------------------------------------------------
 
-// Ticket numbers are 32-bit database integers; a bigger number can't match any ticket.
-const MAX_ID = 2_147_483_647;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 /** One page of tickets. Requesters only ever get their own, whatever they ask for. */
@@ -225,8 +224,10 @@ export async function listTickets(
 }
 
 export async function getTicket(actor: Actor, id: number): Promise<TicketDetail> {
-  await loadVisibleTicket(id, actor);
-  return loadDetail(id, actor);
+  // One query: the full ticket, checked with the same rule (and the same 404) as loadVisibleTicket.
+  const ticket = await prisma.ticket.findUnique({ where: { id }, include: detailInclude });
+  if (!ticket || !canView(ticket, actor)) throw new NotFoundError('Ticket not found.');
+  return toDetail(ticket, actor);
 }
 
 // ---------------------------------------------------------------------------

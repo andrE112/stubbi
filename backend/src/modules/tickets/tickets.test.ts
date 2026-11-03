@@ -274,6 +274,26 @@ describe('POST /api/tickets', () => {
     const error = expectApiError(response, 400, 'VALIDATION_ERROR');
     expect(error.details?.map((detail) => detail.path).sort()).toEqual(['description', 'title']);
   });
+
+  // The database stores IDs as 32-bit integers; a bigger number must not reach it (500).
+  it('answers 400, not 500, for IDs too large for the database', async () => {
+    const tooBig = 3_000_000_000;
+    const create = await call(support, 'POST', '/api/tickets', {
+      title: 'A valid title',
+      description: 'Text',
+      categoryId: tooBig,
+      requesterId: tooBig,
+    });
+    const error = expectApiError(create, 400, 'VALIDATION_ERROR');
+    expect(error.details?.map((detail) => detail.path).sort()).toEqual([
+      'categoryId',
+      'requesterId',
+    ]);
+
+    for (const query of [`categoryId=${tooBig}`, `assignee=${tooBig}`]) {
+      expectApiError(await call(support, 'GET', `/api/tickets?${query}`), 400, 'VALIDATION_ERROR');
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------

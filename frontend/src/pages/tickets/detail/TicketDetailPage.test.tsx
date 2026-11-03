@@ -555,6 +555,25 @@ describe('TicketDetailPage', () => {
       });
     });
 
+    it('keeps showing an assignee who has been deactivated', async () => {
+      await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () =>
+          Response.json(
+            ticketWith(staffActions, {
+              status: 'IN_PROGRESS',
+              assignee: { id: 9, fullName: 'Former Support' },
+            }),
+          ),
+        'GET /api/users/options': assigneeOptions,
+        'GET /api/categories': categories,
+      });
+      renderTicketPage();
+
+      const select = (await screen.findByLabelText('Assignee')) as HTMLSelectElement;
+      expect(select.value).toBe('9');
+      expect(select.selectedOptions[0]?.text).toBe('Former Support');
+    });
+
     it('does not offer "Unassigned" once work has started', async () => {
       await stubApiAs(adminUser, {
         'GET /api/tickets/12': () =>
