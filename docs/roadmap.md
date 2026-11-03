@@ -199,15 +199,19 @@ flowchart TB
 
 **Goal:** requesters and Support can communicate and share files on a ticket.
 
-- [ ] Public comments and Support-only internal notes (F-12)
-- [ ] A requester's comment on a *Waiting on Requester* ticket moves it back to *In Progress*
-- [ ] Attachments on tickets and comments: size limit, type allow-list, stored on disk in the `uploads` volume, download only after a permission check (F-13)
-- [ ] Activity timeline merging comments and ticket events
-- [ ] Auto-close a resolved ticket after 7 days (timer job). Confirming and reopening by the requester moved to Step 5
-- [ ] The `Comment` table already exists from Step 5; this step adds the open comment thread on top of it
+- [x] Public comments and Support-only internal notes (F-12)
+- [x] A requester's comment on a *Waiting on Requester* ticket moves it back to *In Progress*
+- [x] Attachments on tickets and comments: 10 MB and 5 files per upload, type allow-list checked against the file's first bytes, stored on disk under random names (the `uploads` volume in the demo), download only after a permission check (F-13)
+- [x] Activity timeline merging comments and ticket events
+- [x] Auto-close a resolved ticket after 7 days (timer job). Confirming and reopening by the requester moved to Step 5
+- [x] The `Comment` table already exists from Step 5; this step adds the open comment thread on top of it
 
 **Agents & skills:** `/security-review` (file uploads) and `/code-review`.
 **Done when:** the MVP is complete and a full support conversation with files works end to end.
+
+**How it went:** the author decided the open rules first (10 MB and 5 files per upload, permanent comments and files, no plain comments on Resolved or Closed tickets). The data model, shared contract and permission rules were written in the main session; then two subagents built the endpoints and the screens in parallel. 396 unit, component and integration tests plus 11 end-to-end tests; the new one runs a whole support conversation with files and an internal note. The end-to-end test found a real bug: Express's `sendFile` refuses any path with a folder starting with a dot, so downloads failed when the project lived in such a folder; the backend tests now store their files below a dot folder. `/code-review` found 4 issues, 3 fixed (a Support user who is a ticket's requester didn't hand a waiting ticket back by replying; deleting a ticket during an upload could leave a file behind; docs), and one left as is (uploads are read into memory, at most 50 MB, before the permission check). `/security-review` found no vulnerabilities. Along the way, backend test files now run one at a time, because they share one database and one test briefly switches off every other admin.
+
+The note from Step 5 is done: internal notes, and the files on them, never reach requesters, also not through the history.
 
 ---
 

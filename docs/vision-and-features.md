@@ -151,8 +151,8 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 | F-09 | Assignment | Assign to self or to any active Support or Admin user, reassign | Must | 5 | Done |
 | F-10 | Status workflow | Lifecycle from §5 enforced in the API | Must | 5 | Done |
 | F-11 | Ticket history | Audit trail of every change | Must | 5 | Done |
-| F-12 | Comments & internal notes | Public conversation plus Support-only notes. Comments are permanent (no editing or deleting). A requester's reply on a *Waiting on Requester* ticket moves it back to *In Progress*. No plain comments on a *Resolved* ticket (the requester confirms or reopens it) and none on a *Closed* one | Must | 6 | Planned |
-| F-13 | Attachments | Up to 5 files per comment, or on the ticket itself (when creating it, or later by whoever may edit its description). At most 10 MB each; images (PNG, JPEG, GIF, WebP), PDF, text/log/CSV, Word, Excel, PowerPoint and ZIP. Files are permanent. Files on internal notes are only for Support and Admin | Should | 6 | Planned |
+| F-12 | Comments & internal notes | Public conversation plus Support-only notes. Comments are permanent (no editing or deleting). A requester's reply on a *Waiting on Requester* ticket moves it back to *In Progress*. No plain comments on a *Resolved* ticket (the requester confirms or reopens it) and none on a *Closed* one | Must | 6 | Done |
+| F-13 | Attachments | Up to 5 files per comment, or on the ticket itself (when creating it, or later by whoever may edit its description). At most 10 MB each; images (PNG, JPEG, GIF, WebP), PDF, text/log/CSV, Word, Excel, PowerPoint and ZIP. Files are permanent. Files on internal notes are only for Support and Admin | Should | 6 | Done |
 | F-14 | In-app notifications | Notification centre with live updates | Should | 7 | Planned |
 | F-15 | Email notifications | Emails on key ticket events | Should | 7 | Planned |
 | F-16 | Dashboards | Role-specific overview pages and KPIs | Should | 8 | Planned |
