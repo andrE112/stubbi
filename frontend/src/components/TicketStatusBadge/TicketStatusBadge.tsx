@@ -6,11 +6,12 @@ import type { BadgeTone } from '../Badge/Badge.tsx';
 // Which Badge colour each status gets. The label always carries the meaning too, so
 // the colour is never the only thing telling the statuses apart.
 const STATUS_TONES: Record<TicketStatus, BadgeTone> = {
-  NEW: 'warning',
+  NEW: 'info',
   IN_PROGRESS: 'neutral',
   WAITING_ON_REQUESTER: 'warning',
   RESOLVED: 'success',
-  CLOSED: 'neutral',
+  // Darker than In progress: the ticket is finished.
+  CLOSED: 'dark',
 };
 
 /** A ticket's status as a coloured label. */
