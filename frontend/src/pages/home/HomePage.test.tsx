@@ -28,6 +28,17 @@ describe('HomePage', () => {
     expect(await screen.findByText('API healthy')).toBeTruthy();
   });
 
+  it('links to the tickets and to creating one', async () => {
+    renderHomePage({ status: 'ok', database: 'ok' });
+
+    expect(
+      (await screen.findByRole('link', { name: 'Go to the tickets' })).getAttribute('href'),
+    ).toBe('/tickets');
+    expect(screen.getByRole('link', { name: 'Create a ticket' }).getAttribute('href')).toBe(
+      '/tickets/new',
+    );
+  });
+
   it('shows "Database unreachable" when the API responds but the database is down', async () => {
     renderHomePage({ status: 'error', database: 'unreachable' });
 

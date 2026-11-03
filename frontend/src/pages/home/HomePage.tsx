@@ -1,4 +1,4 @@
-import { useLoaderData } from 'react-router';
+import { Link, useLoaderData } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import type { HealthResponse } from '@stubbi/shared';
 import { getHealth } from '../../api/health.ts';
@@ -38,6 +38,11 @@ export function HomePage() {
       <p>
         Stubbi helps requesters, support staff and admins create, assign, track and resolve support
         tickets. Features are added step by step, following the project roadmap.
+      </p>
+
+      <p className={styles.links}>
+        <Link to="/tickets">Go to the tickets</Link>
+        <Link to="/tickets/new">Create a ticket</Link>
       </p>
 
       <section className={styles.statusCard} aria-label="API status">
