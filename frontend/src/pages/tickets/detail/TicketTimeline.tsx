@@ -1,14 +1,18 @@
+import type { ReactNode } from 'react';
 import type { TicketComment, TicketEvent } from '@stubbi/shared';
 import { Badge } from '../../../components/Badge/Badge.tsx';
+import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
 import { formatDateTime } from '../../../tickets/format.ts';
-import { CLOSE_REASON_LABELS, PRIORITY_LABELS, STATUS_LABELS } from '../../../tickets/labels.ts';
+import { CLOSE_REASON_LABELS, PRIORITY_LABELS } from '../../../tickets/labels.ts';
 import { AttachmentList } from './AttachmentList.tsx';
 import styles from './TicketTimeline.module.scss';
 
 // Turns one history entry into a sentence, e.g. "Sam Support changed the status from New
 // to In progress". `event.type` decides which fields `event.details` has (TypeScript
-// follows along inside each `case`).
-function describeEvent(event: TicketEvent): string {
+// follows along inside each `case`). Most sentences are plain text; a status change shows
+// both statuses as the same coloured badges as next to the ticket's title, which is why
+// this returns a ReactNode (anything React can show: text or elements).
+function describeEvent(event: TicketEvent): ReactNode {
   // The system makes some changes itself (closing a resolved ticket after 7 days):
   // then there is no actor.
   const actor = event.actor?.fullName ?? 'The system';
@@ -35,8 +39,14 @@ function describeEvent(event: TicketEvent): string {
 
     case 'STATUS_CHANGED': {
       const { from, to, closeReason } = event.details;
-      const sentence = `${actor} changed the status from ${STATUS_LABELS[from]} to ${STATUS_LABELS[to]}`;
-      return closeReason ? `${sentence} (reason: ${CLOSE_REASON_LABELS[closeReason]})` : sentence;
+      // <>...</> is a "fragment": it groups text and elements without adding an element.
+      return (
+        <>
+          {actor} changed the status from <TicketStatusBadge status={from} /> to{' '}
+          <TicketStatusBadge status={to} />
+          {closeReason && ` (reason: ${CLOSE_REASON_LABELS[closeReason]})`}
+        </>
+      );
     }
   }
 }
