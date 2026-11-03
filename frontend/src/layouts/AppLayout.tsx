@@ -54,6 +54,18 @@ function AppShell() {
           <NavLink to="/" end className={linkClassName}>
             Home
           </NavLink>
+          {/* Requesters only ever see their own tickets, so the list is "My tickets" for them.
+              `end` keeps "Tickets" from also lighting up on /tickets/new. */}
+          {user && (
+            <>
+              <NavLink to="/tickets" end className={linkClassName}>
+                {user.role === 'REQUESTER' ? 'My tickets' : 'Tickets'}
+              </NavLink>
+              <NavLink to="/tickets/new" className={linkClassName}>
+                New ticket
+              </NavLink>
+            </>
+          )}
           {/* The admin screens are only offered to admins. This hides a link, nothing
               more: the pages and the API check the role themselves. */}
           {user?.role === 'ADMIN' && (

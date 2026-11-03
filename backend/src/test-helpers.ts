@@ -21,6 +21,7 @@ const defaultPasswordHash = hashPassword(DEFAULT_PASSWORD);
 
 const createdUserIds: number[] = [];
 const createdCategoryIds: number[] = [];
+const createdTicketIds: number[] = [];
 
 export type TestResponse = {
   status: number;
@@ -122,6 +123,20 @@ export function trackCategory(id: number) {
   createdCategoryIds.push(id);
 }
 
+/** Remember a ticket created through the API, so the cleanup removes it and its audit entry. */
+export function trackTicket(id: number) {
+  createdTicketIds.push(id);
+}
+
+/** Inserts a category straight into the database. */
+export async function createTestCategory(options: { isActive?: boolean; name?: string } = {}) {
+  const category = await prisma.category.create({
+    data: { name: options.name ?? `Test ${randomUUID()}`, isActive: options.isActive ?? true },
+  });
+  createdCategoryIds.push(category.id);
+  return category;
+}
+
 /** Deletes everything the tests created, including its audit entries. */
 export async function cleanUpTestData() {
   await prisma.auditLog.deleteMany({
@@ -129,6 +144,20 @@ export async function cleanUpTestData() {
       OR: [
         { entityType: 'User', entityId: { in: createdUserIds } },
         { entityType: 'Category', entityId: { in: createdCategoryIds } },
+        { entityType: 'Ticket', entityId: { in: createdTicketIds } },
+      ],
+    },
+  });
+  // Tickets first: users and categories can't be deleted while a ticket still points at
+  // them (onDelete: Restrict). A ticket's comments and history are deleted with it.
+  await prisma.ticket.deleteMany({
+    where: {
+      OR: [
+        { id: { in: createdTicketIds } },
+        { requesterId: { in: createdUserIds } },
+        { createdById: { in: createdUserIds } },
+        { assigneeId: { in: createdUserIds } },
+        { categoryId: { in: createdCategoryIds } },
       ],
     },
   });

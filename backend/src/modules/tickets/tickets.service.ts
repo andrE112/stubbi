@@ -1,0 +1,517 @@
+// Business rules for tickets (F-06 to F-11, docs/vision-and-features.md §5 and §8).
+//
+// The routes only check that someone is logged in. Everything else is decided here, in
+// this order for every function that touches an existing ticket:
+//   1. load the ticket and check the person may see it (otherwise 404, as if it didn't exist),
+//   2. check the rules (policy and lifecycle files) and refuse with 403, 409 or 400,
+//   3. write the change together with its history entry in ONE database transaction,
+//   4. load the ticket again and return it in full.
+import { MAX_ID } from '@stubbi/shared';
+import type {
+  AssignTicketRequest,
+  ChangeStatusRequest,
+  CreateTicketRequest,
+  Page,
+  TicketDetail,
+  TicketEvent,
+  TicketListItem,
+  TicketListQuery,
+  UpdateTicketRequest,
+} from '@stubbi/shared';
+import { prisma } from '../../db.ts';
+import { recordAudit } from '../../lib/audit.ts';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../lib/errors.ts';
+import { escapeLikePattern } from '../../lib/search.ts';
+import type { Prisma } from '../../generated/prisma/client.ts';
+import { findTransition, isStaff, transitionInputProblems } from './ticket-status.ts';
+import type { Actor } from './ticket-status.ts';
+import {
+  canAssign,
+  canDelete,
+  canEditPriorityAndCategory,
+  canEditText,
+  canUnassign,
+  canView,
+  ticketActions,
+} from './tickets.policy.ts';
+
+// ---------------------------------------------------------------------------
+// Reading a ticket from the database and shaping it for the API
+// ---------------------------------------------------------------------------
+
+// `include` tells Prisma which related rows to load together with the ticket.
+// `select` inside it limits a relation to the listed columns (never an email or hash).
+const personFields = { select: { id: true, fullName: true } } as const;
+
+const listInclude = {
+  category: { select: { id: true, name: true } },
+  requester: personFields,
+  assignee: personFields,
+} satisfies Prisma.TicketInclude;
+
+const detailInclude = {
+  ...listInclude,
+  createdBy: personFields,
+  // Oldest first. The id grows with every row, so it also orders entries made in the same moment.
+  events: {
+    orderBy: { id: 'asc' },
+    include: { actor: personFields, comment: { select: { body: true } } },
+  },
+} satisfies Prisma.TicketInclude;
+
+// The types of what those includes return, so the mapping functions are fully typed.
+type ListRow = Prisma.TicketGetPayload<{ include: typeof listInclude }>;
+type DetailRow = Prisma.TicketGetPayload<{ include: typeof detailInclude }>;
+type EventRow = DetailRow['events'][number];
+
+function toListItem(ticket: ListRow): TicketListItem {
+  return {
+    id: ticket.id,
+    title: ticket.title,
+    status: ticket.status,
+    priority: ticket.priority,
+    category: ticket.category,
+    requester: ticket.requester,
+    assignee: ticket.assignee,
+    // Dates travel as ISO 8601 strings (docs/api-conventions.md §1).
+    createdAt: ticket.createdAt.toISOString(),
+    updatedAt: ticket.updatedAt.toISOString(),
+  };
+}
+
+function toEvent(event: EventRow): TicketEvent {
+  // `details` is stored as free-form JSON, but this file is the only place that writes it,
+  // always in the shape the shared schema describes, so the cast is safe.
+  return {
+    id: event.id,
+    type: event.type,
+    details: event.details,
+    createdAt: event.createdAt.toISOString(),
+    actor: event.actor,
+    comment: event.comment?.body ?? null,
+  } as TicketEvent;
+}
+
+function toDetail(ticket: DetailRow, actor: Actor): TicketDetail {
+  return {
+    ...toListItem(ticket),
+    description: ticket.description,
+    closeReason: ticket.closeReason,
+    createdBy: ticket.createdBy,
+    resolvedAt: ticket.resolvedAt?.toISOString() ?? null,
+    closedAt: ticket.closedAt?.toISOString() ?? null,
+    events: ticket.events.map(toEvent),
+    // What this person may do next, worked out from the rules, so the page never has to.
+    actions: ticketActions(ticket, actor),
+  };
+}
+
+/** The whole ticket as the detail page shows it. */
+async function loadDetail(id: number, actor: Actor): Promise<TicketDetail> {
+  const ticket = await prisma.ticket.findUnique({ where: { id }, include: detailInclude });
+  if (!ticket) throw new NotFoundError('Ticket not found.');
+  return toDetail(ticket, actor);
+}
+
+/**
+ * Loads the ticket for a change and checks the person may see it. Someone who may not
+ * gets exactly the same 404 as for a number that doesn't exist, so nobody can find out
+ * which tickets exist.
+ */
+async function loadVisibleTicket(id: number, actor: Actor) {
+  const ticket = await prisma.ticket.findUnique({
+    where: { id },
+    include: { category: { select: { id: true, name: true } } },
+  });
+  if (!ticket || !canView(ticket, actor)) throw new NotFoundError('Ticket not found.');
+  return ticket;
+}
+
+// ---------------------------------------------------------------------------
+// History
+// ---------------------------------------------------------------------------
+
+type ChangeEventType = Exclude<TicketEvent['type'], 'CREATED'>;
+
+/**
+ * Adds one entry to a ticket's history. `db` is the transaction the change itself runs
+ * in (Prisma calls it `tx`), so the entry is saved together with the change or not at all.
+ * Names are copied into `details`, so the history never needs extra look-ups later.
+ */
+function addEvent(
+  db: Prisma.TransactionClient,
+  ticketId: number,
+  actorId: number,
+  type: ChangeEventType,
+  details: Record<string, unknown>,
+  commentId?: number,
+) {
+  return db.ticketEvent.create({
+    data: { ticketId, actorId, type, details: details as Prisma.InputJsonObject, commentId },
+  });
+}
+
+const CHANGED_MEANWHILE =
+  'Someone else changed this ticket at the same moment. Reload it and try again.';
+const TICKET_CLOSED = 'A closed ticket cannot be changed.';
+
+// ---------------------------------------------------------------------------
+// Read
+// ---------------------------------------------------------------------------
+
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+/** One page of tickets. Requesters only ever get their own, whatever they ask for. */
+export async function listTickets(
+  actor: Actor,
+  query: TicketListQuery,
+): Promise<Page<TicketListItem>> {
+  const { page, pageSize, status, priority, categoryId, assignee, createdFrom, createdTo, q } =
+    query;
+
+  // The conditions are combined with AND. A condition set to `undefined` is left out by Prisma.
+  const conditions: Prisma.TicketWhereInput[] = [
+    { status: status && { in: status } },
+    { priority: priority && { in: priority } },
+    { categoryId: categoryId && { in: categoryId } },
+  ];
+
+  // The access rule for lists: requesters see their own tickets and nothing else.
+  if (!isStaff(actor.role)) conditions.push({ requesterId: actor.userId });
+
+  if (assignee === 'me') conditions.push({ assigneeId: actor.userId });
+  else if (assignee === 'none') conditions.push({ assigneeId: null });
+  else if (assignee !== undefined) conditions.push({ assigneeId: assignee });
+
+  // "Whole days, both included": from the start of the first day up to (not including) the
+  // start of the day after the last one. Days are counted in UTC.
+  if (createdFrom) {
+    conditions.push({ createdAt: { gte: new Date(`${createdFrom}T00:00:00.000Z`) } });
+  }
+  if (createdTo) {
+    const dayAfter = new Date(`${createdTo}T00:00:00.000Z`).getTime() + ONE_DAY_MS;
+    conditions.push({ createdAt: { lt: new Date(dayAfter) } });
+  }
+
+  if (q) {
+    // "42" or "#42" finds ticket 42 and still searches the titles ("Error #42 on login").
+    const titleMatch = { title: { contains: escapeLikePattern(q), mode: 'insensitive' as const } };
+    const number = Number(q.replace('#', ''));
+    conditions.push(
+      /^#?\d+$/.test(q) && number <= MAX_ID ? { OR: [{ id: number }, titleMatch] } : titleMatch,
+    );
+  }
+
+  const where: Prisma.TicketWhereInput = { AND: conditions };
+  // The id breaks ties, so tickets with the same value never jump between pages.
+  const orderBy: Prisma.TicketOrderByWithRelationInput[] =
+    query.sort === 'id'
+      ? [{ id: query.order }]
+      : [{ [query.sort]: query.order }, { id: query.order }];
+
+  const [total, tickets] = await Promise.all([
+    prisma.ticket.count({ where }),
+    prisma.ticket.findMany({
+      where,
+      include: listInclude,
+      orderBy,
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+  ]);
+
+  return { items: tickets.map(toListItem), page, pageSize, total };
+}
+
+export async function getTicket(actor: Actor, id: number): Promise<TicketDetail> {
+  // One query: the full ticket, checked with the same rule (and the same 404) as loadVisibleTicket.
+  const ticket = await prisma.ticket.findUnique({ where: { id }, include: detailInclude });
+  if (!ticket || !canView(ticket, actor)) throw new NotFoundError('Ticket not found.');
+  return toDetail(ticket, actor);
+}
+
+// ---------------------------------------------------------------------------
+// Create
+// ---------------------------------------------------------------------------
+
+export async function createTicket(
+  actor: Actor,
+  input: CreateTicketRequest,
+): Promise<TicketDetail> {
+  // Only Support and Admin may create a ticket for somebody else.
+  if (!isStaff(actor.role) && input.requesterId !== undefined) {
+    throw new ForbiddenError('Only Support and Admin can create a ticket for someone else.');
+  }
+  const requesterId = input.requesterId ?? actor.userId;
+
+  const category = await prisma.category.findUnique({ where: { id: input.categoryId } });
+  if (!category || !category.isActive) {
+    throw new ValidationError('The request contains invalid fields.', [
+      { path: 'categoryId', message: 'Choose an existing, active category.' },
+    ]);
+  }
+
+  // A ticket made on someone's behalf needs a real, active person to be for.
+  if (requesterId !== actor.userId) {
+    const requester = await prisma.user.findUnique({ where: { id: requesterId } });
+    if (!requester || !requester.isActive) {
+      throw new ValidationError('The request contains invalid fields.', [
+        { path: 'requesterId', message: 'Choose an existing, active user.' },
+      ]);
+    }
+  }
+
+  // The ticket and its first history entry are written in one go (a "nested create"),
+  // so there is never a ticket without a CREATED entry.
+  const ticket = await prisma.ticket.create({
+    data: {
+      title: input.title,
+      description: input.description,
+      priority: input.priority,
+      categoryId: category.id,
+      requesterId,
+      createdById: actor.userId,
+      events: { create: { type: 'CREATED', actorId: actor.userId } },
+    },
+  });
+
+  return loadDetail(ticket.id, actor);
+}
+
+// ---------------------------------------------------------------------------
+// Edit title, description, priority, category
+// ---------------------------------------------------------------------------
+
+type CategoryRef = { id: number; name: string };
+
+export async function updateTicket(
+  actor: Actor,
+  id: number,
+  input: UpdateTicketRequest,
+): Promise<TicketDetail> {
+  const ticket = await loadVisibleTicket(id, actor);
+
+  if (ticket.status === 'CLOSED') throw new ConflictError(TICKET_CLOSED);
+
+  const touchesPriorityOrCategory = input.priority !== undefined || input.categoryId !== undefined;
+  if (touchesPriorityOrCategory && !canEditPriorityAndCategory(ticket, actor)) {
+    throw new ForbiddenError('Only Support and Admin can change the priority or the category.');
+  }
+  const touchesText = input.title !== undefined || input.description !== undefined;
+  if (touchesText && !canEditText(ticket, actor)) {
+    throw new ForbiddenError('You can no longer change the title or the description.');
+  }
+
+  // Only real changes count: a form that sends the unchanged values along changes nothing.
+  const data: Prisma.TicketUncheckedUpdateManyInput = {};
+  const editedFields: ('title' | 'description')[] = [];
+  if (input.title !== undefined && input.title !== ticket.title) {
+    data.title = input.title;
+    editedFields.push('title');
+  }
+  if (input.description !== undefined && input.description !== ticket.description) {
+    data.description = input.description;
+    editedFields.push('description');
+  }
+
+  let priorityChange: { from: string; to: string } | undefined;
+  if (input.priority !== undefined && input.priority !== ticket.priority) {
+    priorityChange = { from: ticket.priority, to: input.priority };
+    data.priority = input.priority;
+  }
+
+  let categoryChange: { from: CategoryRef; to: CategoryRef } | undefined;
+  if (input.categoryId !== undefined && input.categoryId !== ticket.categoryId) {
+    const newCategory = await prisma.category.findUnique({ where: { id: input.categoryId } });
+    if (!newCategory || !newCategory.isActive) {
+      throw new ValidationError('The request contains invalid fields.', [
+        { path: 'categoryId', message: 'Choose an existing, active category.' },
+      ]);
+    }
+    categoryChange = { from: ticket.category, to: { id: newCategory.id, name: newCategory.name } };
+    data.categoryId = newCategory.id;
+  }
+
+  if (Object.keys(data).length === 0) return loadDetail(id, actor);
+
+  await prisma.$transaction(async (tx) => {
+    // The condition on the status also makes sure nobody closed the ticket in the meantime.
+    const { count } = await tx.ticket.updateMany({ where: { id, status: ticket.status }, data });
+    if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
+
+    // One history entry per kind of change.
+    if (editedFields.length > 0) {
+      await addEvent(tx, id, actor.userId, 'DETAILS_EDITED', { fields: editedFields });
+    }
+    if (priorityChange) {
+      await addEvent(tx, id, actor.userId, 'PRIORITY_CHANGED', priorityChange);
+    }
+    if (categoryChange) {
+      await addEvent(tx, id, actor.userId, 'CATEGORY_CHANGED', categoryChange);
+    }
+  });
+
+  return loadDetail(id, actor);
+}
+
+// ---------------------------------------------------------------------------
+// Status
+// ---------------------------------------------------------------------------
+
+export async function changeStatus(
+  actor: Actor,
+  id: number,
+  input: ChangeStatusRequest,
+): Promise<TicketDetail> {
+  const ticket = await loadVisibleTicket(id, actor);
+
+  // The lifecycle table says whether this person may make this change right now.
+  const rule = findTransition(ticket, actor, input.status);
+  if (!rule) {
+    throw new ConflictError(
+      ticket.status === 'CLOSED'
+        ? TICKET_CLOSED
+        : `You cannot change this ticket from ${ticket.status} to ${input.status}.`,
+    );
+  }
+
+  // ...and whether the request came with the comment or close reason the rule asks for.
+  const problems = transitionInputProblems(rule, input);
+  if (problems.length > 0) {
+    throw new ValidationError('The request contains invalid fields.', problems);
+  }
+
+  // Starting work on a ticket nobody is responsible for makes the person starting it responsible.
+  const assignsActor =
+    ticket.status === 'NEW' && input.status === 'IN_PROGRESS' && ticket.assigneeId === null;
+
+  // A transaction: everything inside succeeds together, or nothing is saved.
+  await prisma.$transaction(async (tx) => {
+    const now = new Date();
+    const data: Prisma.TicketUncheckedUpdateManyInput = { status: input.status };
+    if (input.status === 'RESOLVED') data.resolvedAt = now;
+    // The requester says it is not solved after all: the ticket is no longer "resolved".
+    if (ticket.status === 'RESOLVED' && input.status === 'IN_PROGRESS') data.resolvedAt = null;
+    if (input.status === 'CLOSED') {
+      data.closedAt = now;
+      data.closeReason = input.closeReason ?? null;
+    }
+    if (assignsActor) data.assigneeId = actor.userId;
+
+    // A conditional update: it only changes the ticket if it still has the status we read
+    // above. If two people click at the same moment, the second finds 0 rows to change
+    // and gets a 409, instead of silently repeating or undoing the first one's change.
+    const { count } = await tx.ticket.updateMany({
+      where: { id, status: ticket.status, ...(assignsActor ? { assigneeId: null } : {}) },
+      data,
+    });
+    if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
+
+    // The note that came with the change is a public comment by this person.
+    const comment = input.comment
+      ? await tx.comment.create({
+          data: { ticketId: id, authorId: actor.userId, body: input.comment, isInternal: false },
+        })
+      : undefined;
+
+    await addEvent(
+      tx,
+      id,
+      actor.userId,
+      'STATUS_CHANGED',
+      { from: ticket.status, to: input.status, closeReason: input.closeReason ?? null },
+      comment?.id,
+    );
+
+    if (assignsActor) {
+      const me = await tx.user.findUniqueOrThrow({
+        where: { id: actor.userId },
+        select: { id: true, fullName: true },
+      });
+      await addEvent(tx, id, actor.userId, 'ASSIGNED', { from: null, to: me });
+    }
+  });
+
+  return loadDetail(id, actor);
+}
+
+// ---------------------------------------------------------------------------
+// Assignee
+// ---------------------------------------------------------------------------
+
+export async function assignTicket(
+  actor: Actor,
+  id: number,
+  input: AssignTicketRequest,
+): Promise<TicketDetail> {
+  const ticket = await loadVisibleTicket(id, actor);
+
+  if (!isStaff(actor.role)) throw new ForbiddenError('Only Support and Admin can assign tickets.');
+  if (!canAssign(ticket, actor)) throw new ConflictError(TICKET_CLOSED);
+
+  // Who has the ticket now, with their name for the history entry.
+  const previous =
+    ticket.assigneeId === null
+      ? null
+      : await prisma.user.findUnique({
+          where: { id: ticket.assigneeId },
+          select: { id: true, fullName: true },
+        });
+
+  let next: { id: number; fullName: string } | null = null;
+  if (input.assigneeId === null) {
+    // Removing the assignee is only possible while nobody has started working.
+    if (previous !== null && !canUnassign(ticket)) {
+      throw new ConflictError('A ticket that is being worked on must keep an assignee.');
+    }
+  } else {
+    const user = await prisma.user.findUnique({
+      where: { id: input.assigneeId },
+      select: { id: true, fullName: true, role: true, isActive: true },
+    });
+    if (!user || !user.isActive || !isStaff(user.role)) {
+      throw new ValidationError('The request contains invalid fields.', [
+        { path: 'assigneeId', message: 'Choose an active Support or Admin user.' },
+      ]);
+    }
+    next = { id: user.id, fullName: user.fullName };
+  }
+
+  // Assigning the person who already has it (or nobody to nobody) changes nothing.
+  if ((next?.id ?? null) === (previous?.id ?? null)) return loadDetail(id, actor);
+
+  await prisma.$transaction(async (tx) => {
+    // Only applies if status and assignee are still what we checked (see changeStatus).
+    const { count } = await tx.ticket.updateMany({
+      where: { id, status: ticket.status, assigneeId: ticket.assigneeId },
+      data: { assigneeId: next?.id ?? null },
+    });
+    if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
+
+    await addEvent(tx, id, actor.userId, 'ASSIGNED', { from: previous, to: next });
+  });
+
+  return loadDetail(id, actor);
+}
+
+// ---------------------------------------------------------------------------
+// Delete
+// ---------------------------------------------------------------------------
+
+/** Deletes a ticket for good. Its comments and history go with it (onDelete: Cascade). */
+export async function deleteTicket(actor: Actor, id: number): Promise<void> {
+  const ticket = await loadVisibleTicket(id, actor);
+  if (!canDelete(actor)) throw new ForbiddenError('Only an admin can delete a ticket.');
+
+  const { count } = await prisma.ticket.deleteMany({ where: { id } });
+  if (count === 0) throw new NotFoundError('Ticket not found.');
+
+  // The ticket itself is gone, so the audit entry keeps its title for the record.
+  await recordAudit({
+    actorId: actor.userId,
+    action: 'TICKET_DELETED',
+    entityType: 'Ticket',
+    entityId: id,
+    details: { title: ticket.title },
+  });
+}

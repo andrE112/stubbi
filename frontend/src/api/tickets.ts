@@ -1,0 +1,96 @@
+import { pageSchema, ticketDetailSchema, ticketListItemSchema } from '@stubbi/shared';
+import type {
+  AssignTicketRequest,
+  ChangeStatusRequest,
+  CreateTicketRequest,
+  Page,
+  TicketDetail,
+  TicketListItem,
+  TicketListQuery,
+  TicketPriority,
+  TicketStatus,
+  UpdateTicketRequest,
+} from '@stubbi/shared';
+import { apiFetch } from './client.ts';
+
+// Wrappers around the /api/tickets endpoints (docs/api-conventions.md).
+// Each one only builds the request and lets the shared Zod schema check the answer.
+
+const ticketPageSchema = pageSchema(ticketListItemSchema);
+
+// A DELETE answers "204 No Content": nothing to parse, so this "schema" accepts anything.
+const noContent = { parse: (): void => undefined };
+
+/**
+ * The filters the ticket list understands. Anything left out is not filtered.
+ * (The API accepts several statuses or priorities at once; the screen offers one.)
+ */
+export type TicketFilters = {
+  status?: TicketStatus;
+  priority?: TicketPriority;
+  categoryId?: number;
+  /** `me`, `none` or a user's id. */
+  assignee?: 'me' | 'none' | number;
+  /** Calendar days, YYYY-MM-DD. */
+  createdFrom?: string;
+  createdTo?: string;
+  q?: string;
+  sort?: TicketListQuery['sort'];
+  order?: TicketListQuery['order'];
+  page?: number;
+};
+
+/** GET /api/tickets, e.g. `/tickets?status=NEW&assignee=me&page=2`. */
+export function listTickets(filters: TicketFilters = {}): Promise<Page<TicketListItem>> {
+  // URLSearchParams takes care of escaping, so a search text like "a&b" stays safe.
+  const params = new URLSearchParams();
+  if (filters.status) params.set('status', filters.status);
+  if (filters.priority) params.set('priority', filters.priority);
+  if (filters.categoryId) params.set('categoryId', String(filters.categoryId));
+  if (filters.assignee !== undefined) params.set('assignee', String(filters.assignee));
+  if (filters.createdFrom) params.set('createdFrom', filters.createdFrom);
+  if (filters.createdTo) params.set('createdTo', filters.createdTo);
+  if (filters.q) params.set('q', filters.q);
+  if (filters.sort) params.set('sort', filters.sort);
+  if (filters.order) params.set('order', filters.order);
+  // Page 1 is what the API assumes when `page` is missing, so it is left out.
+  if (filters.page && filters.page > 1) params.set('page', String(filters.page));
+
+  const query = params.toString();
+  return apiFetch(query ? `/tickets?${query}` : '/tickets', ticketPageSchema);
+}
+
+/** GET /api/tickets/:id. A ticket the person may not see is answered with 404. */
+export function getTicket(id: number): Promise<TicketDetail> {
+  return apiFetch(`/tickets/${id}`, ticketDetailSchema);
+}
+
+// Every request below sends JSON, and every answer is the updated ticket.
+function sendJson(method: string, body: unknown): RequestInit {
+  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+}
+
+/** POST /api/tickets. */
+export function createTicket(data: CreateTicketRequest): Promise<TicketDetail> {
+  return apiFetch('/tickets', ticketDetailSchema, sendJson('POST', data));
+}
+
+/** PATCH /api/tickets/:id. Send only the fields that change. */
+export function updateTicket(id: number, data: UpdateTicketRequest): Promise<TicketDetail> {
+  return apiFetch(`/tickets/${id}`, ticketDetailSchema, sendJson('PATCH', data));
+}
+
+/** POST /api/tickets/:id/status. */
+export function changeTicketStatus(id: number, data: ChangeStatusRequest): Promise<TicketDetail> {
+  return apiFetch(`/tickets/${id}/status`, ticketDetailSchema, sendJson('POST', data));
+}
+
+/** POST /api/tickets/:id/assignee. `assigneeId: null` removes the assignee. */
+export function assignTicket(id: number, data: AssignTicketRequest): Promise<TicketDetail> {
+  return apiFetch(`/tickets/${id}/assignee`, ticketDetailSchema, sendJson('POST', data));
+}
+
+/** DELETE /api/tickets/:id (admin only). */
+export function deleteTicket(id: number): Promise<void> {
+  return apiFetch(`/tickets/${id}`, noContent, { method: 'DELETE' });
+}

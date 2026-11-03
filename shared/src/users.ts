@@ -61,6 +61,17 @@ export const temporaryPasswordResponseSchema = z.object({
 });
 export type TemporaryPasswordResponse = z.infer<typeof temporaryPasswordResponseSchema>;
 
+/**
+ * A user as a choice in a dropdown, e.g. "assign to" or "create on behalf of".
+ * Only what the dropdown shows: no email, no account status.
+ */
+export const userOptionSchema = z.object({
+  id: z.number().int().positive(),
+  fullName: z.string(),
+  role: roleSchema,
+});
+export type UserOption = z.infer<typeof userOptionSchema>;
+
 /** Filters for the user list: `?q=ada&role=ADMIN&isActive=true`. */
 export const userListQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),

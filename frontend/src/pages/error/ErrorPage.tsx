@@ -1,4 +1,4 @@
-import { Navigate, isRouteErrorResponse, useRouteError } from 'react-router';
+import { Link, Navigate, isRouteErrorResponse, useRouteError } from 'react-router';
 import { ApiRequestError } from '../../api/client.ts';
 import styles from './ErrorPage.module.scss';
 
@@ -27,10 +27,18 @@ export function ErrorPage() {
     return <Navigate to="/login" replace />;
   }
 
+  // "Not found" is an ordinary answer (a mistyped number, or a ticket this person may not
+  // see), not a failure, so it gets a calmer heading.
+  const notFound =
+    (isRouteErrorResponse(error) || error instanceof ApiRequestError) && error.status === 404;
+
   return (
     <div className={styles.page}>
-      <h1>Something went wrong</h1>
+      <h1>{notFound ? 'Not found' : 'Something went wrong'}</h1>
       <p>{describeError(error)}</p>
+      <p>
+        <Link to="/">Go back home</Link>
+      </p>
     </div>
   );
 }

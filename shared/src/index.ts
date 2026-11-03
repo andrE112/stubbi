@@ -4,5 +4,7 @@ export * from './categories.ts';
 export * from './enums.ts';
 export * from './errors.ts';
 export * from './health.ts';
+export * from './ids.ts';
 export * from './pagination.ts';
+export * from './tickets.ts';
 export * from './users.ts';

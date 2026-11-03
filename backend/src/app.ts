@@ -11,6 +11,7 @@ import { healthRouter } from './modules/health/health.routes.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
 import { usersRouter } from './modules/users/users.routes.ts';
 import { categoriesRouter } from './modules/categories/categories.routes.ts';
+import { ticketsRouter } from './modules/tickets/tickets.routes.ts';
 
 export function createApp() {
   const app = express();
@@ -29,6 +30,7 @@ export function createApp() {
   apiRouter.use(authRouter);
   apiRouter.use(usersRouter);
   apiRouter.use(categoriesRouter);
+  apiRouter.use(ticketsRouter);
   app.use('/api', apiRouter);
 
   // Runs for any /api request no module router matched.

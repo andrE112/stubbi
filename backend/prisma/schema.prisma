@@ -31,8 +31,8 @@ model User {
   passwordHash String
   fullName     String
 
-  role     Role    @default(REQUESTER)
-  isActive Boolean @default(true)
+  role               Role    @default(REQUESTER)
+  isActive           Boolean @default(true)
   /// True after an admin sets a temporary password: the user must choose a new one.
   mustChangePassword Boolean @default(true)
 
@@ -41,6 +41,13 @@ model User {
 
   refreshTokens RefreshToken[]
   auditEntries  AuditLog[]
+
+  // Tickets are linked to users in three different ways, so each link has a name.
+  requestedTickets Ticket[]      @relation("TicketRequester")
+  createdTickets   Ticket[]      @relation("TicketCreator")
+  assignedTickets  Ticket[]      @relation("TicketAssignee")
+  comments         Comment[]
+  ticketEvents     TicketEvent[]
 }
 
 /// One row per issued refresh token (ADR-006). Only the hash of the token is stored,
@@ -49,7 +56,7 @@ model RefreshToken {
   id   Int  @id @default(autoincrement())
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  userId Int
+  userId    Int
   /// All tokens rotated from one login share this value, so a stolen token can
   /// revoke the whole chain at once.
   familyId  String
@@ -68,13 +75,15 @@ model RefreshToken {
 
 /// What a ticket is about, e.g. "Hardware". Managed by admins (F-05).
 model Category {
-  id   Int    @id @default(autoincrement())
-  name String @unique
+  id       Int     @id @default(autoincrement())
+  name     String  @unique
   /// Deactivated categories stay on old tickets but can't be chosen for new ones.
   isActive Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  tickets Ticket[]
 }
 
 /// A record of what admins changed, so account and settings changes can be traced
@@ -96,4 +105,116 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([createdAt])
+}
+
+/// Where a ticket is in its lifecycle (docs/vision-and-features.md §5).
+enum TicketStatus {
+  NEW
+  IN_PROGRESS
+  WAITING_ON_REQUESTER
+  RESOLVED
+  CLOSED
+}
+
+/// Declared from lowest to highest, which is also how PostgreSQL sorts them.
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+/// Why a ticket was closed without being resolved.
+enum CloseReason {
+  DUPLICATE
+  INVALID
+  CANCELLED
+}
+
+/// What a history entry records.
+enum TicketEventType {
+  CREATED
+  DETAILS_EDITED
+  PRIORITY_CHANGED
+  CATEGORY_CHANGED
+  ASSIGNED
+  STATUS_CHANGED
+}
+
+/// One support request. Its id is the ticket number shown as #42 (F-06 to F-11).
+model Ticket {
+  id          Int            @id @default(autoincrement())
+  title       String
+  description String
+  status      TicketStatus   @default(NEW)
+  priority    TicketPriority @default(MEDIUM)
+  /// Only set when Support closes a ticket without resolving it.
+  closeReason CloseReason?
+
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categoryId  Int
+  /// The person the ticket is for.
+  requester   User     @relation("TicketRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  requesterId Int
+  /// Who typed it in: the requester, or Support on their behalf.
+  createdBy   User     @relation("TicketCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdById Int
+  assignee    User?    @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+  assigneeId  Int?
+
+  resolvedAt DateTime?
+  closedAt   DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  events   TicketEvent[]
+  comments Comment[]
+
+  // Every column the ticket lists filter or sort by gets an index.
+  @@index([requesterId])
+  @@index([assigneeId])
+  @@index([status])
+  @@index([priority])
+  @@index([categoryId])
+  @@index([createdAt])
+  @@index([updatedAt])
+}
+
+/// A message on a ticket. In Step 5 they are written by status changes that need an
+/// explanation (e.g. what solved the problem); Step 6 adds the open conversation and
+/// internal notes.
+model Comment {
+  id         Int      @id @default(autoincrement())
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId   Int
+  author     User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  authorId   Int
+  body       String
+  /// Internal notes are only for Support and Admin (Step 6).
+  isInternal Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  event TicketEvent?
+
+  @@index([ticketId, createdAt])
+}
+
+/// One entry in a ticket's history. Written in the same transaction as the change it
+/// describes, and never edited afterwards.
+model TicketEvent {
+  id        Int             @id @default(autoincrement())
+  ticket    Ticket          @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId  Int
+  /// Null when the system did it (the automatic close in Step 6).
+  actor     User?           @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorId   Int?
+  type      TicketEventType
+  /// What changed, e.g. { "from": "NEW", "to": "IN_PROGRESS" }.
+  details   Json?
+  /// The comment written together with this change, if there was one.
+  comment   Comment?        @relation(fields: [commentId], references: [id], onDelete: SetNull)
+  commentId Int?            @unique
+  createdAt DateTime        @default(now())
+
+  @@index([ticketId, createdAt])
 }
