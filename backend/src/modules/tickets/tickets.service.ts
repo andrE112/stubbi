@@ -588,8 +588,12 @@ export async function addComment(
     );
   }
 
+  // "The requester" is the person the ticket is for, whatever their role: a Support user
+  // who asked for help themselves answers as the requester too (as in ticket-status.ts).
   const reopensForSupport =
-    !input.isInternal && !isStaff(actor.role) && ticket.status === 'WAITING_ON_REQUESTER';
+    !input.isInternal &&
+    actor.userId === ticket.requesterId &&
+    ticket.status === 'WAITING_ON_REQUESTER';
 
   await storeFiles(files, (stored) =>
     prisma.$transaction(async (tx) => {
@@ -705,14 +709,25 @@ export async function deleteTicket(actor: Actor, id: number): Promise<void> {
   const ticket = await loadVisibleTicket(id, actor);
   if (!canDelete(actor)) throw new ForbiddenError('Only an admin can delete a ticket.');
 
-  // Once the rows are gone nothing says where the files are, so look that up first.
-  const files = await prisma.attachment.findMany({
-    where: { ticketId: id },
-    select: { storageKey: true },
-  });
+  const files = await prisma.$transaction(async (tx) => {
+    // Touching the ticket first locks its row until this transaction ends. A comment or
+    // upload saved at the same moment also updates that row, so it either finishes before
+    // (and its file is in the list below) or waits, finds the ticket gone and removes its
+    // own file. Without the lock, such a file could be left on disk with no row.
+    const { count } = await tx.ticket.updateMany({
+      where: { id },
+      data: { updatedAt: new Date() },
+    });
+    if (count === 0) throw new NotFoundError('Ticket not found.');
 
-  const { count } = await prisma.ticket.deleteMany({ where: { id } });
-  if (count === 0) throw new NotFoundError('Ticket not found.');
+    // Once the rows are gone nothing says where the files are, so look that up first.
+    const stored = await tx.attachment.findMany({
+      where: { ticketId: id },
+      select: { storageKey: true },
+    });
+    await tx.ticket.delete({ where: { id } });
+    return stored;
+  });
 
   await deleteStoredFiles(files.map((file) => file.storageKey));
 

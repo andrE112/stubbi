@@ -326,6 +326,18 @@ describe('POST /api/tickets/:id/comments', () => {
     expect(afterNote.status).toBe('WAITING_ON_REQUESTER');
     expect(afterNote.events).toHaveLength(before.events.length);
   });
+
+  it('also hands the ticket back when the requester is a Support user', async () => {
+    // Support asked for help themselves: on this ticket they are the requester.
+    const ticket = await createTicket(support);
+    await moveTo(ticket.id, 'WAITING_ON_REQUESTER');
+
+    const detail = expectTicket(
+      await comment(support, ticket.id, { body: 'It is the laptop dock.' }),
+      201,
+    );
+    expect(detail.status).toBe('IN_PROGRESS');
+  });
 });
 
 describe('file checks', () => {
