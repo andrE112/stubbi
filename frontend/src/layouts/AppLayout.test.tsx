@@ -1,0 +1,71 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import type { PublicUser } from '@stubbi/shared';
+import { AppLayout } from './AppLayout.tsx';
+
+afterEach(cleanup);
+
+const admin: PublicUser = {
+  id: 1,
+  email: 'admin@example.com',
+  fullName: 'Ada Admin',
+  role: 'ADMIN',
+  mustChangePassword: false,
+};
+
+const support: PublicUser = { ...admin, id: 2, fullName: 'Sam Support', role: 'SUPPORT' };
+
+// The layout with a stubbed root loader standing in for rootLoader, which asks the API.
+async function renderLayout(user: PublicUser | null) {
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/',
+        id: 'root',
+        element: <AppLayout />,
+        loader: () => ({ user }),
+        children: [{ index: true, element: <p>Home content</p> }],
+      },
+    ],
+    { initialEntries: ['/'] },
+  );
+  render(<RouterProvider router={router} />);
+  await screen.findByText('Home content');
+  return within(screen.getByRole('navigation', { name: 'Main' }));
+}
+
+describe('AppLayout navigation', () => {
+  it('offers the admin screens to an admin', async () => {
+    const nav = await renderLayout(admin);
+
+    expect(nav.getByRole('link', { name: 'Users' }).getAttribute('href')).toBe('/admin/users');
+    expect(nav.getByRole('link', { name: 'Categories' }).getAttribute('href')).toBe(
+      '/admin/categories',
+    );
+    expect(nav.getByRole('link', { name: 'Profile' }).getAttribute('href')).toBe('/profile');
+  });
+
+  it('hides the admin screens from everybody else, but shows the profile', async () => {
+    const nav = await renderLayout(support);
+
+    expect(nav.queryByRole('link', { name: 'Users' })).toBeNull();
+    expect(nav.queryByRole('link', { name: 'Categories' })).toBeNull();
+    expect(nav.getByRole('link', { name: 'Profile' })).toBeTruthy();
+  });
+
+  it('shows no profile link when nobody is logged in', async () => {
+    const nav = await renderLayout(null);
+
+    expect(nav.getByRole('link', { name: 'Home' })).toBeTruthy();
+    expect(nav.queryByRole('link', { name: 'Profile' })).toBeNull();
+  });
+
+  it('keeps the skip link, the user display and Log out', async () => {
+    await renderLayout(admin);
+
+    expect(screen.getByRole('link', { name: 'Skip to main content' })).toBeTruthy();
+    expect(screen.getByText('Ada Admin')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy();
+  });
+});

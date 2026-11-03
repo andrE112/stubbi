@@ -7,5 +7,7 @@ export default defineConfig({
   test: {
     // Simulates a browser DOM in Node.js, so component tests can render into it.
     environment: 'jsdom',
+    // Adds what jsdom lacks, e.g. the <dialog> methods (src/test/setup.ts).
+    setupFiles: ['./src/test/setup.ts'],
   },
 });

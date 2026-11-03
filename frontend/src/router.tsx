@@ -10,9 +10,14 @@ import {
   changePasswordAction,
   changePasswordLoader,
 } from './pages/change-password/ChangePasswordPage.tsx';
+import { CategoriesPage, categoriesLoader } from './pages/admin/categories/CategoriesPage.tsx';
+import { categoriesAction } from './pages/admin/categories/categoriesAction.ts';
+import { UsersPage, usersLoader } from './pages/admin/users/UsersPage.tsx';
+import { usersAction } from './pages/admin/users/usersAction.ts';
 import { ForbiddenPage } from './pages/forbidden/ForbiddenPage.tsx';
 import { LoginPage, loginAction, loginLoader } from './pages/login/LoginPage.tsx';
 import { NotFoundPage } from './pages/not-found/NotFoundPage.tsx';
+import { ProfilePage, profileLoader } from './pages/profile/ProfilePage.tsx';
 import { ErrorPage } from './pages/error/ErrorPage.tsx';
 import { PageLoader } from './components/PageLoader/PageLoader.tsx';
 
@@ -50,6 +55,15 @@ export const routes: RouteObject[] = [
         loader: changePasswordLoader,
         action: changePasswordAction,
       },
+      // Admin only: the loaders send everybody else to /forbidden.
+      { path: 'admin/users', element: <UsersPage />, loader: usersLoader, action: usersAction },
+      {
+        path: 'admin/categories',
+        element: <CategoriesPage />,
+        loader: categoriesLoader,
+        action: categoriesAction,
+      },
+      { path: 'profile', element: <ProfilePage />, loader: profileLoader },
       { path: 'forbidden', element: <ForbiddenPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

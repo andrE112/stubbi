@@ -36,6 +36,8 @@
   --color-surface: var(--color-neutral-0);
   --color-surface-muted: var(--color-neutral-50);
   --color-border: var(--color-neutral-200);
+  // The dimmed layer behind a modal dialog.
+  --color-overlay: rgb(0 0 0 / 40%);
 
   // Spacing scale, roughly 4px steps.
   --space-1: 0.25rem;

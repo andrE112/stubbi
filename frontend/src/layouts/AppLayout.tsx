@@ -22,6 +22,11 @@ export function AppLayout() {
   );
 }
 
+// NavLink calls this with `isActive`, true while the link points at the current page.
+function linkClassName({ isActive }: { isActive: boolean }): string {
+  return isActive ? `${styles.link} ${styles.linkActive}` : styles.link;
+}
+
 // Split out from AppLayout because a component can't read the context value it
 // creates itself with <AuthProvider>: only components below it in the tree can,
 // which is what this one is.
@@ -46,15 +51,26 @@ function AppShell() {
       <header className={styles.header}>
         <span className={styles.brand}>Stubbi</span>
         <nav aria-label="Main" className={styles.nav}>
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) =>
-              isActive ? `${styles.link} ${styles.linkActive}` : styles.link
-            }
-          >
+          <NavLink to="/" end className={linkClassName}>
             Home
           </NavLink>
+          {/* The admin screens are only offered to admins. This hides a link, nothing
+              more: the pages and the API check the role themselves. */}
+          {user?.role === 'ADMIN' && (
+            <>
+              <NavLink to="/admin/users" className={linkClassName}>
+                Users
+              </NavLink>
+              <NavLink to="/admin/categories" className={linkClassName}>
+                Categories
+              </NavLink>
+            </>
+          )}
+          {user && (
+            <NavLink to="/profile" className={linkClassName}>
+              Profile
+            </NavLink>
+          )}
         </nav>
 
         {user && (
