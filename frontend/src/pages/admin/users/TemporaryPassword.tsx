@@ -35,7 +35,11 @@ export function TemporaryPassword({ fullName, email, password, onDone }: Tempora
       <p>
         Temporary password for <strong>{fullName}</strong> ({email}):
       </p>
-      <p className={styles.password}>{password}</p>
+      {/* data-testid gives the end-to-end test a stable way to read the password,
+          independent of the styling or the wording around it. */}
+      <p className={styles.password} data-testid="temporary-password">
+        {password}
+      </p>
 
       <p className={styles.warning}>
         This password is shown <strong>only once</strong>. Copy it now and pass it on to the user.
