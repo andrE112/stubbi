@@ -177,17 +177,21 @@ flowchart TB
 
 **Goal:** the heart of the system: the full ticket lifecycle for all roles.
 
-- [ ] `Ticket` and `TicketEvent` models
-- [ ] Create a ticket as a requester, or as Support/Admin on behalf of a requester (F-06)
-- [ ] Lists: *My tickets* (requester); *All*, *Assigned to me*, *Unassigned* (Support/Admin). Server-side pagination, sorting, filters (status, priority, category, assignee, date) and search by number or title (F-07)
-- [ ] Ticket detail page and field editing within permissions (F-08)
-- [ ] Assignment: to self or another Support user, reassign (F-09)
-- [ ] Status state machine (`ticket-status.ts`) implementing the lifecycle (F-10)
-- [ ] `TicketEvent` written in the same transaction as every change, shown as history (F-11)
-- [ ] Table-driven tests for the state machine and `tickets.policy.ts`; E2E test New → Closed
+- [x] `Ticket`, `TicketEvent` and `Comment` models (comments arrived early: some status changes need a note)
+- [x] Create a ticket as a requester, or as Support/Admin on behalf of a requester (F-06)
+- [x] Lists: *My tickets* (requester); *All*, *Assigned to me*, *Unassigned* (Support/Admin). Server-side pagination, sorting, filters (status, priority, category, assignee, date) and search by number or title (F-07)
+- [x] Ticket detail page and field editing within permissions (F-08)
+- [x] Assignment: to self or another Support user, reassign (F-09)
+- [x] Status state machine (`ticket-status.ts`) implementing the lifecycle (F-10)
+- [x] `TicketEvent` written in the same transaction as every change, shown as history (F-11)
+- [x] Table-driven tests for the state machine and `tickets.policy.ts`; E2E test New → Closed
 
 **Agents & skills:** start with a `Plan` agent (largest feature), then parallel backend and frontend subagents against the shared schemas; `/code-review` and `/run` at the end.
 **Done when:** a ticket goes New → In Progress → Resolved → Closed through the UI with the correct permissions for each role, covered by an E2E test.
+
+**How it went:** the data model, shared contract, lifecycle table and permission rules were written in the main session; then two subagents built the API and the ticket screens in parallel against the shared schemas. 326 unit, component and integration tests plus 10 end-to-end tests, including the full New → Closed lifecycle across two requesters and Support. Running the app found two problems, both fixed: an error on a page (e.g. a ticket you may not see) replaced the whole app, menu and Log out included, and the assignee picker offered "Unassigned" where the API refuses it. `/code-review` found 8 issues, 7 fixed with regression tests (among them IDs above the 32-bit database limit causing a 500, and a deactivated assignee silently replaced in the picker); the eighth, letting Support filter by a deactivated category, changes a Step 4 rule and is left to the author. `/security-review` found no vulnerabilities.
+
+**Note for Step 6:** the ticket detail shows the comment linked to each history entry without checking `isInternal`. Today every such comment is public; once internal notes exist, they must be filtered out for requesters.
 
 ---
 
