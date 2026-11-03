@@ -21,7 +21,7 @@ stateDiagram-v2
 2. **Review.** The author reads the ADR and either asks for changes (it stays `Proposed`), accepts it, or rejects it.
 3. **Decision.** Only after the author explicitly says so for that ADR is its status changed to `Accepted` or `Rejected`, with the date in *Decided on*. For a rejection, the reason is added. Merging a PR does **not** accept its ADRs.
 4. **No building on proposals.** Implementation work that depends on a decision starts only after its ADR is `Accepted`.
-5. **Changing a decision.** Accepted ADRs are not rewritten. A new ADR is proposed; once the author accepts it, the old one's status becomes `Superseded by ADR-NNN`.
+5. **Changing a decision.** Usually a new ADR is proposed; once the author accepts it, the old one's status becomes `Superseded by ADR-NNN`. The author may instead **reopen** an accepted ADR: it's revised in place, goes back to `Proposed`, and gets a *History* table recording the earlier decision. The previous design stays under *Alternatives considered*, and in git history. Until the author decides, the rest of the documentation keeps describing the previously accepted design.
 
 Each ADR is one decision per file, named `NNN-short-title.md`.
 
@@ -34,6 +34,6 @@ Each ADR is one decision per file, named `NNN-short-title.md`.
 | [003](003-monorepo-structure.md) | Monorepo with npm workspaces: `frontend`, `backend`, `shared` | Accepted |
 | [004](004-modular-monolith.md) | Modular monolith with a simple layered backend | Accepted |
 | [005](005-prisma-postgresql.md) | Prisma ORM with PostgreSQL | Accepted |
-| [006](006-session-authentication.md) | Session-based authentication with httpOnly cookies | Accepted |
+| [006](006-authentication.md) | Authentication: JWT access tokens with rotating refresh tokens (replaced the earlier session design) | Accepted |
 | [007](007-roles-and-authorization.md) | Three roles, admin-created accounts, authorization in the API | Accepted |
 | [008](008-docker-deployment.md) | Docker Compose for development and the laptop demo | Accepted |

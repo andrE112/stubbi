@@ -63,7 +63,8 @@ Every package in the project must appear here with its reason ([ADR-002](adr/002
 | backend | `express` | HTTP server framework | 2 |
 | backend | `@prisma/client`, `@prisma/adapter-pg`, `pg` | Prisma 7 query client and its PostgreSQL driver | 2 |
 | backend | `helmet` | Sets secure HTTP response headers | 2 |
-| backend | `cookie-parser` | Reads the session cookie (official Express middleware) | 3 |
+| backend | `jose` | Creates and verifies the JWT access tokens ([ADR-006](adr/006-authentication.md)); no dependencies of its own | 3 |
+| backend | `cookie-parser` | Reads the refresh-token cookie (official Express middleware) | 3 |
 | backend | `express-rate-limit` | Limits repeated login attempts | 3 |
 | backend | `multer` | Parses file uploads (official Express middleware) | 6 |
 | backend | `nodemailer` | Sends notification emails over SMTP | 7 |
@@ -322,7 +323,7 @@ Rules:
 
 ```mermaid
 erDiagram
-    USER ||--o{ SESSION : "has"
+    USER ||--o{ REFRESH_TOKEN : "has"
     USER ||--o{ TICKET : "requests"
     USER ||--o{ TICKET : "creates"
     USER |o--o{ TICKET : "is assigned"
@@ -347,10 +348,14 @@ erDiagram
         datetime createdAt
         datetime updatedAt
     }
-    SESSION {
-        string id PK "SHA-256 of the cookie token"
+    REFRESH_TOKEN {
+        int id PK
         int userId FK
+        string familyId "one per login"
+        string tokenHash UK "SHA-256 of the cookie value"
         datetime expiresAt
+        datetime usedAt "nullable, set when rotated"
+        datetime revokedAt "nullable"
         datetime createdAt
     }
     CATEGORY {
@@ -435,7 +440,7 @@ Tables are added step by step, so each migration stays small:
 
 | Step | Tables / columns |
 |---|---|
-| 3 | `User`, `Session` |
+| 3 | `User`, `RefreshToken` |
 | 4 | `Category`, `AuditLog` |
 | 5 | `Ticket` (without SLA columns), `TicketEvent` |
 | 6 | `Comment`, `Attachment` |
@@ -444,7 +449,7 @@ Tables are added step by step, so each migration stays small:
 
 ## 8. Authentication & authorization
 
-Sessions: [ADR-006](adr/006-session-authentication.md). Roles and authorization: [ADR-007](adr/007-roles-and-authorization.md).
+Tokens: [ADR-006](adr/006-authentication.md). Roles and authorization: [ADR-007](adr/007-roles-and-authorization.md).
 
 ```mermaid
 sequenceDiagram
@@ -456,24 +461,34 @@ sequenceDiagram
 
     U->>W: Enter email and password
     W->>A: POST /api/auth/login
-    A->>DB: Find active user by email
-    A->>A: Verify password with Argon2id
-    A->>DB: Save SHA-256 hash of a new random session token
-    A-->>W: Set-Cookie stubbi_session (HttpOnly, SameSite=Lax) and user JSON
-    Note over W: JavaScript never sees the session token
-    opt mustChangePassword is true
-        W->>U: Show the change-password page
-    end
-    W->>A: Later requests carry the cookie automatically
-    A->>DB: Hash the cookie value and load the session
-    A-->>W: Data, or 401 when the session expired or was revoked
+    A->>DB: Find the active user, verify the password with Argon2id
+    A->>DB: Store the hash of refresh token R1 (new family)
+    A-->>W: accessToken (JWT, 10 minutes) and cookie stubbi_refresh = R1
+    Note over W: The access token lives in memory only
+    W->>A: GET /api/tickets with an Authorization Bearer header
+    A->>A: Check signature, expiry, issuer and audience
+    A-->>W: 401 once the access token has expired
+    W->>A: POST /api/auth/refresh (cookie R1)
+    A->>DB: Mark R1 used, store R2 in the same family
+    A-->>W: New accessToken and cookie stubbi_refresh = R2
+    Note over A,DB: A used token presented again revokes the whole family
     U->>W: Log out
     W->>A: POST /api/auth/logout
-    A->>DB: Delete session
-    A-->>W: Clear cookie
+    A->>DB: Revoke the family
+    A-->>W: Clear the cookie
 ```
 
-Authorization is checked on every request in two layers: route middleware checks the **role**, and the service checks the **specific record** (e.g. a requester only sees their own tickets). Rules mirror the [permissions matrix](vision-and-features.md#8-permissions-matrix) and are covered by table-driven tests.
+**Two tokens.** The short-lived **access token** is a JWT (signed with HS256 via `jose`) that the frontend keeps in memory and sends as `Authorization: Bearer`. The long-lived **refresh token** is a random value in an httpOnly cookie limited to `/api/auth`; only its hash is stored, it is rotated on every use, and reusing an old one revokes that whole login.
+
+**Three checks on every request:**
+
+1. `requireAuth` verifies the access token (signature, expiry, issuer, audience) and puts the user's ID and role on the request. No database lookup.
+2. `requireRole(...)` compares the role in the token with the roles the endpoint allows.
+3. The service checks the specific record, e.g. a requester only sees their own tickets. These rules mirror the [permissions matrix](vision-and-features.md#8-permissions-matrix) and are covered by table-driven tests.
+
+**Forced password change.** While a user's token says `mustChangePassword`, only `me`, `password` and `logout` are allowed; everything else answers `403 PASSWORD_CHANGE_REQUIRED`.
+
+**Revocation.** Logout, deactivation, a role change and a password change revoke refresh tokens immediately, so the user cannot continue past their current access token, which expires within 10 minutes.
 
 ## 9. Live updates
 
@@ -544,8 +559,8 @@ flowchart TB
 | Broken access control | Role middleware plus record-level policies in services; `404` for records a user may not see; tests for each rule |
 | Weak password storage | Argon2id via `node:crypto` with OWASP parameters |
 | Credential stuffing / brute force | Rate limiting per IP and per email; equal response time for unknown emails |
-| Session theft | Random 256-bit token in an httpOnly cookie; only its hash is stored; sessions expire and are revoked on logout, password change and deactivation |
-| CSRF | `SameSite=Lax` cookie, `Origin` check on state-changing requests, JSON/multipart bodies only, no CORS |
+| Token theft | The refresh token is a random 256-bit value in an httpOnly cookie, stored only as a hash, rotated on every use, with family-wide revocation when a used token reappears. The access token lives 10 minutes and is never written to storage |
+| CSRF | The access token travels in a header, which browsers never attach by themselves. The refresh cookie is `SameSite=Strict` and limited to `/api/auth`, and those endpoints also check the `Origin` header. No CORS |
 | Injection | Zod validation on every input; Prisma parameterises all queries; `$queryRaw` only with tagged templates |
 | XSS | React escapes output; comments are plain text (no HTML rendering); `helmet` sets a Content-Security-Policy |
 | Malicious uploads | Size limit, MIME allow-list, random storage file names, downloads sent with `Content-Disposition: attachment` after a permission check |

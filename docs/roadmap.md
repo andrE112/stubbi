@@ -110,19 +110,40 @@ flowchart TB
 
 ## Step 3 — Authentication & authorization
 
-**Goal:** secure access, where every role sees only what it's allowed to ([ADR-006](adr/006-session-authentication.md), [ADR-007](adr/007-roles-and-authorization.md)).
+**Goal:** secure access, where every role sees only what it's allowed to ([ADR-006](adr/006-authentication.md), [ADR-007](adr/007-roles-and-authorization.md)).
 
-- [ ] Prisma models `User` and `Session`; seed script with an initial admin and one demo user per role
-- [ ] Password hashing with Argon2id (`node:crypto`) in `lib/password.ts`
-- [ ] `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/password`
-- [ ] Session cookie handling, expiry and cleanup timer
+**Database**
+
+- [ ] Prisma models `User` and `RefreshToken`, first migration
+- [ ] Seed script: one admin plus a demo user per role, each with a temporary password
+
+**Backend**
+
+- [ ] `lib/password.ts`: hash and verify with Argon2id (`node:crypto`), and the password rules (at least 8 characters with an upper-case letter, a lower-case letter, a digit and a special character)
+- [ ] `lib/tokens.ts`: create and verify access tokens with `jose` (HS256, 10 minutes, issuer and audience), and create, hash, rotate and revoke refresh tokens
+- [ ] `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/password`
+- [ ] Refresh-token rotation with family-wide reuse detection and a 10-second race window; hourly cleanup of expired tokens
 - [ ] Middleware: `requireAuth`, `requireRole`, `originCheck`, and the `mustChangePassword` gate
-- [ ] Login rate limiting (`express-rate-limit`)
-- [ ] Frontend: login page, change-password page (forced on first login and from the profile), protected layout with role-based navigation, logout, Forbidden page
-- [ ] Tests: password hashing and middleware (unit); login/logout/me/password and 401/403 cases (integration); login flow (E2E)
+- [ ] Login rate limiting (`express-rate-limit`) per IP and per email, with equal response times for unknown emails
+- [ ] `JWT_SECRET` in the validated config, `.env.example` and the Docker demo
 
-**Agents & skills:** backend and frontend in parallel once the auth schemas are in `shared/`. **`/security-review` is mandatory**, plus `/code-review`.
-**Done when:** every seeded role can log in and sees only permitted pages and data, a new user must change their password first, and the security review has no open high-severity findings.
+**Frontend**
+
+- [ ] Access token held in memory in the API client, sent as `Authorization: Bearer`
+- [ ] Refresh-and-retry on `401` with a single shared refresh call, and a silent refresh when the page loads
+- [ ] Login page, change-password page (forced on first login, also reachable from the profile), logout
+- [ ] Protected layout with role-based navigation, and a Forbidden page
+- [ ] New own components as needed: `TextField`, `PasswordField`, `FormError`
+
+**Tests**
+
+- [ ] Unit: password hashing and rules, token creation and verification, rotation and reuse detection
+- [ ] Integration: every auth endpoint, plus `401`/`403` cases and the forced password change
+- [ ] Component: login form validation and the protected-route redirect
+- [ ] End-to-end: log in, forced password change, log out, and a blocked page for the wrong role
+
+**Agents & skills:** backend and frontend in parallel worktrees once the auth schemas are in `shared/`. **`/security-review` is mandatory**, plus `/code-review`.
+**Done when:** every seeded role can log in and sees only permitted pages and data, a new user must change their password first, tokens refresh without the user noticing, and the security review has no open high-severity findings.
 
 ---
 
