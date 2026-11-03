@@ -10,6 +10,7 @@ import type {
 } from '@stubbi/shared';
 import {
   createUserRequestSchema,
+  oneOrMany,
   paginationQuerySchema,
   roleSchema,
   updateUserRequestSchema,
@@ -30,15 +31,8 @@ const adminOnly = [requireAuth, requirePasswordChanged, requireRole('ADMIN')];
 // Support and Admin may read the short list of people for dropdowns (`/users/options`).
 const staffOnly = [requireAuth, requirePasswordChanged, requireRole('SUPPORT', 'ADMIN')];
 
-// `?role=SUPPORT` or `?role=SUPPORT&role=ADMIN`: a repeated parameter arrives as a list, a
-// single one as a plain string, and both are turned into a list here. Only this endpoint
-// uses it, so it lives here and not in shared/.
-const optionsQuerySchema = z.object({
-  role: z
-    .union([roleSchema, z.array(roleSchema)])
-    .optional()
-    .transform((value) => (value === undefined ? undefined : [value].flat())),
-});
+// `?role=SUPPORT` or `?role=SUPPORT&role=ADMIN`: one role or several, always as a list.
+const optionsQuerySchema = z.object({ role: oneOrMany(roleSchema) });
 
 // The list's query string is the shared pagination fields plus the user filters.
 const listQuerySchema = paginationQuerySchema.extend(userListQuerySchema.shape);

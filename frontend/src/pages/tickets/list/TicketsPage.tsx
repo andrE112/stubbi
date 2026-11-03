@@ -2,7 +2,13 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLoaderData, useSearchParams } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
-import { TICKET_PRIORITIES, TICKET_SORT_FIELDS, TICKET_STATUSES } from '@stubbi/shared';
+import {
+  MAX_ID,
+  TICKET_PRIORITIES,
+  TICKET_SEARCH_MAX_LENGTH,
+  TICKET_SORT_FIELDS,
+  TICKET_STATUSES,
+} from '@stubbi/shared';
 import type { Category, Page, TicketListItem, TicketPriority, TicketStatus } from '@stubbi/shared';
 import { listCategories } from '../../../api/categories.ts';
 import { listTickets } from '../../../api/tickets.ts';
@@ -78,7 +84,7 @@ function toPriority(value: string | null): TicketPriority | '' {
 
 function toCategoryId(value: string | null): string {
   const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? String(id) : '';
+  return Number.isInteger(id) && id > 0 && id <= MAX_ID ? String(id) : '';
 }
 
 // A day as "2026-11-03". Reading it back through Date weeds out impossible days like 2026-02-31.
@@ -102,7 +108,8 @@ function readFilters(params: URLSearchParams, isStaff: boolean): Filters {
   return {
     // Requesters only ever see their own tickets, so they have no view tabs to read.
     assignee: isStaff ? toView(params.get('assignee')) : '',
-    q: params.get('q')?.trim() ?? '',
+    // Cut to the length the API accepts; a longer one (e.g. in a pasted link) would be refused.
+    q: params.get('q')?.trim().slice(0, TICKET_SEARCH_MAX_LENGTH) ?? '',
     status: toStatus(params.get('status')),
     priority: toPriority(params.get('priority')),
     categoryId: toCategoryId(params.get('categoryId')),

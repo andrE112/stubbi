@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { closeReasonSchema, ticketPrioritySchema, ticketStatusSchema } from './enums.ts';
+import { idQuerySchema, idSchema, oneOrMany } from './ids.ts';
 import { paginationQuerySchema } from './pagination.ts';
 
 // Request and response shapes for /api/tickets (F-06 to F-11, docs/api-conventions.md).
@@ -37,8 +38,6 @@ export const statusCommentSchema = z
   .min(1, 'Write a short explanation.')
   .max(5_000, 'The comment may be at most 5,000 characters long.')
   .refine((text) => !text.includes('\0'), 'The comment contains characters that are not allowed.');
-
-const idSchema = z.number().int().positive();
 
 // ---------------------------------------------------------------------------
 // Requests
@@ -84,18 +83,8 @@ export type AssignTicketRequest = z.infer<typeof assignTicketRequestSchema>;
 // The list query: ?status=NEW&status=IN_PROGRESS&assignee=me&sort=priority&page=2
 // ---------------------------------------------------------------------------
 
-/**
- * A query parameter may appear once (`?status=NEW`) or several times
- * (`?status=NEW&status=IN_PROGRESS`, meaning "any of these"). This turns both into a list.
- */
-function oneOrMany<T extends z.ZodType>(item: T) {
-  return z
-    .union([item, z.array(item)])
-    .optional()
-    .transform((value) =>
-      value === undefined ? undefined : Array.isArray(value) ? value : [value],
-    );
-}
+/** The longest search text the ticket list accepts. */
+export const TICKET_SEARCH_MAX_LENGTH = 100;
 
 /** The columns a ticket list may be sorted by; anything else is refused with 400. */
 export const TICKET_SORT_FIELDS = ['id', 'createdAt', 'updatedAt', 'priority', 'status'] as const;
@@ -103,16 +92,14 @@ export const TICKET_SORT_FIELDS = ['id', 'createdAt', 'updatedAt', 'priority', '
 export const ticketListQuerySchema = paginationQuerySchema.extend({
   status: oneOrMany(ticketStatusSchema),
   priority: oneOrMany(ticketPrioritySchema),
-  categoryId: oneOrMany(z.coerce.number().int().positive()),
+  categoryId: oneOrMany(idQuerySchema),
   /** `me` = assigned to me, `none` = unassigned, a number = assigned to that user. */
-  assignee: z
-    .union([z.literal('me'), z.literal('none'), z.coerce.number().int().positive()])
-    .optional(),
+  assignee: z.union([z.literal('me'), z.literal('none'), idQuerySchema]).optional(),
   /** Calendar days (YYYY-MM-DD); both days are included. */
   createdFrom: z.iso.date().optional(),
   createdTo: z.iso.date().optional(),
   /** Searches the title, or finds a ticket by number ("42" or "#42"). */
-  q: z.string().trim().max(100).optional(),
+  q: z.string().trim().max(TICKET_SEARCH_MAX_LENGTH).optional(),
   sort: z.enum(TICKET_SORT_FIELDS).default('createdAt'),
   order: z.enum(['asc', 'desc']).default('desc'),
 });

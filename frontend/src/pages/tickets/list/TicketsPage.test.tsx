@@ -170,6 +170,19 @@ describe('TicketsPage', () => {
     );
   });
 
+  it('keeps a search or category from the URL within what the API accepts', async () => {
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    renderTicketsPage(`/tickets?q=${'a'.repeat(150)}&categoryId=3000000000`);
+
+    await screen.findByText('Printer on floor 2 is jammed');
+    expect(callsTo(fetchStub, 'GET', '/api/tickets')[0][0]).toBe(
+      `/api/tickets?q=${'a'.repeat(100)}&sort=createdAt&order=desc`,
+    );
+  });
+
   it('keeps text typed into the search box when the list reloads', async () => {
     const fetchStub = await stubApiAs(adminUser, {
       'GET /api/tickets': () => ticketPage([printer], 45),
