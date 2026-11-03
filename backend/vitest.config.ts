@@ -6,6 +6,10 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
+    // All test files share one test database. Some tests briefly change global state
+    // (e.g. "only one active admin" deactivates the others), which made tests in other
+    // files fail now and then. One file at a time costs a few seconds and removes that.
+    fileParallelism: false,
     // config.ts reads process.env as soon as it's imported, so tests need these set
     // before any test file runs. TEST_DATABASE_URL lets CI point at its own database.
     env: {
