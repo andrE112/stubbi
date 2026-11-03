@@ -42,6 +42,32 @@ export function canDelete(actor: Actor): boolean {
   return actor.role === 'ADMIN';
 }
 
+/**
+ * A public comment: Support and Admin until the ticket is closed. The requester while
+ * it is open, except when it is Resolved: then they confirm or reopen it (with a
+ * comment), so a status change is always a deliberate choice.
+ */
+export function canComment(ticket: TicketForRules, actor: Actor): boolean {
+  if (ticket.status === 'CLOSED') return false;
+  if (isStaff(actor.role)) return true;
+  return ticket.requesterId === actor.userId && ticket.status !== 'RESOLVED';
+}
+
+/** Internal notes are for Support and Admin only, until the ticket is closed. */
+export function canAddInternalNote(ticket: TicketForRules, actor: Actor): boolean {
+  return isStaff(actor.role) && ticket.status !== 'CLOSED';
+}
+
+/** Internal notes, and the files on them, are only ever shown to Support and Admin. */
+export function canSeeInternal(actor: Actor): boolean {
+  return isStaff(actor.role);
+}
+
+/** Files on the ticket itself belong to its description, so the same people may add them. */
+export function canAttachToTicket(ticket: TicketForRules, actor: Actor): boolean {
+  return canEditText(ticket, actor);
+}
+
 /** Everything this person may do with this ticket, for the ticket page. */
 export function ticketActions(ticket: TicketForRules, actor: Actor): TicketActions {
   return {
@@ -49,6 +75,9 @@ export function ticketActions(ticket: TicketForRules, actor: Actor): TicketActio
     canEditPriorityAndCategory: canEditPriorityAndCategory(ticket, actor),
     canAssign: canAssign(ticket, actor),
     canDelete: canDelete(actor),
+    canComment: canComment(ticket, actor),
+    canAddInternalNote: canAddInternalNote(ticket, actor),
+    canAttachToTicket: canAttachToTicket(ticket, actor),
     transitions: allowedTransitions(ticket, actor),
   };
 }
