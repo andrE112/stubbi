@@ -2,7 +2,6 @@
 // plus the files of internal notes are only for Support and Admin.
 import { prisma } from '../../db.ts';
 import { NotFoundError } from '../../lib/errors.ts';
-import { storedFilePath } from '../../lib/uploads.ts';
 import type { Actor } from '../tickets/ticket-status.ts';
 import { canSeeInternal, canView } from '../tickets/tickets.policy.ts';
 
@@ -28,7 +27,6 @@ export async function findDownload(actor: Actor, id: number) {
   }
 
   return {
-    path: storedFilePath(attachment.storageKey),
     storageKey: attachment.storageKey,
     fileName: attachment.fileName,
     mimeType: attachment.mimeType,

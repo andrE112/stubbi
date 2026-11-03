@@ -1,6 +1,7 @@
 // GET /api/attachments/:id/download (F-13). Uploads go through the ticket routes
 // (/tickets/:id/comments and /tickets/:id/attachments), because files belong to a ticket.
 import { Router } from 'express';
+import { config } from '../../config.ts';
 import { NotFoundError } from '../../lib/errors.ts';
 import { logger } from '../../lib/logger.ts';
 import { parseIdParam } from '../../lib/params.ts';
@@ -34,9 +35,13 @@ attachmentsRouter.get(
 
     // res.sendFile streams the file from disk. The `headers` are only set once the file
     // has been found, so an error answer never goes out with them.
+    // `root` matters: without it, sendFile refuses every path that has a folder starting
+    // with a dot in it (such as a project inside ".claude") and answers "Not Found". With
+    // it, only the stored name below the upload folder is checked: always a random UUID.
     res.sendFile(
-      file.path,
+      file.storageKey,
       {
+        root: config.uploadDir,
         headers: {
           // Always a download, never shown inside the page, with the type the server decided.
           'Content-Disposition': contentDisposition(file.fileName),
@@ -51,7 +56,11 @@ attachmentsRouter.get(
         if (!err || res.headersSent) return;
         // The row exists but the file is gone: something is wrong on the server, so log
         // it; for the user the file simply isn't there.
-        if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+        // sendFile reports a missing file as an error with status 404 (code ENOENT).
+        const missing =
+          (err as { status?: number }).status === 404 ||
+          (err as NodeJS.ErrnoException).code === 'ENOENT';
+        if (missing) {
           logger.error('uploaded file missing on disk', {
             attachmentId: id,
             storageKey: file.storageKey,

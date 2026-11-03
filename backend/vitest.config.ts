@@ -19,7 +19,9 @@ export default defineConfig({
       // Any value long enough to pass validation; tests sign and verify their own tokens.
       JWT_SECRET: 'test-only-secret-at-least-32-characters-long',
       // Uploaded test files go to the system's temporary folder, never to backend/uploads.
-      UPLOAD_DIR: path.join(os.tmpdir(), 'stubbi-test-uploads'),
+      // The folder name starts with a dot on purpose: downloads must work from a path like
+      // that (Express's sendFile refuses dot folders unless it is given the folder as root).
+      UPLOAD_DIR: path.join(os.tmpdir(), '.stubbi-test', 'uploads'),
     },
   },
 });
