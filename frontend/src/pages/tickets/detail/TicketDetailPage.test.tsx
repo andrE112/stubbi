@@ -257,8 +257,10 @@ describe('TicketDetailPage', () => {
       renderTicketPage();
 
       const history = within(await screen.findByRole('region', { name: 'Activity' }));
-      expect(history.getAllByRole('listitem')).toHaveLength(9);
-      for (const sentence of [
+      const entries = history.getAllByRole('listitem');
+      // The first paragraph of each entry is its sentence. textContent joins the text of
+      // everything inside, so a status shown as a badge still reads as one sentence.
+      expect(entries.map((entry) => entry.querySelector('p')?.textContent)).toEqual([
         'Rita Requester created the ticket',
         'Sam Support changed the status from New to In progress',
         'Sam Support assigned the ticket to Sam Support',
@@ -268,10 +270,13 @@ describe('TicketDetailPage', () => {
         'Sam Support changed the status from In progress to Waiting on requester',
         'The system changed the status from Resolved to Closed',
         'Sam Support changed the status from New to Closed (reason: Duplicate)',
-      ]) {
-        expect(history.getByText(sentence)).toBeTruthy();
-      }
+      ]);
       expect(history.getByText(/Which floor are you on\?/)).toBeTruthy();
+
+      // In a status change, both statuses are badges of their own, as next to the title.
+      const statusChange = within(entries[1]!);
+      expect(statusChange.getByText('New').tagName).toBe('SPAN');
+      expect(statusChange.getByText('In progress').tagName).toBe('SPAN');
     });
   });
 
