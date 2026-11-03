@@ -43,11 +43,12 @@ model User {
   auditEntries  AuditLog[]
 
   // Tickets are linked to users in three different ways, so each link has a name.
-  requestedTickets Ticket[]      @relation("TicketRequester")
-  createdTickets   Ticket[]      @relation("TicketCreator")
-  assignedTickets  Ticket[]      @relation("TicketAssignee")
-  comments         Comment[]
-  ticketEvents     TicketEvent[]
+  requestedTickets    Ticket[]      @relation("TicketRequester")
+  createdTickets      Ticket[]      @relation("TicketCreator")
+  assignedTickets     Ticket[]      @relation("TicketAssignee")
+  comments            Comment[]
+  ticketEvents        TicketEvent[]
+  uploadedAttachments Attachment[]
 }
 
 /// One row per issued refresh token (ADR-006). Only the hash of the token is stored,
@@ -167,8 +168,9 @@ model Ticket {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
-  events   TicketEvent[]
-  comments Comment[]
+  events      TicketEvent[]
+  comments    Comment[]
+  attachments Attachment[]
 
   // Every column the ticket lists filter or sort by gets an index.
   @@index([requesterId])
@@ -180,9 +182,9 @@ model Ticket {
   @@index([updatedAt])
 }
 
-/// A message on a ticket. In Step 5 they are written by status changes that need an
-/// explanation (e.g. what solved the problem); Step 6 adds the open conversation and
-/// internal notes.
+/// A message on a ticket: the conversation (F-12), an internal note for Support and
+/// Admin only, or the explanation written together with a status change (then linked
+/// from that TicketEvent). Comments are never edited or deleted once written.
 model Comment {
   id         Int      @id @default(autoincrement())
   ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
@@ -190,11 +192,12 @@ model Comment {
   author     User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
   authorId   Int
   body       String
-  /// Internal notes are only for Support and Admin (Step 6).
+  /// Internal notes are only for Support and Admin; requesters never see them or their files.
   isInternal Boolean  @default(false)
   createdAt  DateTime @default(now())
 
-  event TicketEvent?
+  event       TicketEvent?
+  attachments Attachment[]
 
   @@index([ticketId, createdAt])
 }
@@ -217,4 +220,28 @@ model TicketEvent {
   createdAt DateTime        @default(now())
 
   @@index([ticketId, createdAt])
+}
+
+/// A file uploaded to a ticket, either with a comment or to the ticket itself (F-13).
+/// The file lives on disk (UPLOAD_DIR) under `storageKey`, a random name, so the name
+/// the user chose never becomes a path. Files are never changed once uploaded.
+model Attachment {
+  id           Int      @id @default(autoincrement())
+  ticket       Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId     Int
+  /// Null for a file attached to the ticket itself.
+  comment      Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  commentId    Int?
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  uploadedById Int
+  /// The original name, only shown and used for the download.
+  fileName     String
+  /// Decided by the server from the file extension, never taken from the browser.
+  mimeType     String
+  sizeBytes    Int
+  storageKey   String   @unique
+  createdAt    DateTime @default(now())
+
+  @@index([ticketId])
+  @@index([commentId])
 }

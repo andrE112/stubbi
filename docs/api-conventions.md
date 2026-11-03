@@ -65,9 +65,16 @@ Planned resource overview (details are defined per feature):
 | `POST /api/tickets/:id/assignee` | Support, Admin | `{ assigneeId }` — any active Support or Admin user, or `null` to unassign (only while `NEW`) |
 | `DELETE /api/tickets/:id` | Admin | Deletes the ticket with its comments and history, and writes a `TICKET_DELETED` audit entry |
 | `GET /api/categories` | Everyone | Active categories, sorted by name. With `?includeInactive=true`, Support and Admin also get deactivated ones (Support to filter older tickets, Admin to manage them); requesters always get only active ones |
+| `POST /api/tickets/:id/comments` | Who may comment (below) | A comment or internal note: `multipart/form-data` with `body`, `isInternal` (`"true"`/`"false"`) and 0–5 files in `files`. Answers `201` with the updated ticket |
+| `POST /api/tickets/:id/attachments` | Who may edit the description | 1–5 files in `files`, attached to the ticket itself. Answers `201` with the updated ticket |
+| `GET /api/attachments/:id/download` | Who may see the file | The file itself (not JSON), with `Content-Disposition: attachment`. `404` for a file on an internal note when the caller is a requester |
 | `GET /api/users/options` | Support, Admin | Active users as `{ id, fullName, role }` for pickers; repeat `role=` to filter (e.g. assignees: `role=SUPPORT&role=ADMIN`) |
 
 **`actions` in the ticket detail.** The server works out what the caller may do — `canEditText`, `canEditPriorityAndCategory`, `canAssign`, `canDelete` and `transitions` (each with `commentRequired` and `closeReasonRequired`) — so the frontend only shows buttons that will work. The server checks the same rules again on every request.
+
+**Comments.** Support and Admin may comment on any ticket that is not closed. The requester may comment on their own ticket while it is *New*, *In Progress* or *Waiting on Requester*. On a *Resolved* ticket they confirm or reopen it instead (`409` for a plain comment). Only Support and Admin may send `isInternal: "true"` (`403` otherwise), and requesters never receive internal notes or their files. A requester's comment on a *Waiting on Requester* ticket moves it to *In Progress* in the same transaction. Comments and files can't be edited or deleted.
+
+**Files.** At most 5 per request and 10 MB each (`413 PAYLOAD_TOO_LARGE` for a bigger file). Only the extensions in `shared/src/attachments.ts` are accepted, and the file's first bytes must match its extension (`400 VALIDATION_ERROR`, detail path `files`).
 
 **Two people at once.** Status changes, edits and assignments only apply if the ticket is still in the state the server just read. If someone else changed it in between, the answer is `409` "Someone else changed this ticket…", and the frontend reloads it instead of overwriting the other change.
 

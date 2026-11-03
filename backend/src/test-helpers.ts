@@ -12,6 +12,7 @@ import { createApp } from './app.ts';
 import { prisma } from './db.ts';
 import { hashPassword } from './lib/password.ts';
 import { createAccessToken } from './lib/tokens.ts';
+import { deleteStoredFiles } from './lib/uploads.ts';
 
 export const DEFAULT_PASSWORD = 'TestPass123!';
 export const REFRESH_COOKIE_NAME = 'stubbi_refresh';
@@ -25,7 +26,7 @@ const createdTicketIds: number[] = [];
 
 export type TestResponse = {
   status: number;
-  /** The parsed JSON body, or undefined when there is none (e.g. 204). */
+  /** The parsed JSON body, the raw bytes of a download, or undefined when there is none (e.g. 204). */
   body: unknown;
   headers: Headers;
 };
@@ -35,9 +36,25 @@ type RequestOptions = {
   token?: string;
   /** Sent as the JSON body. */
   body?: unknown;
+  /** Sent as a multipart form instead of JSON (see buildForm). */
+  form?: FormData;
   /** Sent as the refresh cookie (`stubbi_refresh=<token>`). */
   refreshToken?: string;
 };
+
+/**
+ * Sends a multipart form, the way a browser sends a form with files. `files` are
+ * [name, content] pairs; text content is sent as UTF-8.
+ */
+export function buildForm(
+  fields: Record<string, string>,
+  files: [name: string, content: string | Uint8Array][] = [],
+): FormData {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(fields)) form.append(key, value);
+  for (const [name, content] of files) form.append('files', new Blob([content]), name);
+  return form;
+}
 
 /** Starts the app on a random free port. Call `close()` when the tests are done. */
 export function startTestServer() {
@@ -54,11 +71,22 @@ export function startTestServer() {
     if (options.token) headers.Authorization = `Bearer ${options.token}`;
     if (options.refreshToken) headers.Cookie = `${REFRESH_COOKIE_NAME}=${options.refreshToken}`;
 
+    // fetch sets the multipart Content-Type (with its boundary) itself for a FormData body.
     const res = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
     });
+    // A download is returned as raw bytes; everything else is JSON (or empty).
+    const isJson = res.headers.get('content-type')?.startsWith('application/json') ?? false;
+    if (!isJson && res.ok) {
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      return {
+        status: res.status,
+        body: bytes.length > 0 ? bytes : undefined,
+        headers: res.headers,
+      };
+    }
     const text = await res.text();
     return { status: res.status, body: text ? JSON.parse(text) : undefined, headers: res.headers };
   }
@@ -148,19 +176,24 @@ export async function cleanUpTestData() {
       ],
     },
   });
-  // Tickets first: users and categories can't be deleted while a ticket still points at
-  // them (onDelete: Restrict). A ticket's comments and history are deleted with it.
-  await prisma.ticket.deleteMany({
-    where: {
-      OR: [
-        { id: { in: createdTicketIds } },
-        { requesterId: { in: createdUserIds } },
-        { createdById: { in: createdUserIds } },
-        { assigneeId: { in: createdUserIds } },
-        { categoryId: { in: createdCategoryIds } },
-      ],
-    },
+  const testTickets = {
+    OR: [
+      { id: { in: createdTicketIds } },
+      { requesterId: { in: createdUserIds } },
+      { createdById: { in: createdUserIds } },
+      { assigneeId: { in: createdUserIds } },
+      { categoryId: { in: createdCategoryIds } },
+    ],
+  };
+  // The uploaded files of those tickets, noted before their rows are gone.
+  const files = await prisma.attachment.findMany({
+    where: { ticket: testTickets },
+    select: { storageKey: true },
   });
+  // Tickets first: users and categories can't be deleted while a ticket still points at
+  // them (onDelete: Restrict). A ticket's comments, history and attachments go with it.
+  await prisma.ticket.deleteMany({ where: testTickets });
+  await deleteStoredFiles(files.map((file) => file.storageKey));
   // Deleting a user also deletes their refresh tokens (onDelete: Cascade in the schema).
   await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
   await prisma.category.deleteMany({ where: { id: { in: createdCategoryIds } } });

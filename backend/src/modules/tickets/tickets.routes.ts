@@ -1,9 +1,10 @@
-// /tickets endpoints (F-06 to F-11, docs/api-conventions.md §2). The routes only read the
+// /tickets endpoints (F-06 to F-13, docs/api-conventions.md §2). The routes only read the
 // request and hand it to the service, which holds every rule.
 import { Router } from 'express';
 import type {
   AssignTicketRequest,
   ChangeStatusRequest,
+  CreateCommentRequest,
   CreateTicketRequest,
   TicketListQuery,
   UpdateTicketRequest,
@@ -11,11 +12,14 @@ import type {
 import {
   assignTicketRequestSchema,
   changeStatusRequestSchema,
+  createCommentRequestSchema,
   createTicketRequestSchema,
   ticketListQuerySchema,
   updateTicketRequestSchema,
 } from '@stubbi/shared';
+import { ValidationError } from '../../lib/errors.ts';
 import { parseIdParam } from '../../lib/params.ts';
+import { checkUploadedFiles, receiveFiles } from '../../lib/uploads.ts';
 import { requireAuth, requirePasswordChanged } from '../../middleware/require-auth.ts';
 import { validate, validateQuery } from '../../middleware/validate.ts';
 import * as ticketsService from './tickets.service.ts';
@@ -83,6 +87,32 @@ ticketsRouter.post(
     res.status(200).json(await ticketsService.assignTicket(req.auth!, id, input));
   },
 );
+
+// Comments and files arrive as a form with files (multipart/form-data), read by receiveFiles.
+// It runs after the login checks, so nobody can upload anything without being logged in.
+ticketsRouter.post(
+  '/tickets/:id/comments',
+  ...loggedIn,
+  receiveFiles,
+  validate(createCommentRequestSchema),
+  async (req, res) => {
+    const id = parseIdParam(req.params.id, 'Ticket');
+    const input = req.body as CreateCommentRequest;
+    const files = checkUploadedFiles(req);
+    res.status(201).json(await ticketsService.addComment(req.auth!, id, input, files));
+  },
+);
+
+ticketsRouter.post('/tickets/:id/attachments', ...loggedIn, receiveFiles, async (req, res) => {
+  const id = parseIdParam(req.params.id, 'Ticket');
+  const files = checkUploadedFiles(req);
+  if (files.length === 0) {
+    throw new ValidationError('The request contains invalid fields.', [
+      { path: 'files', message: 'Choose at least one file.' },
+    ]);
+  }
+  res.status(201).json(await ticketsService.addTicketAttachments(req.auth!, id, files));
+});
 
 ticketsRouter.delete('/tickets/:id', ...loggedIn, async (req, res) => {
   const id = parseIdParam(req.params.id, 'Ticket');

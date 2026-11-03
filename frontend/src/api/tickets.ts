@@ -90,6 +90,30 @@ export function assignTicket(id: number, data: AssignTicketRequest): Promise<Tic
   return apiFetch(`/tickets/${id}/assignee`, ticketDetailSchema, sendJson('POST', data));
 }
 
+/**
+ * POST /api/tickets/:id/comments. The form carries `body`, `isInternal` ("true" or
+ * "false") and up to five files under the name `files`. A FormData body is sent as
+ * multipart/form-data: the format a browser uses for forms with files.
+ */
+export function addComment(id: number, formData: FormData): Promise<TicketDetail> {
+  return apiFetch(`/tickets/${id}/comments`, ticketDetailSchema, {
+    method: 'POST',
+    body: formData,
+  });
+}
+
+/** POST /api/tickets/:id/attachments: files for the ticket itself, not for a comment. */
+export function uploadTicketAttachments(id: number, files: File[]): Promise<TicketDetail> {
+  const formData = new FormData();
+  for (const file of files) {
+    formData.append('files', file);
+  }
+  return apiFetch(`/tickets/${id}/attachments`, ticketDetailSchema, {
+    method: 'POST',
+    body: formData,
+  });
+}
+
 /** DELETE /api/tickets/:id (admin only). */
 export function deleteTicket(id: number): Promise<void> {
   return apiFetch(`/tickets/${id}`, noContent, { method: 'DELETE' });

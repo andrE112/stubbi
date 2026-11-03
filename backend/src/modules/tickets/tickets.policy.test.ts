@@ -8,6 +8,10 @@ import {
   canEditText,
   canUnassign,
   canView,
+  canAddInternalNote,
+  canAttachToTicket,
+  canComment,
+  canSeeInternal,
   ticketActions,
 } from './tickets.policy.ts';
 import type { Actor } from './ticket-status.ts';
@@ -89,6 +93,44 @@ describe('deleting', () => {
   });
 });
 
+describe('comments and internal notes', () => {
+  it.each([
+    // status, owner, other requester, support, admin
+    ['NEW', true, false, true, true],
+    ['IN_PROGRESS', true, false, true, true],
+    ['WAITING_ON_REQUESTER', true, false, true, true],
+    // Resolved: the requester confirms or reopens instead (both with an optional/required comment).
+    ['RESOLVED', false, false, true, true],
+    ['CLOSED', false, false, false, false],
+  ] as const)('public comment on a %s ticket', (status, own, other, sup, adm) => {
+    expect(canComment(ticket(status), owner)).toBe(own);
+    expect(canComment(ticket(status), otherRequester)).toBe(other);
+    expect(canComment(ticket(status), support)).toBe(sup);
+    expect(canComment(ticket(status), admin)).toBe(adm);
+  });
+
+  it('lets only Support and Admin write and read internal notes', () => {
+    for (const status of OPEN) {
+      expect(canAddInternalNote(ticket(status), owner)).toBe(false);
+      expect(canAddInternalNote(ticket(status), support)).toBe(true);
+      expect(canAddInternalNote(ticket(status), admin)).toBe(true);
+    }
+    expect(canAddInternalNote(ticket('CLOSED'), support)).toBe(false);
+
+    expect(canSeeInternal(owner)).toBe(false);
+    expect(canSeeInternal(support)).toBe(true);
+    expect(canSeeInternal(admin)).toBe(true);
+  });
+
+  it('lets the same people attach files to the ticket who may edit its description', () => {
+    expect(canAttachToTicket(ticket('NEW'), owner)).toBe(true);
+    expect(canAttachToTicket(ticket('IN_PROGRESS'), owner)).toBe(false);
+    expect(canAttachToTicket(ticket('IN_PROGRESS'), support)).toBe(true);
+    expect(canAttachToTicket(ticket('CLOSED'), admin)).toBe(false);
+    expect(canAttachToTicket(ticket('NEW'), otherRequester)).toBe(false);
+  });
+});
+
 describe('the actions sent to the ticket page', () => {
   it('match the individual rules', () => {
     expect(ticketActions(ticket('NEW'), owner)).toEqual({
@@ -96,6 +138,9 @@ describe('the actions sent to the ticket page', () => {
       canEditPriorityAndCategory: false,
       canAssign: false,
       canDelete: false,
+      canComment: true,
+      canAddInternalNote: false,
+      canAttachToTicket: true,
       transitions: [],
     });
 
