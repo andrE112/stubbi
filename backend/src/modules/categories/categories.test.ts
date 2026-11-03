@@ -156,19 +156,19 @@ describe('GET /api/categories', () => {
     ]);
   });
 
-  it('shows an admin the inactive categories too with includeInactive=true', async () => {
-    expect(await namesSeenBy(admin.token, '?includeInactive=true')).toEqual([
-      `${tag} A active`,
-      `${tag} B inactive`,
-      `${tag} C active`,
-    ]);
+  it('shows an admin and support the inactive categories too with includeInactive=true', async () => {
+    const all = [`${tag} A active`, `${tag} B inactive`, `${tag} C active`];
+
+    expect(await namesSeenBy(admin.token, '?includeInactive=true')).toEqual(all);
+    // Support filters the ticket list by category, also by one that was deactivated.
+    expect(await namesSeenBy(support.token, '?includeInactive=true')).toEqual(all);
   });
 
-  it('ignores includeInactive for requesters and support', async () => {
-    const expected = [`${tag} A active`, `${tag} C active`];
-
-    expect(await namesSeenBy(requester.token, '?includeInactive=true')).toEqual(expected);
-    expect(await namesSeenBy(support.token, '?includeInactive=true')).toEqual(expected);
+  it('ignores includeInactive for requesters', async () => {
+    expect(await namesSeenBy(requester.token, '?includeInactive=true')).toEqual([
+      `${tag} A active`,
+      `${tag} C active`,
+    ]);
   });
 
   it('rejects an invalid includeInactive with 400', async () => {
