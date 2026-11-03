@@ -9,7 +9,11 @@ export const fullNameSchema = z
   .string()
   .trim()
   .min(2, 'Enter the full name.')
-  .max(100, 'The name may be at most 100 characters long.');
+  .max(100, 'The name may be at most 100 characters long.')
+  // `\p{Cc}` matches control characters (tabs, line breaks, the NUL byte). They are
+  // invisible, and PostgreSQL refuses the NUL byte outright, which would otherwise
+  // surface as an unexplained error instead of a message about the field.
+  .refine((name) => !/\p{Cc}/u.test(name), 'The name contains characters that are not allowed.');
 
 /** A user as an admin sees them in lists and detail views. */
 export const userSchema = z.object({
