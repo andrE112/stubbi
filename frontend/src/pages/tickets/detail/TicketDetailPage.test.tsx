@@ -1,0 +1,579 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import type { TicketActions, TicketDetail } from '@stubbi/shared';
+import {
+  adminUser,
+  apiError,
+  bodyOf,
+  callsTo,
+  requesterUser,
+  resetApiStub,
+  stubApiAs,
+} from '../../../test/stubApi.ts';
+import { makeDetail, noActions } from '../../../test/ticketFixtures.ts';
+import { TicketDetailPage, ticketLoader } from './TicketDetailPage.tsx';
+import { ticketAction } from './ticketAction.ts';
+
+afterEach(async () => {
+  cleanup();
+  await resetApiStub();
+});
+
+const categories = () =>
+  Response.json([
+    { id: 1, name: 'Hardware', isActive: true },
+    { id: 2, name: 'Software', isActive: true },
+  ]);
+
+const assigneeOptions = () =>
+  Response.json([
+    { id: 1, fullName: 'Ada Admin', role: 'ADMIN' },
+    { id: 3, fullName: 'Sam Support', role: 'SUPPORT' },
+  ]);
+
+// What a Support person may do with a ticket that is in progress.
+const staffActions: TicketActions = {
+  canEditText: true,
+  canEditPriorityAndCategory: true,
+  canAssign: true,
+  canDelete: false,
+  transitions: [
+    { to: 'WAITING_ON_REQUESTER', commentRequired: true, closeReasonRequired: false },
+    { to: 'RESOLVED', commentRequired: true, closeReasonRequired: false },
+    { to: 'CLOSED', commentRequired: false, closeReasonRequired: true },
+  ],
+};
+
+function ticketWith(actions: TicketActions, overrides: Partial<TicketDetail> = {}) {
+  return makeDetail({ status: 'IN_PROGRESS', actions, ...overrides });
+}
+
+// The page behind a memory router with the real loader and action, so a test follows
+// the same path as the real app: loader -> render -> action -> loader again.
+function renderTicketPage(id = 12) {
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/tickets/:id',
+        element: <TicketDetailPage />,
+        loader: ticketLoader,
+        action: ticketAction,
+      },
+      { path: '/tickets', element: <p>Ticket list</p> },
+    ],
+    { initialEntries: [`/tickets/${id}`] },
+  );
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
+// The buttons in the row of ticket actions (not the ones inside dialogs or forms).
+function actionButtons() {
+  const group = screen.getByRole('group', { name: 'Ticket actions' });
+  return within(group)
+    .getAllByRole('button')
+    .map((button) => button.textContent);
+}
+
+describe('TicketDetailPage', () => {
+  it('shows the ticket: heading, status, fields and description', async () => {
+    await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () =>
+        Response.json(
+          ticketWith(noActions, {
+            assignee: { id: 3, fullName: 'Sam Support' },
+            priority: 'URGENT',
+          }),
+        ),
+    });
+    renderTicketPage();
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '#12 Printer on floor 2 is jammed' }),
+    ).toBeTruthy();
+    expect(screen.getAllByText('In progress').length).toBeGreaterThan(0);
+    const fields = within(document.querySelector('dl') as HTMLElement);
+    // Rita is both the requester and the person who created the ticket.
+    expect(fields.getAllByText('Rita Requester')).toHaveLength(2);
+    expect(fields.getByText('Sam Support')).toBeTruthy();
+    expect(fields.getByText('Hardware')).toBeTruthy();
+    expect(fields.getByText('Urgent')).toBeTruthy();
+    expect(screen.getByText(/The paper is stuck\./)).toBeTruthy();
+  });
+
+  it('shows no buttons, and fetches no dropdown data, when the API allows nothing', async () => {
+    const fetchStub = await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () => Response.json(ticketWith(noActions)),
+    });
+    renderTicketPage();
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(screen.queryByRole('form', { name: 'Assign ticket' })).toBeNull();
+    expect(callsTo(fetchStub, 'GET', '/api/users/options')).toHaveLength(0);
+    expect(callsTo(fetchStub, 'GET', '/api/categories')).toHaveLength(0);
+  });
+
+  it('offers exactly the transitions the API lists, worded for the change', async () => {
+    await stubApiAs(adminUser, {
+      'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
+      'GET /api/users/options': assigneeOptions,
+      'GET /api/categories': categories,
+    });
+    renderTicketPage();
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(actionButtons()).toEqual(['Edit ticket', 'Ask requester', 'Resolve', 'Close as…']);
+  });
+
+  it('words the requester buttons for a resolved ticket', async () => {
+    await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () =>
+        Response.json(
+          ticketWith(
+            {
+              ...noActions,
+              transitions: [
+                { to: 'IN_PROGRESS', commentRequired: true, closeReasonRequired: false },
+                { to: 'CLOSED', commentRequired: false, closeReasonRequired: false },
+              ],
+            },
+            { status: 'RESOLVED' },
+          ),
+        ),
+    });
+    renderTicketPage();
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(actionButtons()).toEqual(['Reopen', 'Confirm solved']);
+  });
+
+  it('shows Edit only for what may be edited, and Delete only when allowed', async () => {
+    await stubApiAs(adminUser, {
+      'GET /api/tickets/12': () =>
+        Response.json(
+          ticketWith({ ...noActions, canEditPriorityAndCategory: true, canDelete: true }),
+        ),
+      'GET /api/categories': categories,
+    });
+    renderTicketPage();
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(actionButtons()).toEqual(['Edit ticket', 'Delete']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit ticket' }));
+    await screen.findByRole('dialog', { name: 'Edit ticket' });
+    // No text rights, so no title and description; priority and category are there.
+    expect(screen.queryByLabelText('Title')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull();
+    expect(screen.getByLabelText('Priority')).toBeTruthy();
+    expect(screen.getByLabelText('Category')).toBeTruthy();
+  });
+
+  describe('history', () => {
+    it('writes every event as a sentence, with the comment when there is one', async () => {
+      const sam = { id: 3, fullName: 'Sam Support' };
+      const events: TicketDetail['events'] = [
+        {
+          id: 1,
+          type: 'CREATED',
+          details: null,
+          actor: { id: 2, fullName: 'Rita Requester' },
+          comment: null,
+          createdAt: '2026-11-02T09:00:00.000Z',
+        },
+        {
+          id: 2,
+          type: 'STATUS_CHANGED',
+          details: { from: 'NEW', to: 'IN_PROGRESS', closeReason: null },
+          actor: sam,
+          comment: null,
+          createdAt: '2026-11-02T09:10:00.000Z',
+        },
+        {
+          id: 3,
+          type: 'ASSIGNED',
+          details: { from: null, to: sam },
+          actor: sam,
+          comment: null,
+          createdAt: '2026-11-02T09:10:01.000Z',
+        },
+        {
+          id: 4,
+          type: 'PRIORITY_CHANGED',
+          details: { from: 'MEDIUM', to: 'HIGH' },
+          actor: sam,
+          comment: null,
+          createdAt: '2026-11-02T09:20:00.000Z',
+        },
+        {
+          id: 5,
+          type: 'CATEGORY_CHANGED',
+          details: { from: { id: 1, name: 'Hardware' }, to: { id: 2, name: 'Software' } },
+          actor: sam,
+          comment: null,
+          createdAt: '2026-11-02T09:30:00.000Z',
+        },
+        {
+          id: 6,
+          type: 'DETAILS_EDITED',
+          details: { fields: ['title', 'description'] },
+          actor: sam,
+          comment: null,
+          createdAt: '2026-11-02T09:40:00.000Z',
+        },
+        {
+          id: 7,
+          type: 'STATUS_CHANGED',
+          details: { from: 'IN_PROGRESS', to: 'WAITING_ON_REQUESTER', closeReason: null },
+          actor: sam,
+          comment: 'Which floor are you on?\nAnd which model?',
+          createdAt: '2026-11-02T09:50:00.000Z',
+        },
+        {
+          id: 8,
+          type: 'STATUS_CHANGED',
+          details: { from: 'RESOLVED', to: 'CLOSED', closeReason: null },
+          actor: null,
+          comment: null,
+          createdAt: '2026-11-09T09:50:00.000Z',
+        },
+        {
+          id: 9,
+          type: 'STATUS_CHANGED',
+          details: { from: 'NEW', to: 'CLOSED', closeReason: 'DUPLICATE' },
+          actor: sam,
+          comment: null,
+          createdAt: '2026-11-09T10:00:00.000Z',
+        },
+      ];
+      await stubApiAs(requesterUser, {
+        'GET /api/tickets/12': () => Response.json(ticketWith(noActions, { events })),
+      });
+      renderTicketPage();
+
+      const history = within(await screen.findByRole('region', { name: 'History' }));
+      expect(history.getAllByRole('listitem')).toHaveLength(9);
+      for (const sentence of [
+        'Rita Requester created the ticket',
+        'Sam Support changed the status from New to In progress',
+        'Sam Support assigned the ticket to Sam Support',
+        'Sam Support changed the priority from Medium to High',
+        'Sam Support changed the category from Hardware to Software',
+        'Sam Support edited the title and description',
+        'Sam Support changed the status from In progress to Waiting on requester',
+        'The system changed the status from Resolved to Closed',
+        'Sam Support changed the status from New to Closed (reason: Duplicate)',
+      ]) {
+        expect(history.getByText(sentence)).toBeTruthy();
+      }
+      expect(history.getByText(/Which floor are you on\?/)).toBeTruthy();
+    });
+  });
+
+  describe('changing the status', () => {
+    it('asks for a required comment before calling the API', async () => {
+      const fetchStub = await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
+        'GET /api/users/options': assigneeOptions,
+        'GET /api/categories': categories,
+      });
+      renderTicketPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Resolve' }));
+      await screen.findByRole('dialog', { name: 'Resolve' });
+      // A required comment is not marked "(optional)".
+      expect(screen.getByLabelText('Comment')).toBeTruthy();
+
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Resolve' }));
+
+      expect(await screen.findByText('Write a short explanation.')).toBeTruthy();
+      expect(callsTo(fetchStub, 'POST', '/api/tickets/12/status')).toHaveLength(0);
+    });
+
+    it('sends the comment and closes the dialog', async () => {
+      let ticket = ticketWith(staffActions);
+      const fetchStub = await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () => Response.json(ticket),
+        'GET /api/users/options': assigneeOptions,
+        'GET /api/categories': categories,
+        'POST /api/tickets/12/status': () => {
+          ticket = ticketWith(noActions, { status: 'RESOLVED' });
+          return Response.json(ticket);
+        },
+      });
+      renderTicketPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Resolve' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Resolve' });
+      fireEvent.change(screen.getByLabelText('Comment'), {
+        target: { value: '  Cleared the jam.  ' },
+      });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Resolve' }));
+
+      await waitFor(() => expect(dialog.hasAttribute('open')).toBe(false));
+      expect(bodyOf(callsTo(fetchStub, 'POST', '/api/tickets/12/status')[0][1])).toEqual({
+        status: 'RESOLVED',
+        comment: 'Cleared the jam.',
+      });
+      // The page was loaded again and shows the new state: no more buttons.
+      await waitFor(() => expect(screen.queryAllByRole('button')).toHaveLength(0));
+    });
+
+    it('treats the comment as optional when the API does not require one', async () => {
+      const fetchStub = await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () =>
+          Response.json(
+            ticketWith(
+              {
+                ...noActions,
+                transitions: [
+                  { to: 'IN_PROGRESS', commentRequired: false, closeReasonRequired: false },
+                ],
+              },
+              { status: 'NEW' },
+            ),
+          ),
+        'POST /api/tickets/12/status': () => Response.json(ticketWith(noActions)),
+      });
+      renderTicketPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Start work' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Start work' });
+      expect(screen.getByLabelText('Comment (optional)')).toBeTruthy();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Start work' }));
+
+      await waitFor(() =>
+        expect(callsTo(fetchStub, 'POST', '/api/tickets/12/status')).toHaveLength(1),
+      );
+      expect(bodyOf(callsTo(fetchStub, 'POST', '/api/tickets/12/status')[0][1])).toEqual({
+        status: 'IN_PROGRESS',
+      });
+    });
+
+    it('asks for a reason when closing, and sends it', async () => {
+      const fetchStub = await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
+        'GET /api/users/options': assigneeOptions,
+        'GET /api/categories': categories,
+        'POST /api/tickets/12/status': () => Response.json(ticketWith(noActions)),
+      });
+      renderTicketPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Close as…' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Close as…' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close as…' }));
+      expect(await screen.findByText('Choose why the ticket is closed.')).toBeTruthy();
+      expect(callsTo(fetchStub, 'POST', '/api/tickets/12/status')).toHaveLength(0);
+
+      fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'DUPLICATE' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close as…' }));
+
+      await waitFor(() =>
+        expect(callsTo(fetchStub, 'POST', '/api/tickets/12/status')).toHaveLength(1),
+      );
+      expect(bodyOf(callsTo(fetchStub, 'POST', '/api/tickets/12/status')[0][1])).toEqual({
+        status: 'CLOSED',
+        closeReason: 'DUPLICATE',
+      });
+    });
+
+    it('shows a 400 from the API next to the comment field', async () => {
+      await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () =>
+          Response.json(
+            ticketWith({
+              ...noActions,
+              transitions: [{ to: 'RESOLVED', commentRequired: false, closeReasonRequired: false }],
+            }),
+          ),
+        'POST /api/tickets/12/status': () =>
+          Response.json(
+            {
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: 'The request is not valid.',
+                details: [{ path: 'comment', message: 'Describe the solution.' }],
+              },
+            },
+            { status: 400 },
+          ),
+      });
+      renderTicketPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Resolve' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Resolve' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Resolve' }));
+
+      const message = await screen.findByText('Describe the solution.');
+      expect(screen.getByLabelText('Comment (optional)').getAttribute('aria-describedby')).toBe(
+        message.id,
+      );
+    });
+
+    it('shows a refused change as a message in the dialog', async () => {
+      await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
+        'GET /api/users/options': assigneeOptions,
+        'GET /api/categories': categories,
+        'POST /api/tickets/12/status': () =>
+          apiError(409, 'CONFLICT', 'The ticket was changed by somebody else. Reload the page.'),
+      });
+      renderTicketPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Resolve' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Resolve' });
+      fireEvent.change(screen.getByLabelText('Comment'), { target: { value: 'Done.' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Resolve' }));
+
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toBe('The ticket was changed by somebody else. Reload the page.');
+    });
+  });
+
+  describe('editing', () => {
+    it('sends only the fields that changed', async () => {
+      const fetchStub = await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
+        'GET /api/users/options': assigneeOptions,
+        'GET /api/categories': categories,
+        'PATCH /api/tickets/12': () => Response.json(ticketWith(staffActions)),
+      });
+      renderTicketPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit ticket' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Edit ticket' });
+      // The form starts with the ticket's own values.
+      expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe(
+        'Printer on floor 2 is jammed',
+      );
+      expect((screen.getByLabelText('Priority') as HTMLSelectElement).value).toBe('MEDIUM');
+
+      fireEvent.change(screen.getByLabelText('Priority'), { target: { value: 'HIGH' } });
+      fireEvent.change(screen.getByLabelText('Category'), { target: { value: '2' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+      await waitFor(() => expect(dialog.hasAttribute('open')).toBe(false));
+      expect(bodyOf(callsTo(fetchStub, 'PATCH', '/api/tickets/12')[0][1])).toEqual({
+        priority: 'HIGH',
+        categoryId: 2,
+      });
+    });
+
+    it('does not call the API when nothing changed', async () => {
+      const fetchStub = await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
+        'GET /api/users/options': assigneeOptions,
+        'GET /api/categories': categories,
+      });
+      renderTicketPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit ticket' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Edit ticket' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+      expect(await screen.findByText('Change at least one field.')).toBeTruthy();
+      expect(callsTo(fetchStub, 'PATCH', '/api/tickets/12')).toHaveLength(0);
+    });
+
+    it('checks the title before calling the API', async () => {
+      const fetchStub = await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
+        'GET /api/users/options': assigneeOptions,
+        'GET /api/categories': categories,
+      });
+      renderTicketPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit ticket' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Edit ticket' });
+      fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hi' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+      expect(await screen.findByText('The title must be at least 5 characters long.')).toBeTruthy();
+      expect(callsTo(fetchStub, 'PATCH', '/api/tickets/12')).toHaveLength(0);
+    });
+  });
+
+  describe('assigning', () => {
+    it('lists the Support and Admin users and assigns the chosen one', async () => {
+      const fetchStub = await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
+        'GET /api/users/options': assigneeOptions,
+        'GET /api/categories': categories,
+        'POST /api/tickets/12/assignee': () => Response.json(ticketWith(staffActions)),
+      });
+      renderTicketPage();
+
+      const select = (await screen.findByLabelText('Assignee')) as HTMLSelectElement;
+      expect(callsTo(fetchStub, 'GET', '/api/users/options')[0][0]).toBe(
+        '/api/users/options?role=SUPPORT&role=ADMIN',
+      );
+      expect(Array.from(select.options).map((option) => option.text)).toEqual([
+        'Unassigned',
+        'Ada Admin',
+        'Sam Support',
+      ]);
+
+      fireEvent.change(select, { target: { value: '3' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
+
+      await waitFor(() =>
+        expect(callsTo(fetchStub, 'POST', '/api/tickets/12/assignee')).toHaveLength(1),
+      );
+      expect(bodyOf(callsTo(fetchStub, 'POST', '/api/tickets/12/assignee')[0][1])).toEqual({
+        assigneeId: 3,
+      });
+    });
+
+    it('has an "Assign to me" button, and "Unassigned" removes the assignee', async () => {
+      const fetchStub = await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () =>
+          Response.json(ticketWith(staffActions, { assignee: { id: 3, fullName: 'Sam Support' } })),
+        'GET /api/users/options': assigneeOptions,
+        'GET /api/categories': categories,
+        'POST /api/tickets/12/assignee': () => Response.json(ticketWith(staffActions)),
+      });
+      renderTicketPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Assign to me' }));
+      await waitFor(() =>
+        expect(callsTo(fetchStub, 'POST', '/api/tickets/12/assignee')).toHaveLength(1),
+      );
+      // The admin in these tests has the user id 1.
+      expect(bodyOf(callsTo(fetchStub, 'POST', '/api/tickets/12/assignee')[0][1])).toEqual({
+        assigneeId: 1,
+      });
+
+      fireEvent.change(screen.getByLabelText('Assignee'), { target: { value: '' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
+      await waitFor(() =>
+        expect(callsTo(fetchStub, 'POST', '/api/tickets/12/assignee')).toHaveLength(2),
+      );
+      expect(bodyOf(callsTo(fetchStub, 'POST', '/api/tickets/12/assignee')[1][1])).toEqual({
+        assigneeId: null,
+      });
+    });
+  });
+
+  describe('deleting', () => {
+    it('asks first, then deletes and goes back to the list', async () => {
+      const fetchStub = await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () => Response.json(ticketWith({ ...noActions, canDelete: true })),
+        'DELETE /api/tickets/12': () => new Response(null, { status: 204 }),
+      });
+      const router = renderTicketPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      await screen.findByRole('dialog', { name: 'Delete ticket' });
+      // Nothing has been sent yet: the admin has to confirm.
+      expect(callsTo(fetchStub, 'DELETE', '/api/tickets/12')).toHaveLength(0);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Delete ticket' }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/tickets'));
+      expect(callsTo(fetchStub, 'DELETE', '/api/tickets/12')).toHaveLength(1);
+      expect(await screen.findByText('Ticket list')).toBeTruthy();
+    });
+  });
+});

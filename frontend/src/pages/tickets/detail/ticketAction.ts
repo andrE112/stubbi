@@ -1,0 +1,132 @@
+import { redirect } from 'react-router';
+import type { ActionFunctionArgs } from 'react-router';
+import {
+  assignTicketRequestSchema,
+  changeStatusRequestSchema,
+  updateTicketRequestSchema,
+} from '@stubbi/shared';
+import { ApiRequestError } from '../../../api/client.ts';
+import { toFieldErrors, zodIssuesToDetails } from '../../../api/formErrors.ts';
+import type { FieldErrors } from '../../../api/formErrors.ts';
+import {
+  assignTicket,
+  changeTicketStatus,
+  deleteTicket,
+  updateTicket,
+} from '../../../api/tickets.ts';
+
+/** What the ticket page's action hands back to whichever form sent the request. */
+export type TicketActionResult = {
+  ok: boolean;
+  /** A message for the whole form, e.g. "This status change is not allowed." */
+  generalError: string | null;
+  /** Messages for single fields, by field name: { comment: "Write a short explanation." } */
+  fieldErrors: FieldErrors;
+};
+
+const success: TicketActionResult = { ok: true, generalError: null, fieldErrors: {} };
+
+function failure(generalError: string | null, fieldErrors: FieldErrors = {}): TicketActionResult {
+  return { ok: false, generalError, fieldErrors };
+}
+
+// Problems without a field (the path is '') belong to the whole form, e.g.
+// "Change at least one field." Everything else is shown next to its field.
+function failureFromDetails(details: ReturnType<typeof zodIssuesToDetails>): TicketActionResult {
+  const fieldErrors = toFieldErrors(details);
+  const generalError = fieldErrors[''] ?? null;
+  delete fieldErrors[''];
+  return failure(generalError, fieldErrors);
+}
+
+// Reads one text field from the submitted form (a missing field becomes '').
+function text(formData: FormData, name: string): string {
+  return String(formData.get(name) ?? '');
+}
+
+/**
+ * The action of the ticket page. Every button and form on that page posts here, and a
+ * hidden `intent` field says which one: 'edit', 'status', 'assign' or 'delete'.
+ * (React Router allows only one action per route, hence the switch; usersAction.ts
+ * does the same.) The ticket's number comes from the address: /tickets/:id.
+ */
+export async function ticketAction({
+  request,
+  params,
+}: ActionFunctionArgs): Promise<TicketActionResult | Response> {
+  const formData = await request.formData();
+  const intent = text(formData, 'intent');
+  const id = Number(params.id);
+
+  try {
+    switch (intent) {
+      case 'edit': {
+        // The dialog only sends the fields it shows and the person changed, so only
+        // those are part of the update.
+        const changes: Record<string, unknown> = {};
+        for (const name of ['title', 'description', 'priority']) {
+          if (formData.has(name)) changes[name] = text(formData, name);
+        }
+        if (formData.has('categoryId')) changes.categoryId = Number(text(formData, 'categoryId'));
+
+        const parsed = updateTicketRequestSchema.safeParse(changes);
+        if (!parsed.success) return failureFromDetails(zodIssuesToDetails(parsed.error.issues));
+        await updateTicket(id, parsed.data);
+        return success;
+      }
+
+      case 'status': {
+        const comment = text(formData, 'comment').trim();
+        const closeReason = text(formData, 'closeReason');
+
+        // The dialog says (from the API's `actions`) what this change needs. Checking it
+        // here saves a round trip; the API checks it again and has the last word.
+        const missing: FieldErrors = {};
+        if (formData.get('commentRequired') === 'true' && comment === '') {
+          missing.comment = 'Write a short explanation.';
+        }
+        if (formData.get('closeReasonRequired') === 'true' && closeReason === '') {
+          missing.closeReason = 'Choose why the ticket is closed.';
+        }
+        if (Object.keys(missing).length > 0) return failure(null, missing);
+
+        const parsed = changeStatusRequestSchema.safeParse({
+          status: text(formData, 'status'),
+          comment: comment || undefined,
+          closeReason: closeReason || undefined,
+        });
+        if (!parsed.success) return failureFromDetails(zodIssuesToDetails(parsed.error.issues));
+        await changeTicketStatus(id, parsed.data);
+        return success;
+      }
+
+      case 'assign': {
+        // An empty choice means "nobody": the ticket becomes unassigned.
+        const assigneeId = text(formData, 'assigneeId');
+        const parsed = assignTicketRequestSchema.safeParse({
+          assigneeId: assigneeId === '' ? null : Number(assigneeId),
+        });
+        if (!parsed.success) return failureFromDetails(zodIssuesToDetails(parsed.error.issues));
+        await assignTicket(id, parsed.data);
+        return success;
+      }
+
+      case 'delete': {
+        await deleteTicket(id);
+        // The ticket is gone, so its page has nothing left to show: back to the list.
+        return redirect('/tickets');
+      }
+
+      default:
+        return failure('This action is not known.');
+    }
+  } catch (error) {
+    // The API refused (a status change that is not allowed, a missing comment, ...):
+    // show its message in the form. Anything else is a real bug or an outage, left to
+    // the error page.
+    if (error instanceof ApiRequestError) {
+      return failure(error.message, toFieldErrors(error.details));
+    }
+    throw error;
+  }
+}

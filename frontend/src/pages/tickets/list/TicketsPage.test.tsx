@@ -1,0 +1,247 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import {
+  adminUser,
+  callsTo,
+  requesterUser,
+  resetApiStub,
+  stubApiAs,
+} from '../../../test/stubApi.ts';
+import { makeListItem, ticketPage } from '../../../test/ticketFixtures.ts';
+import { TicketsPage, ticketsLoader } from './TicketsPage.tsx';
+
+afterEach(async () => {
+  cleanup();
+  await resetApiStub();
+});
+
+const categories = () =>
+  Response.json([
+    { id: 1, name: 'Hardware', isActive: true },
+    { id: 2, name: 'Software', isActive: true },
+  ]);
+
+const printer = makeListItem();
+const login = makeListItem({
+  id: 13,
+  title: 'Cannot log in to the portal',
+  status: 'IN_PROGRESS',
+  priority: 'URGENT',
+  category: { id: 2, name: 'Software' },
+  assignee: { id: 3, fullName: 'Sam Support' },
+});
+
+// The page behind a memory router with the real loader, so a test follows the same
+// path as the real app: loader -> render.
+function renderTicketsPage(url = '/tickets') {
+  const router = createMemoryRouter(
+    [
+      { path: '/tickets', element: <TicketsPage />, loader: ticketsLoader },
+      { path: '/tickets/:id', element: <p>Detail page</p> },
+    ],
+    { initialEntries: [url] },
+  );
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
+describe('TicketsPage', () => {
+  it('lists the tickets with a link to each one', async () => {
+    await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer, login]),
+      'GET /api/categories': categories,
+    });
+    renderTicketsPage();
+
+    const link = await screen.findByRole('link', { name: 'Printer on floor 2 is jammed' });
+    expect(link.getAttribute('href')).toBe('/tickets/12');
+
+    const table = within(screen.getByRole('table', { name: 'Tickets' }));
+    expect(table.getByText('#13')).toBeTruthy();
+    expect(table.getByText('In progress')).toBeTruthy();
+    expect(table.getByText('Urgent')).toBeTruthy();
+    expect(table.getByText('Software')).toBeTruthy();
+    expect(table.getByText('Sam Support')).toBeTruthy();
+    // A ticket nobody works on yet says so.
+    expect(table.getByText('Unassigned')).toBeTruthy();
+    // One heading row plus one row per ticket.
+    expect(table.getAllByRole('row')).toHaveLength(3);
+  });
+
+  it('shows "My tickets" and no view tabs to a requester', async () => {
+    const fetchStub = await stubApiAs(requesterUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    // Even a hand-typed ?assignee=none must not turn into a filter for a requester.
+    renderTicketsPage('/tickets?assignee=none');
+
+    expect(await screen.findByRole('heading', { name: 'My tickets' })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Ticket views' })).toBeNull();
+    expect(callsTo(fetchStub, 'GET', '/api/tickets')[0][0]).toBe(
+      '/api/tickets?sort=createdAt&order=desc',
+    );
+  });
+
+  it('offers the view tabs to staff and puts the chosen one into the URL', async () => {
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    const router = renderTicketsPage();
+
+    const tabs = within(await screen.findByRole('navigation', { name: 'Ticket views' }));
+    expect(tabs.getByRole('link', { name: 'All' }).getAttribute('aria-current')).toBe('page');
+
+    fireEvent.click(tabs.getByRole('link', { name: 'Assigned to me' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?assignee=me'));
+    await waitFor(() =>
+      expect(callsTo(fetchStub, 'GET', '/api/tickets').at(-1)?.[0]).toContain('assignee=me'),
+    );
+
+    fireEvent.click(tabs.getByRole('link', { name: 'Unassigned' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?assignee=none'));
+    expect(
+      (await screen.findByRole('link', { name: 'Unassigned' })).getAttribute('aria-current'),
+    ).toBe('page');
+  });
+
+  it('puts a changed filter into the URL and loads the matching list', async () => {
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    const router = renderTicketsPage('/tickets?assignee=me');
+
+    fireEvent.change(await screen.findByLabelText('Search'), { target: { value: 'printer' } });
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'NEW' } });
+    fireEvent.change(screen.getByLabelText('Priority'), { target: { value: 'HIGH' } });
+    fireEvent.change(screen.getByLabelText('Category'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Created from'), { target: { value: '2026-11-01' } });
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'priority' } });
+    fireEvent.change(screen.getByLabelText('Order'), { target: { value: 'asc' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+
+    // The view tab stays; everything else is added.
+    await waitFor(() =>
+      expect(router.state.location.search).toBe(
+        '?assignee=me&q=printer&status=NEW&priority=HIGH&categoryId=2&createdFrom=2026-11-01&sort=priority&order=asc',
+      ),
+    );
+    await waitFor(() => {
+      const url = String(callsTo(fetchStub, 'GET', '/api/tickets').at(-1)?.[0]);
+      expect(url).toContain('status=NEW');
+      expect(url).toContain('priority=HIGH');
+      expect(url).toContain('categoryId=2');
+      expect(url).toContain('createdFrom=2026-11-01');
+      expect(url).toContain('q=printer');
+      expect(url).toContain('sort=priority');
+      expect(url).toContain('order=asc');
+    });
+  });
+
+  it('reads the filters and the page from the URL', async () => {
+    await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    renderTicketsPage('/tickets?q=printer&status=IN_PROGRESS&categoryId=2&createdTo=2026-11-03');
+
+    await screen.findByText('Printer on floor 2 is jammed');
+    expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('printer');
+    expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe('IN_PROGRESS');
+    expect((screen.getByLabelText('Category') as HTMLSelectElement).value).toBe('2');
+    expect((screen.getByLabelText('Created to') as HTMLInputElement).value).toBe('2026-11-03');
+  });
+
+  it('ignores values in the URL that make no sense', async () => {
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    renderTicketsPage(
+      '/tickets?status=BOGUS&priority=x&categoryId=abc&createdFrom=2026-02-31&sort=name&page=abc',
+    );
+
+    await screen.findByText('Printer on floor 2 is jammed');
+    expect(callsTo(fetchStub, 'GET', '/api/tickets')[0][0]).toBe(
+      '/api/tickets?sort=createdAt&order=desc',
+    );
+  });
+
+  it('keeps text typed into the search box when the list reloads', async () => {
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer], 45),
+      'GET /api/categories': categories,
+    });
+    const router = renderTicketsPage();
+
+    fireEvent.change(await screen.findByLabelText('Search'), { target: { value: 'half typed' } });
+    // Changing the page reloads the list, but must not empty the box.
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?page=2'));
+    // Wait until the list was loaded again, because it is that reload which could wipe the box.
+    await waitFor(() => expect(callsTo(fetchStub, 'GET', '/api/tickets')).toHaveLength(2));
+
+    expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('half typed');
+  });
+
+  it('clears the filters but keeps the view tab', async () => {
+    await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    const router = renderTicketsPage('/tickets?assignee=none&q=printer');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear' }));
+
+    await waitFor(() => expect(router.state.location.search).toBe('?assignee=none'));
+    await waitFor(() =>
+      expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe(''),
+    );
+  });
+
+  it('shows an empty state', async () => {
+    await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([]),
+      'GET /api/categories': categories,
+    });
+    renderTicketsPage();
+
+    expect(await screen.findByText('There are no tickets here yet.')).toBeTruthy();
+  });
+
+  it('says so when the filters match nothing', async () => {
+    await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([]),
+      'GET /api/categories': categories,
+    });
+    renderTicketsPage('/tickets?q=nothing');
+
+    expect(await screen.findByText('No tickets match these filters.')).toBeTruthy();
+  });
+
+  it('has its own empty state for a requester without tickets', async () => {
+    await stubApiAs(requesterUser, {
+      'GET /api/tickets': () => ticketPage([]),
+      'GET /api/categories': categories,
+    });
+    renderTicketsPage();
+
+    expect(await screen.findByText('You have not created any tickets yet.')).toBeTruthy();
+  });
+
+  it('moves between pages through the URL', async () => {
+    await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer], 45),
+      'GET /api/categories': categories,
+    });
+    const router = renderTicketsPage();
+
+    expect(await screen.findByText('Page 1 of 3')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    await waitFor(() => expect(router.state.location.search).toBe('?page=2'));
+  });
+});

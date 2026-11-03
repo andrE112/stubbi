@@ -1,0 +1,126 @@
+import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
+import type { LoaderFunctionArgs } from 'react-router';
+import { TICKET_PRIORITIES } from '@stubbi/shared';
+import type { Category, UserOption } from '@stubbi/shared';
+import { listCategories } from '../../../api/categories.ts';
+import { listUserOptions } from '../../../api/users.ts';
+import { requireUser } from '../../../auth/guards.ts';
+import { Button } from '../../../components/Button/Button.tsx';
+import { FormActions } from '../../../components/FormActions/FormActions.tsx';
+import { FormError } from '../../../components/FormError/FormError.tsx';
+import { Select } from '../../../components/Select/Select.tsx';
+import { TextArea } from '../../../components/TextArea/TextArea.tsx';
+import { TextField } from '../../../components/TextField/TextField.tsx';
+import { PRIORITY_LABELS } from '../../../tickets/labels.ts';
+import type { newTicketAction } from './newTicketAction.ts';
+import styles from './NewTicketPage.module.scss';
+
+type NewTicketLoaderData = {
+  categories: Category[];
+  /** The people a ticket can be created for. null for requesters: they create their own. */
+  requesters: UserOption[] | null;
+};
+
+// Every logged-in role may create tickets. Support and Admin also pick who the ticket is
+// for, so the loader fetches the requesters for them only (the API refuses everybody else).
+export async function newTicketLoader({
+  request,
+}: LoaderFunctionArgs): Promise<NewTicketLoaderData> {
+  const user = await requireUser(request);
+  const isStaff = user.role !== 'REQUESTER';
+
+  const [categories, requesters] = await Promise.all([
+    listCategories(),
+    isStaff ? listUserOptions(['REQUESTER']) : null,
+  ]);
+  return { categories, requesters };
+}
+
+export function NewTicketPage() {
+  const { categories, requesters } = useLoaderData<typeof newTicketLoader>();
+  // `useActionData` is what the action returned last time. It is undefined until the
+  // form has been sent once, and stays undefined after a success (which redirects).
+  const result = useActionData<typeof newTicketAction>();
+  const navigation = useNavigation();
+  const saving = navigation.state !== 'idle';
+
+  return (
+    <div className={styles.page}>
+      <h1>New ticket</h1>
+
+      {/* `noValidate` turns off the browser's own pop-up messages: the shared schema
+          checks the form (the same rules as the API) and the messages show under the
+          fields. <Form> submits to this route's action without reloading the page. */}
+      <Form method="post" noValidate className={styles.form}>
+        {result?.generalError && <FormError>{result.generalError}</FormError>}
+
+        {requesters && (
+          <Select
+            id="ticket-requester"
+            name="requesterId"
+            label="Requester"
+            defaultValue=""
+            error={result?.fieldErrors.requesterId}
+          >
+            <option value="">Choose the requester…</option>
+            {requesters.map((requester) => (
+              <option key={requester.id} value={requester.id}>
+                {requester.fullName}
+              </option>
+            ))}
+          </Select>
+        )}
+
+        <TextField
+          id="ticket-title"
+          name="title"
+          label="Title"
+          autoComplete="off"
+          placeholder="A short summary of the problem"
+          error={result?.fieldErrors.title}
+        />
+        <TextArea
+          id="ticket-description"
+          name="description"
+          label="Description"
+          rows={8}
+          placeholder="What happened? What did you expect?"
+          error={result?.fieldErrors.description}
+        />
+        <Select
+          id="ticket-category"
+          name="categoryId"
+          label="Category"
+          defaultValue=""
+          error={result?.fieldErrors.categoryId}
+        >
+          <option value="">Choose a category…</option>
+          {categories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+        </Select>
+        <Select
+          id="ticket-priority"
+          name="priority"
+          label="Priority"
+          defaultValue="MEDIUM"
+          error={result?.fieldErrors.priority}
+        >
+          {TICKET_PRIORITIES.map((priority) => (
+            <option key={priority} value={priority}>
+              {PRIORITY_LABELS[priority]}
+            </option>
+          ))}
+        </Select>
+
+        <FormActions>
+          <Button type="submit" disabled={saving}>
+            {saving ? 'Creating…' : 'Create ticket'}
+          </Button>
+        </FormActions>
+      </Form>
+    </div>
+  );
+}
