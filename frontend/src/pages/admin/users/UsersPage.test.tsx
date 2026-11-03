@@ -127,6 +127,26 @@ describe('UsersPage', () => {
     );
   });
 
+  it('keeps text typed into the search box when the list reloads', async () => {
+    // Deactivating someone reloads the list. The search box must keep whatever the
+    // person had typed but not applied yet, instead of silently emptying itself.
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/users': () => usersPage([ada, bob]),
+      'PATCH /api/users/3': () => Response.json({ ...bob, isActive: true }),
+    });
+    renderUsersPage();
+
+    fireEvent.change(await screen.findByLabelText('Search'), { target: { value: 'half typed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reactivate Bob Support' }));
+
+    // Wait until the change went through AND the list was loaded again, because it is
+    // that reload which used to wipe the box.
+    await waitFor(() => expect(callsTo(fetchStub, 'PATCH', '/api/users/3').length).toBe(1));
+    await waitFor(() => expect(callsTo(fetchStub, 'GET', '/api/users').length).toBeGreaterThan(1));
+
+    expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('half typed');
+  });
+
   it('clears the filters again', async () => {
     await stubApiAs(adminUser, { 'GET /api/users': () => usersPage([ada]) });
     const router = renderUsersPage('/admin/users?q=ada');
