@@ -3,17 +3,21 @@ import type { ActionFunctionArgs } from 'react-router';
 import {
   assignTicketRequestSchema,
   changeStatusRequestSchema,
+  createCommentRequestSchema,
   updateTicketRequestSchema,
 } from '@stubbi/shared';
 import { ApiRequestError } from '../../../api/client.ts';
 import { toFieldErrors, zodIssuesToDetails } from '../../../api/formErrors.ts';
 import type { FieldErrors } from '../../../api/formErrors.ts';
 import {
+  addComment,
   assignTicket,
   changeTicketStatus,
   deleteTicket,
   updateTicket,
+  uploadTicketAttachments,
 } from '../../../api/tickets.ts';
+import { checkAttachments } from '../../../tickets/attachments.ts';
 
 /** What the ticket page's action hands back to whichever form sent the request. */
 export type TicketActionResult = {
@@ -44,9 +48,15 @@ function text(formData: FormData, name: string): string {
   return String(formData.get(name) ?? '');
 }
 
+// The files sent under the name `files` (a form field can appear several times).
+function files(formData: FormData): File[] {
+  return formData.getAll('files').filter((value) => value instanceof File);
+}
+
 /**
  * The action of the ticket page. Every button and form on that page posts here, and a
- * hidden `intent` field says which one: 'edit', 'status', 'assign' or 'delete'.
+ * hidden `intent` field says which one: 'edit', 'status', 'assign', 'delete', 'comment'
+ * or 'attach' (files for the ticket itself).
  * (React Router allows only one action per route, hence the switch; usersAction.ts
  * does the same.) The ticket's number comes from the address: /tickets/:id.
  */
@@ -117,6 +127,42 @@ export async function ticketAction({
         return redirect('/tickets');
       }
 
+      case 'comment': {
+        // An unticked checkbox sends nothing at all, so a missing field means "public".
+        const parsed = createCommentRequestSchema.safeParse({
+          body: text(formData, 'body'),
+          isInternal: formData.get('isInternal') === 'true' ? 'true' : 'false',
+        });
+        const chosenFiles = files(formData);
+        const fileProblem = checkAttachments(chosenFiles);
+        if (!parsed.success || fileProblem) {
+          const fieldErrors: FieldErrors = parsed.success
+            ? {}
+            : toFieldErrors(zodIssuesToDetails(parsed.error.issues));
+          if (fileProblem) fieldErrors.files = fileProblem;
+          return failure(null, fieldErrors);
+        }
+
+        // The API expects a form again (multipart/form-data), since it carries files.
+        const comment = new FormData();
+        comment.append('body', parsed.data.body);
+        comment.append('isInternal', String(parsed.data.isInternal));
+        for (const file of chosenFiles) comment.append('files', file);
+        await addComment(id, comment);
+        // A new object every time (not the shared `success`), so the form notices a
+        // second success in a row as well, and empties itself again.
+        return { ...success };
+      }
+
+      case 'attach': {
+        const chosenFiles = files(formData);
+        const fileProblem =
+          chosenFiles.length === 0 ? 'Choose at least one file.' : checkAttachments(chosenFiles);
+        if (fileProblem) return failure(null, { files: fileProblem });
+        await uploadTicketAttachments(id, chosenFiles);
+        return { ...success };
+      }
+
       default:
         return failure('This action is not known.');
     }
@@ -125,6 +171,9 @@ export async function ticketAction({
     // show its message in the form. Anything else is a real bug or an outage, left to
     // the error page.
     if (error instanceof ApiRequestError) {
+      // A file over the size limit is answered with 413 and no field, but the message
+      // belongs next to the file picker.
+      if (error.code === 'PAYLOAD_TOO_LARGE') return failure(null, { files: error.message });
       return failure(error.message, toFieldErrors(error.details));
     }
     throw error;

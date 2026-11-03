@@ -13,3 +13,22 @@ HTMLDialogElement.prototype.close = function close() {
   this.removeAttribute('open');
   setTimeout(() => this.dispatchEvent(new Event('close')), 0);
 };
+
+// A form with files reaches a route action as a Request with a multipart body, and the
+// action reads it back with request.formData(). In the tests that round trip breaks for
+// files: jsdom's File objects and Node's multipart reader don't fit together. So here a
+// Request made from a FormData simply hands back that same FormData. A real browser does
+// the round trip itself.
+class TestRequest extends Request {
+  readonly #sentFormData: FormData | null;
+
+  constructor(input: RequestInfo | URL, init?: RequestInit) {
+    super(input, init);
+    this.#sentFormData = init?.body instanceof FormData ? init.body : null;
+  }
+
+  override formData(): Promise<FormData> {
+    return this.#sentFormData ? Promise.resolve(this.#sentFormData) : super.formData();
+  }
+}
+globalThis.Request = TestRequest;

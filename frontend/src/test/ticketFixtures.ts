@@ -1,4 +1,10 @@
-import type { TicketActions, TicketDetail, TicketListItem } from '@stubbi/shared';
+import type {
+  Attachment,
+  TicketActions,
+  TicketComment,
+  TicketDetail,
+  TicketListItem,
+} from '@stubbi/shared';
 
 // Ready-made tickets for the ticket page tests, in the shape the API answers with.
 
@@ -24,10 +30,13 @@ export const noActions: TicketActions = {
   canEditPriorityAndCategory: false,
   canAssign: false,
   canDelete: false,
+  canComment: false,
+  canAddInternalNote: false,
+  canAttachToTicket: false,
   transitions: [],
 };
 
-/** A full ticket, with only a CREATED event in its history and no actions. */
+/** A full ticket, with only a CREATED event in its history, no comments, no files and no actions. */
 export function makeDetail(overrides: Partial<TicketDetail> = {}): TicketDetail {
   return {
     ...makeListItem(),
@@ -46,9 +55,47 @@ export function makeDetail(overrides: Partial<TicketDetail> = {}): TicketDetail 
         createdAt: '2026-11-02T09:00:00.000Z',
       },
     ],
+    comments: [],
+    attachments: [],
     actions: noActions,
     ...overrides,
   };
+}
+
+/** A file as the API describes it: Rita's 2 KB "photo.png". */
+export function makeAttachment(overrides: Partial<Attachment> = {}): Attachment {
+  return {
+    id: 5,
+    fileName: 'photo.png',
+    mimeType: 'image/png',
+    sizeBytes: 2048,
+    uploadedBy: { id: 2, fullName: 'Rita Requester' },
+    createdAt: '2026-11-02T09:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A public comment of Rita's without files. */
+export function makeComment(overrides: Partial<TicketComment> = {}): TicketComment {
+  return {
+    id: 1,
+    author: { id: 2, fullName: 'Rita Requester' },
+    body: 'It is still jammed.',
+    isInternal: false,
+    createdAt: '2026-11-02T09:30:00.000Z',
+    attachments: [],
+    ...overrides,
+  };
+}
+
+/**
+ * A file as the browser's file picker gives it. `size` is set directly, so a test can
+ * pretend to have a 20 MB file without filling 20 MB of memory.
+ */
+export function makeFile(name: string, size = 1000): File {
+  const file = new File(['x'], name);
+  Object.defineProperty(file, 'size', { value: size });
+  return file;
 }
 
 export function ticketPage(items: TicketListItem[], total = items.length) {

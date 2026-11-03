@@ -4,7 +4,8 @@ import { createTicketRequestSchema } from '@stubbi/shared';
 import { ApiRequestError } from '../../../api/client.ts';
 import { toFieldErrors, zodIssuesToDetails } from '../../../api/formErrors.ts';
 import type { FieldErrors } from '../../../api/formErrors.ts';
-import { createTicket } from '../../../api/tickets.ts';
+import { createTicket, uploadTicketAttachments } from '../../../api/tickets.ts';
+import { checkAttachments } from '../../../tickets/attachments.ts';
 
 /** What the "new ticket" action hands back when the ticket was *not* created. */
 export type NewTicketActionResult = {
@@ -38,8 +39,8 @@ function optionalNumber(value: string): number | undefined {
 
 /**
  * The action of the "new ticket" page: checks the form with the same schema the API
- * uses, creates the ticket and sends the person to it. A refusal is handed back to the
- * form instead.
+ * uses, creates the ticket, uploads its files and sends the person to it. A refusal is
+ * handed back to the form instead.
  */
 export async function newTicketAction({
   request,
@@ -63,13 +64,18 @@ export async function newTicketAction({
   for (const [field, message] of Object.entries(CHOICE_MESSAGES)) {
     if (fieldErrors[field]) fieldErrors[field] = message;
   }
+  // The optional files, checked before anything is created.
+  const files = formData.getAll('files').filter((value) => value instanceof File);
+  const fileProblem = checkAttachments(files);
+  if (fileProblem) fieldErrors.files = fileProblem;
   if (!parsed.success || Object.keys(fieldErrors).length > 0) {
     return failure(null, fieldErrors);
   }
 
+  let ticketId: number;
   try {
     const ticket = await createTicket(parsed.data);
-    return redirect(`/tickets/${ticket.id}`);
+    ticketId = ticket.id;
   } catch (error) {
     // The API refused (e.g. an inactive category): show its message in the form.
     // Anything else is a real bug or an outage, left to the error page.
@@ -78,4 +84,18 @@ export async function newTicketAction({
     }
     throw error;
   }
+
+  // The files are uploaded once the ticket exists, since they need its number. If that
+  // fails the ticket is still there, so the person goes to it anyway: the extra
+  // `?attachmentError=1` in the address makes the ticket page say that the files are
+  // missing and can be added there. (A search parameter, because a redirect can't carry
+  // any other message to the next page.)
+  if (files.length > 0) {
+    try {
+      await uploadTicketAttachments(ticketId, files);
+    } catch {
+      return redirect(`/tickets/${ticketId}?attachmentError=1`);
+    }
+  }
+  return redirect(`/tickets/${ticketId}`);
 }

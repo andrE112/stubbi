@@ -90,19 +90,24 @@ function refreshAccessToken(): Promise<boolean> {
 }
 
 /**
- * Calls a JSON endpoint under /api and parses the response body with the
- * given schema. Requests are same-origin, so the browser sends the session
- * cookie automatically and no base URL is needed (docs/architecture.md §1).
+ * Sends a request to the API with the access token, and hands back the successful
+ * response as it is, without reading its body. apiFetch() below builds on it for JSON
+ * answers; a file download (api/attachments.ts) uses it directly, since a file is not
+ * JSON. A failed request throws an ApiRequestError. Requests are same-origin, so the
+ * browser sends the session cookie automatically and no base URL is needed
+ * (docs/architecture.md §1).
  *
  * `isRetry` is only ever set by this function itself, when it retries a request
  * after a refresh: callers never need to pass it.
  */
-export async function apiFetch<T>(
+export async function apiRequest(
   path: string,
-  schema: Schema<T>,
   init?: RequestInit,
   isRetry = false,
-): Promise<T> {
+): Promise<Response> {
+  // No Content-Type here on purpose: each caller sets its own (JSON callers send
+  // 'application/json'). For a FormData body the browser adds the right one by itself,
+  // including the "boundary" that separates the parts of the form.
   const response = await fetch(`/api${path}`, {
     ...init,
     headers: {
@@ -112,41 +117,51 @@ export async function apiFetch<T>(
     },
   });
 
+  if (response.ok) {
+    return response;
+  }
+
+  // An expired access token (docs/api-conventions.md §5): refresh it once and
+  // retry this same request once. Login and refresh itself are excluded, since a
+  // 401 there means wrong credentials or an invalid refresh cookie, not an
+  // expired access token.
+  const canRetryWithRefresh =
+    response.status === 401 && !isRetry && path !== '/auth/login' && path !== '/auth/refresh';
+
+  if (canRetryWithRefresh) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      return apiRequest(path, init, true);
+    }
+  }
+
+  // An error page from a proxy (e.g. while the backend restarts) may not be JSON at all.
+  const body: unknown = await response.json().catch(() => null);
+  const parsedError = apiErrorSchema.safeParse(body);
+  if (parsedError.success) {
+    const { code, message, details } = parsedError.data.error;
+    throw new ApiRequestError(response.status, code, message, details);
+  }
+  // The server didn't return the expected error shape either.
+  throw new ApiRequestError(
+    response.status,
+    'INTERNAL_ERROR',
+    'The server returned an unexpected error.',
+  );
+}
+
+/**
+ * Calls a JSON endpoint under /api and parses the response body with the
+ * given schema.
+ */
+export async function apiFetch<T>(path: string, schema: Schema<T>, init?: RequestInit): Promise<T> {
+  const response = await apiRequest(path, init);
+
   // 204 No Content (e.g. after a DELETE) has no body: the schema receives `undefined`.
   if (response.status === 204) {
     return schema.parse(undefined);
   }
 
-  // An error page from a proxy (e.g. while the backend restarts) may not be JSON at all.
   const body: unknown = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    // An expired access token (docs/api-conventions.md §5): refresh it once and
-    // retry this same request once. Login and refresh itself are excluded, since a
-    // 401 there means wrong credentials or an invalid refresh cookie, not an
-    // expired access token.
-    const canRetryWithRefresh =
-      response.status === 401 && !isRetry && path !== '/auth/login' && path !== '/auth/refresh';
-
-    if (canRetryWithRefresh) {
-      const refreshed = await refreshAccessToken();
-      if (refreshed) {
-        return apiFetch(path, schema, init, true);
-      }
-    }
-
-    const parsedError = apiErrorSchema.safeParse(body);
-    if (parsedError.success) {
-      const { code, message, details } = parsedError.data.error;
-      throw new ApiRequestError(response.status, code, message, details);
-    }
-    // The server didn't return the expected error shape either.
-    throw new ApiRequestError(
-      response.status,
-      'INTERNAL_ERROR',
-      'The server returned an unexpected error.',
-    );
-  }
-
   return schema.parse(body);
 }
