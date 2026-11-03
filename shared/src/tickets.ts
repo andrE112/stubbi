@@ -40,8 +40,13 @@ export const statusCommentSchema = z
   .max(5_000, 'The comment may be at most 5,000 characters long.')
   .refine((text) => !text.includes('\0'), 'The comment contains characters that are not allowed.');
 
-/** The text of a comment or internal note: the same rules as the note on a status change. */
-export const commentBodySchema = statusCommentSchema;
+/** The text of a comment or internal note: the same limits as the note on a status change. */
+export const commentBodySchema = z
+  .string()
+  .trim()
+  .min(1, 'Write a comment.')
+  .max(5_000, 'The comment may be at most 5,000 characters long.')
+  .refine((text) => !text.includes('\0'), 'The comment contains characters that are not allowed.');
 
 // ---------------------------------------------------------------------------
 // Requests

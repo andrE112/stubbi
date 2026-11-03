@@ -31,7 +31,12 @@ describe('a new comment', () => {
     expect(createCommentRequestSchema.parse({ body: 'Note', isInternal: 'true' }).isInternal).toBe(
       true,
     );
-    expect(createCommentRequestSchema.safeParse({ body: '   ' }).success).toBe(false);
+    expect(createCommentRequestSchema.safeParse({ body: '   ' }).error?.issues[0]?.message).toBe(
+      'Write a comment.',
+    );
+    expect(
+      createCommentRequestSchema.safeParse({ body: 'a' + String.fromCharCode(0) }).success,
+    ).toBe(false);
     expect(createCommentRequestSchema.safeParse({ body: 'x', isInternal: 'yes' }).success).toBe(
       false,
     );

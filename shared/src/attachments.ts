@@ -63,6 +63,3 @@ export const attachmentSchema = z.object({
   createdAt: z.string(),
 });
 export type Attachment = z.infer<typeof attachmentSchema>;
-
-/** POST /api/tickets/:id/attachments answers with the files it saved. */
-export const attachmentListSchema = z.array(attachmentSchema);
