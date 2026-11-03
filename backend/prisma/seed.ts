@@ -1,7 +1,7 @@
-// Demo accounts for local development and manual testing (docs/architecture.md
-// repository layout). Run with `npm run db:seed -w @stubbi/backend`.
-// Safe to run more than once: each user is upserted by email, so re-running never
-// creates duplicates.
+// Demo accounts and starter categories for local development and manual testing
+// (docs/architecture.md repository layout). Run with `npm run db:seed -w @stubbi/backend`.
+// Safe to run more than once: each user is upserted by email and each category by
+// name, so re-running never creates duplicates.
 import { prisma } from '../src/db.ts';
 import { hashPassword } from '../src/lib/password.ts';
 import type { Role } from '@stubbi/shared';
@@ -31,6 +31,25 @@ const users: SeedUser[] = [
   },
 ];
 
+// What the first tickets can be about (F-05). Admins can add, rename and deactivate
+// categories later in the app.
+const categoryNames = ['Hardware', 'Software', 'Account & access', 'Network', 'Other'];
+
+async function seedCategories() {
+  for (const name of categoryNames) {
+    const result = await prisma.category.upsert({
+      where: { name },
+      create: { name, isActive: true },
+      // Reset like the demo users: a category an admin deactivated is active again.
+      update: { isActive: true },
+    });
+
+    // Same trick as for the users below: only update() moves updatedAt away from createdAt.
+    const wasCreated = result.createdAt.getTime() === result.updatedAt.getTime();
+    console.log(`${wasCreated ? 'created' : 'reset'} category ${result.name}`);
+  }
+}
+
 async function main() {
   // Hashing is deliberately slow (ADR-006), so do it once and reuse it for every user.
   const passwordHash = hashPassword(DEMO_PASSWORD);
@@ -54,6 +73,8 @@ async function main() {
         : `reset user ${result.email} (${result.role})`,
     );
   }
+
+  await seedCategories();
 }
 
 main()
