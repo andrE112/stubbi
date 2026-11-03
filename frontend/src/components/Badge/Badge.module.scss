@@ -26,3 +26,14 @@
   background: var(--color-danger-bg);
   color: var(--color-danger);
 }
+
+.info {
+  background: var(--color-info-bg);
+  color: var(--color-info);
+}
+
+// Dark grey with white text: for something finished, e.g. a closed ticket.
+.dark {
+  background: var(--color-neutral-700);
+  color: var(--color-neutral-0);
+}
