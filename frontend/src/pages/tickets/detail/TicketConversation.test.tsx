@@ -294,7 +294,7 @@ describe('sending a comment', () => {
     choose('Files (optional)', [makeFile('tool.exe')]);
     fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
 
-    expect(await screen.findByText('Write a short explanation.')).toBeTruthy();
+    expect(await screen.findByText('Write a comment.')).toBeTruthy();
     expect(screen.getByText('"tool.exe" is not a file type that can be uploaded.')).toBeTruthy();
     expect(callsTo(fetchStub, 'POST', '/api/tickets/12/comments')).toHaveLength(0);
   });
