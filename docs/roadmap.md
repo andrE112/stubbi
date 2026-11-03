@@ -30,7 +30,7 @@ flowchart TB
 | 0 | Planning & docs | Working rules, vision, target architecture, this roadmap | ✅ |
 | 1 | Tech stack & architecture | Confirmed stack, ADRs, roles, lifecycle, domain model, API conventions | ✅ |
 | 2 | Boilerplate | Running monorepo (frontend + backend + database), CI green | ✅ |
-| 3 | Authentication & authorization | Login/logout, sessions, forced password change, role checks | ⬜ |
+| 3 | Authentication & authorization | Login/logout, tokens, forced password change, role checks | ✅ |
 | 4 | Users & categories | Admin manages accounts and categories | ⬜ |
 | 5 | Core ticket management | Full ticket lifecycle end to end | ⬜ |
 | 6 | Comments & attachments | Conversation, internal notes, files, activity timeline | ⬜ |
@@ -114,36 +114,39 @@ flowchart TB
 
 **Database**
 
-- [ ] Prisma models `User` and `RefreshToken`, first migration
-- [ ] Seed script: one admin plus a demo user per role, each with a temporary password
+- [x] Prisma models `User` and `RefreshToken`, first migration
+- [x] Seed script: one admin plus a demo user per role, each with a temporary password
 
 **Backend**
 
-- [ ] `lib/password.ts`: hash and verify with Argon2id (`node:crypto`), and the password rules (at least 8 characters with an upper-case letter, a lower-case letter, a digit and a special character)
-- [ ] `lib/tokens.ts`: create and verify access tokens with `jose` (HS256, 10 minutes, issuer and audience), and create, hash, rotate and revoke refresh tokens
-- [ ] `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/password`
-- [ ] Refresh-token rotation with family-wide reuse detection and a 10-second race window; hourly cleanup of expired tokens
-- [ ] Middleware: `requireAuth`, `requireRole`, `originCheck`, and the `mustChangePassword` gate
-- [ ] Login rate limiting (`express-rate-limit`) per IP and per email, with equal response times for unknown emails
-- [ ] `JWT_SECRET` in the validated config, `.env.example` and the Docker demo
+- [x] `lib/password.ts`: hash and verify with Argon2id (`node:crypto`), and the password rules (at least 8 characters with an upper-case letter, a lower-case letter, a digit and a special character)
+- [x] `lib/tokens.ts`: create and verify access tokens with `jose` (HS256, 10 minutes, issuer and audience), and create, hash, rotate and revoke refresh tokens
+- [x] `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/password`
+- [x] Refresh-token rotation with family-wide reuse detection and a 10-second race window; hourly cleanup of expired tokens
+- [x] Middleware: `requireAuth`, `requireRole`, `originCheck`, and the `mustChangePassword` gate
+- [x] Login rate limiting (`express-rate-limit`) per IP and per email, with equal response times for unknown emails
+- [x] `JWT_SECRET` in the validated config, `.env.example` and the Docker demo (plus `APP_ORIGIN` and `LOGIN_RATE_LIMIT`)
 
 **Frontend**
 
-- [ ] Access token held in memory in the API client, sent as `Authorization: Bearer`
-- [ ] Refresh-and-retry on `401` with a single shared refresh call, and a silent refresh when the page loads
-- [ ] Login page, change-password page (forced on first login, also reachable from the profile), logout
-- [ ] Protected layout with role-based navigation, and a Forbidden page
-- [ ] New own components as needed: `TextField`, `PasswordField`, `FormError`
+- [x] Access token held in memory in the API client, sent as `Authorization: Bearer`
+- [x] Refresh-and-retry on `401` with a single shared refresh call, and a silent refresh when the page loads
+- [x] Login page, change-password page (forced on first login, also reachable from the profile), logout
+- [x] Protected layout with role-based navigation, and a Forbidden page
+- [x] New own components as needed: `TextField`, `PasswordField`, `FormError`
 
 **Tests**
 
-- [ ] Unit: password hashing and rules, token creation and verification, rotation and reuse detection
-- [ ] Integration: every auth endpoint, plus `401`/`403` cases and the forced password change
-- [ ] Component: login form validation and the protected-route redirect
-- [ ] End-to-end: log in, forced password change, log out, and a blocked page for the wrong role
+- [x] Unit: password hashing and rules, token creation and verification, rotation and reuse detection
+- [x] Integration: every auth endpoint, plus `401`/`403` cases and the forced password change
+- [x] Component: login form validation and the protected-route redirect
+- [x] End-to-end: log in, forced password change, log out, and a blocked page for the wrong role
 
 **Agents & skills:** backend and frontend in parallel worktrees once the auth schemas are in `shared/`. **`/security-review` is mandatory**, plus `/code-review`.
 **Done when:** every seeded role can log in and sees only permitted pages and data, a new user must change their password first, tokens refresh without the user noticing, and the security review has no open high-severity findings.
+**How it went:** the security core (password hashing, tokens, rotation) was written in the main session, then two subagents built the endpoints and the UI in parallel. 67 unit, component and integration tests plus 6 end-to-end tests. `/security-review` found two real problems, both fixed with regression tests: the reuse-detection window slid forward on every replay (a stolen refresh token could be replayed forever), and the post-login redirect accepted `//another-site`. Two bugs were also found by running the app: the origin check compared against the backend's own host instead of the browser's address, and a flaky token test.
+
+**Known gap for Step 4:** `requireRole` and the forced-password-change gate are implemented and unit-tested, but no route uses them yet, because the only endpoints so far are health and auth. They must be mounted on the first protected module (users, categories, tickets).
 
 ---
 

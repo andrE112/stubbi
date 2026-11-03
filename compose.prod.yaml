@@ -28,6 +28,11 @@ services:
       NODE_ENV: production
       PORT: 3000
       DATABASE_URL: postgresql://stubbi:${POSTGRES_PASSWORD:-stubbi}@db:5432/stubbi
+      # Signs the access tokens. The default is only for the local demo: set your own
+      # JWT_SECRET (at least 32 characters) in the environment for anything else.
+      JWT_SECRET: ${JWT_SECRET:-demo-only-secret-please-change-me-32-chars}
+      # The address the browser opens; /api/auth requests must come from it.
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
     depends_on:
       db:
         condition: service_healthy

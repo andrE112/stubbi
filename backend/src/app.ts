@@ -3,20 +3,28 @@
 // and start it on a random port instead of the real one.
 import express, { Router } from 'express';
 import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
 import { requestLogger } from './middleware/request-logger.ts';
 import { notFoundHandler, errorHandler } from './middleware/error-handler.ts';
+import { originCheck } from './middleware/origin-check.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
+import { authRouter } from './modules/auth/auth.routes.ts';
 
 export function createApp() {
   const app = express();
 
   app.use(helmet());
   app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
   app.use(requestLogger);
 
   // One router collects every module's routes; more modules add their router here later.
   const apiRouter = Router();
   apiRouter.use(healthRouter);
+  // originCheck only inspects POST/PATCH/DELETE under /auth, so it's mounted for the
+  // whole API router without affecting other modules' GET requests.
+  apiRouter.use('/auth', originCheck);
+  apiRouter.use(authRouter);
   app.use('/api', apiRouter);
 
   // Runs for any /api request no module router matched.

@@ -9,6 +9,8 @@ export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
+    // Runs after `prisma migrate dev`/`reset`, and via `npm run db:seed`.
+    seed: 'node prisma/seed.ts',
   },
   datasource: {
     url: process.env.DATABASE_URL ?? '',

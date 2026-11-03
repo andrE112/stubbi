@@ -5,6 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'e2e',
+  // Resets the demo accounts before the suite runs, so it can be repeated.
+  globalSetup: './e2e/global-setup.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -24,6 +26,9 @@ export default defineConfig({
       url: 'http://localhost:3000/api/health',
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
+      // These tests log in many times from one address; the real limit (10 failed
+      // attempts per 15 minutes) would make repeated runs fail.
+      env: { LOGIN_RATE_LIMIT: '200' },
     },
     {
       command: 'npm run dev:frontend',

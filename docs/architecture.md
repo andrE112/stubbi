@@ -167,7 +167,7 @@ stubbi/
 └── docs/
 ```
 
-The tree shows the target layout; folders for later features appear in the step that builds them. **After Step 2** the code contains the `health` module, the backend `lib/` (errors, logger) and `middleware/` (request logger, error handler), and in the frontend: `api/` (client, health), components `Button`, `Badge`, `PageLoader`, the `AppLayout` shell and the home, not-found and error pages.
+The tree shows the target layout; folders for later features appear in the step that builds them. **After Step 3** the code contains the `health` and `auth` modules, the backend `lib/` (errors, logger, password, tokens) and `middleware/` (request logger, error handler, requireAuth/requireRole, validate, origin check), and in the frontend: `api/` (client, auth, health), `auth/` (context and route guards), components `Button`, `Badge`, `PageLoader`, `TextField`, `PasswordField`, `FormError`, the `AppLayout` shell and the home, login, change-password, forbidden, not-found and error pages.
 
 ## 5. Backend
 
@@ -488,7 +488,9 @@ sequenceDiagram
 
 **Forced password change.** While a user's token says `mustChangePassword`, only `me`, `password` and `logout` are allowed; everything else answers `403 PASSWORD_CHANGE_REQUIRED`.
 
-**Revocation.** Logout, deactivation, a role change and a password change revoke refresh tokens immediately, so the user cannot continue past their current access token, which expires within 10 minutes.
+**Revocation.** Logout, deactivation, a role change and a password change revoke refresh tokens immediately, so the user cannot continue past their current access token, which expires within 10 minutes. A password change revokes **every** login of that user, the caller's own included, and hands the caller a brand-new refresh token, so nothing issued before the change survives it.
+
+**Measuring the race window.** A refresh token records when it was *first* exchanged, and that time is never moved. Repeating a token inside the 10-second window is treated as two browser tabs refreshing at once; after the window, the same token being presented again revokes the whole login.
 
 ## 9. Live updates
 

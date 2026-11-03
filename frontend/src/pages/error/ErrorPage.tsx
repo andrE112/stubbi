@@ -1,4 +1,4 @@
-import { isRouteErrorResponse, useRouteError } from 'react-router';
+import { Navigate, isRouteErrorResponse, useRouteError } from 'react-router';
 import { ApiRequestError } from '../../api/client.ts';
 import styles from './ErrorPage.module.scss';
 
@@ -19,6 +19,13 @@ function describeError(error: unknown): string {
 // of the page whenever a loader, action, or a component underneath throws.
 export function ErrorPage() {
   const error = useRouteError();
+
+  // A login that ended while the page was open (the refresh token expired or was
+  // revoked) surfaces here as a 401. Showing "something went wrong" would be
+  // confusing: send the user to the login page instead.
+  if (error instanceof ApiRequestError && error.status === 401) {
+    return <Navigate to="/login" replace />;
+  }
 
   return (
     <div className={styles.page}>
