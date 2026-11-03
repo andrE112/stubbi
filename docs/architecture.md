@@ -99,6 +99,12 @@ Charts for dashboards (Step 8) start as own SVG components. A chart library is a
 - **Result:** `npm audit` reports 0 vulnerabilities.
 - **When to remove them:** once a Prisma release ships fixed versions itself. Check with `npm ls deepmerge-ts mysql2` after upgrading Prisma.
 
+**Dependency update of 2026-11-03:** 19 new advisories had been published since the last clean audit (4 high, 15 moderate).
+- **Plain patch updates** fixed the four high-severity ones: `vite` 8.3.0 → 8.3.5, `zod` 4.6.5 → 4.6.7, `vitest` 5.0.1 → 5.1.0, plus `npm audit fix` for the transitive `body-parser`, `qs`, `fast-uri` and `undici`.
+- **`minimatch` override (lint tooling only):** the remaining 11 advisories were one denial-of-service issue in `minimatch` 10, which ESLint and typescript-eslint use to match file patterns. Even their newest releases still require version 10, and npm's suggested fix was a downgrade to ESLint 4. The `overrides` section therefore pins `minimatch` 11.0.4.
+  - Because that is outside the range those packages declare, it was verified, not assumed: with a deliberately broken probe file in place, ESLint checked **the same 107 files and reported exactly the same problems** before and after the change.
+  - **When to remove it:** once ESLint and typescript-eslint depend on `minimatch` 11 themselves. Check with `npm view eslint dependencies.minimatch`.
+
 ## 4. Repository layout
 
 ```text
