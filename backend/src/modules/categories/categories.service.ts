@@ -1,6 +1,7 @@
 // Business rules for ticket categories (F-05). Anyone logged in may list them; only
 // admins create or change them (the routes check that).
 import type { Category, CreateCategoryRequest, Role, UpdateCategoryRequest } from '@stubbi/shared';
+import { isStaff } from '../tickets/ticket-status.ts';
 import { prisma } from '../../db.ts';
 import { recordAudit } from '../../lib/audit.ts';
 import { ConflictError, NotFoundError } from '../../lib/errors.ts';
@@ -20,7 +21,7 @@ export function toCategory(category: DbCategory): Category {
  * them, Support to filter the ticket list by them (older tickets keep their category).
  */
 export async function listCategories(role: Role, includeInactive: boolean): Promise<Category[]> {
-  const showInactive = (role === 'SUPPORT' || role === 'ADMIN') && includeInactive;
+  const showInactive = isStaff(role) && includeInactive;
 
   const categories = await prisma.category.findMany({
     where: showInactive ? {} : { isActive: true },
