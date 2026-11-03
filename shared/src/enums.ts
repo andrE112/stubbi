@@ -25,6 +25,22 @@ export const ticketPrioritySchema = z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']);
 export type TicketPriority = z.infer<typeof ticketPrioritySchema>;
 export const TICKET_PRIORITIES = ticketPrioritySchema.options;
 
+/** Why Support closed a ticket without resolving it. */
+export const closeReasonSchema = z.enum(['DUPLICATE', 'INVALID', 'CANCELLED']);
+export type CloseReason = z.infer<typeof closeReasonSchema>;
+export const CLOSE_REASONS = closeReasonSchema.options;
+
+/** What a ticket history entry records. */
+export const ticketEventTypeSchema = z.enum([
+  'CREATED',
+  'DETAILS_EDITED',
+  'PRIORITY_CHANGED',
+  'CATEGORY_CHANGED',
+  'ASSIGNED',
+  'STATUS_CHANGED',
+]);
+export type TicketEventType = z.infer<typeof ticketEventTypeSchema>;
+
 /** Actions written to the audit log when an admin changes something (F-04, F-05). */
 export const auditActionSchema = z.enum([
   'USER_CREATED',
@@ -34,6 +50,7 @@ export const auditActionSchema = z.enum([
   'USER_PASSWORD_RESET',
   'CATEGORY_CREATED',
   'CATEGORY_UPDATED',
+  'TICKET_DELETED',
 ]);
 export type AuditAction = z.infer<typeof auditActionSchema>;
 export const AUDIT_ACTIONS = auditActionSchema.options;

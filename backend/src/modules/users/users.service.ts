@@ -15,6 +15,7 @@ import { recordAudit } from '../../lib/audit.ts';
 import { ConflictError, NotFoundError } from '../../lib/errors.ts';
 import { generateTemporaryPassword, hashPassword } from '../../lib/password.ts';
 import { isUniqueConstraintError } from '../../lib/prisma-errors.ts';
+import { escapeLikePattern } from '../../lib/search.ts';
 import { revokeAllTokensForUser } from '../../lib/tokens.ts';
 import type { Prisma, User as DbUser } from '../../generated/prisma/client.ts';
 
@@ -32,15 +33,6 @@ export function toUser(user: DbUser): User {
     // Dates travel as ISO 8601 strings (docs/api-conventions.md §1).
     createdAt: user.createdAt.toISOString(),
   };
-}
-
-/**
- * Prisma's `contains` becomes a SQL `LIKE '%text%'`, where `%` and `_` are wildcards
- * and are not escaped for us. A backslash in front turns them (and the backslash
- * itself) into plain characters, so searching for "50%" finds "50%" and not everything.
- */
-function escapeLikePattern(text: string): string {
-  return text.replace(/[\\%_]/g, '\\$&');
 }
 
 /** One page of users, filtered by the query and sorted by full name. */
