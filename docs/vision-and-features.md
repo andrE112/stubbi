@@ -151,8 +151,8 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 | F-09 | Assignment | Assign to self or to any active Support or Admin user, reassign | Must | 5 | Done |
 | F-10 | Status workflow | Lifecycle from §5 enforced in the API | Must | 5 | Done |
 | F-11 | Ticket history | Audit trail of every change | Must | 5 | Done |
-| F-12 | Comments & internal notes | Public conversation plus Support-only notes | Must | 6 | Planned |
-| F-13 | Attachments | Upload and download files with validation | Should | 6 | Planned |
+| F-12 | Comments & internal notes | Public conversation plus Support-only notes. Comments are permanent (no editing or deleting). A requester's reply on a *Waiting on Requester* ticket moves it back to *In Progress*. No plain comments on a *Resolved* ticket (the requester confirms or reopens it) and none on a *Closed* one | Must | 6 | Planned |
+| F-13 | Attachments | Up to 5 files per comment, or on the ticket itself (when creating it, or later by whoever may edit its description). At most 10 MB each; images (PNG, JPEG, GIF, WebP), PDF, text/log/CSV, Word, Excel, PowerPoint and ZIP. Files are permanent. Files on internal notes are only for Support and Admin | Should | 6 | Planned |
 | F-14 | In-app notifications | Notification centre with live updates | Should | 7 | Planned |
 | F-15 | Email notifications | Emails on key ticket events | Should | 7 | Planned |
 | F-16 | Dashboards | Role-specific overview pages and KPIs | Should | 8 | Planned |
@@ -170,7 +170,8 @@ The UI hides what a user can't do, but **the API is the source of truth** and ch
 | Create ticket | For themselves | For any requester | For any requester |
 | View tickets | Own only | All | All |
 | Edit title / description | Own ticket while *New* | ✅ | ✅ |
-| Public comment | On own tickets | ✅ | ✅ |
+| Public comment | On own tickets, except while *Resolved* | ✅ | ✅ |
+| Attach files | With own comments; to own ticket while *New* | ✅ | ✅ |
 | Read / write internal notes | ❌ | ✅ | ✅ |
 | Change status | Per lifecycle §5 (reopen / confirm) | Per lifecycle §5 | Per lifecycle §5 |
 | Change priority / category | ❌ | ✅ | ✅ |
@@ -201,6 +202,13 @@ Follow-up decisions made in Step 1 for simplicity, accepted by the author togeth
 - **No teams/queues.** With one organisation and one Support role, every Support user sees all tickets. Teams can come back as a Step 9 candidate if needed.
 - **Five statuses** instead of six: the draft's *Open* status was dropped, because being assigned is already shown by the assignee field.
 - **No password reset by email.** Admins set a temporary password instead, which fits admin-managed accounts.
+
+Decisions for Step 6 (comments and attachments), from the author (2026-11-03):
+
+- **Attachments:** at most 10 MB per file and 5 files per comment. Allowed: images (PNG, JPEG, GIF, WebP), PDF, plain text/log/CSV, Word, Excel, PowerPoint and ZIP.
+- **Comments and files are permanent.** Like an email thread, nothing can be edited or deleted afterwards, so the conversation can always be trusted. Admins can still delete a whole ticket.
+- **Resolved tickets:** the requester either confirms the solution or reopens the ticket with a comment. There is no plain comment in between, so a status change is always deliberate.
+- **Closed is final**, also for comments and internal notes.
 
 ## 10. Non-functional requirements
 
