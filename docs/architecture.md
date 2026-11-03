@@ -286,7 +286,7 @@ sequenceDiagram
 | Errors | Typed error classes + one `errorHandler`; unexpected errors are logged with details and returned as a generic `500` |
 | Logging | Small own logger in `lib/logger.ts` printing one JSON line per event, with a request ID for every request |
 | Events | `node:events` `EventEmitter` in `lib/events.ts` with typed event names |
-| Scheduled jobs | `setInterval` timers started in `server.ts`: auto-close resolved tickets, delete expired sessions |
+| Scheduled jobs | `setInterval` timers started in `server.ts`, run once at startup and then every hour: close tickets that have been *Resolved* for 7 days (the history shows the system as the actor), and delete expired refresh tokens |
 | TypeScript rules | Erasable syntax only (no `enum`, no parameter properties); relative imports end in `.ts` |
 
 ## 6. Frontend
@@ -577,6 +577,8 @@ flowchart LR
 ```
 
 In development, only `db` and `mailpit` run in Docker (`compose.yaml`). The backend runs with `node --watch`, and the frontend with the Vite dev server, which proxies `/api` to the backend.
+
+**Uploaded files (Step 6)** are stored in the folder `UPLOAD_DIR`. In development that is `backend/uploads` (ignored by git and Docker); in the demo it is the `uploads` volume at `/app/backend/uploads`, so files survive rebuilding the containers. nginx accepts request bodies up to 55 MB (5 files of 10 MB plus the form fields). The tests write their files to the system's temporary folder.
 
 ## 11. Testing strategy
 
