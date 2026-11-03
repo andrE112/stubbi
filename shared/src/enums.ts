@@ -24,3 +24,16 @@ export const TICKET_STATUSES = ticketStatusSchema.options;
 export const ticketPrioritySchema = z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']);
 export type TicketPriority = z.infer<typeof ticketPrioritySchema>;
 export const TICKET_PRIORITIES = ticketPrioritySchema.options;
+
+/** Actions written to the audit log when an admin changes something (F-04, F-05). */
+export const auditActionSchema = z.enum([
+  'USER_CREATED',
+  'USER_UPDATED',
+  'USER_DEACTIVATED',
+  'USER_REACTIVATED',
+  'USER_PASSWORD_RESET',
+  'CATEGORY_CREATED',
+  'CATEGORY_UPDATED',
+]);
+export type AuditAction = z.infer<typeof auditActionSchema>;
+export const AUDIT_ACTIONS = auditActionSchema.options;
