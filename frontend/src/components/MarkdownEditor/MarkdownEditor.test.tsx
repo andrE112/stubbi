@@ -101,6 +101,19 @@ describe('MarkdownEditor', () => {
     expect(screen.getByText(/Drop files here to attach them/)).toBeTruthy();
   });
 
+  it('ignores a file dropped on an editor that takes no files, keeping the text', () => {
+    render(<MarkdownEditor id="body" name="body" label="Comment" defaultValue="Long note" />);
+    const box = textBox().parentElement!;
+    const files = [makeFile('a.png')];
+
+    fireEvent.dragOver(box, { dataTransfer: { types: ['Files'], files } });
+    // fireEvent returns false when the handler called preventDefault(): the browser
+    // won't open the file in the tab.
+    expect(fireEvent.drop(box, { dataTransfer: { types: ['Files'], files } })).toBe(false);
+    expect(textBox().value).toBe('Long note');
+    expect(screen.queryByText(/Drop files here/)).toBeNull();
+  });
+
   it('shows an error under the box', () => {
     render(<MarkdownEditor id="body" name="body" label="Comment" error="Write a comment." />);
     expect(screen.getByText('Write a comment.')).toBeTruthy();

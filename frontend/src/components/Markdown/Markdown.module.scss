@@ -27,10 +27,11 @@
   }
 
   // A single line break inside a paragraph stays a line break, as in GitHub comments
-  // (standard Markdown would join the lines). People write tickets like messages.
+  // (standard Markdown would join the lines), and so do several spaces in a row, e.g. in
+  // a pasted log. People write tickets like messages.
   p,
   td {
-    white-space: pre-line;
+    white-space: pre-wrap;
   }
 
   // A task list item ("- [ ] ...") shows its checkbox instead of a bullet.

@@ -29,11 +29,16 @@ const components: Components = {
   h6: ({ children }) => <h6 className={styles.heading}>{children}</h6>,
   // Links open in a new tab, so the ticket stays open. `noopener noreferrer` keeps the
   // other website from reaching back into Stubbi's tab or learning the ticket's address.
-  a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer nofollow">
-      {children}
-    </a>
-  ),
+  // A link whose address react-markdown removed as unsafe (e.g. "javascript:") has no
+  // `href` left: it is shown as plain text instead of a link that goes nowhere.
+  a: ({ href, children }) =>
+    href ? (
+      <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+        {children}
+      </a>
+    ) : (
+      <>{children}</>
+    ),
   // ![description](address) shows only the description, in brackets; the image itself is
   // never requested. (Files belong in attachments, which need a login to download.)
   img: ({ alt }) => (alt ? <span className={styles.imageAlt}>[{alt}]</span> : null),

@@ -151,20 +151,27 @@ export function MarkdownEditor({
     setText(next.text);
   }
 
-  // Dragging files over the box: `dataTransfer.types` says what is being dragged. Only
-  // files are accepted; preventDefault() tells the browser "you may drop here" (instead of
-  // opening the file in the tab).
+  // Dragging files over the box: `dataTransfer.types` says what is being dragged.
+  // preventDefault() stops the browser's own handling, which would open the file in the
+  // tab and lose the text written so far. Editors that take files show the drop zone and
+  // hand the files over; the others simply ignore a dropped file.
   function handleDragOver(event: DragEvent) {
-    if (!onFilesDropped || !event.dataTransfer.types.includes('Files')) return;
+    if (!event.dataTransfer.types.includes('Files')) return;
     event.preventDefault();
-    setDragging(true);
+    if (onFilesDropped) setDragging(true);
+  }
+
+  // Leaving the box, not just moving from the text box onto the toolbar inside it
+  // (`relatedTarget` is where the pointer went).
+  function handleDragLeave(event: DragEvent) {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
   }
 
   function handleDrop(event: DragEvent) {
     setDragging(false);
-    if (!onFilesDropped || event.dataTransfer.files.length === 0) return;
+    if (event.dataTransfer.files.length === 0) return;
     event.preventDefault();
-    onFilesDropped(Array.from(event.dataTransfer.files));
+    onFilesDropped?.(Array.from(event.dataTransfer.files));
   }
 
   const boxClass = [styles.box, dragging && styles.dragging, error && styles.invalid]
@@ -179,7 +186,7 @@ export function MarkdownEditor({
       <div
         className={boxClass}
         onDragOver={handleDragOver}
-        onDragLeave={() => setDragging(false)}
+        onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
         <div className={styles.header}>
