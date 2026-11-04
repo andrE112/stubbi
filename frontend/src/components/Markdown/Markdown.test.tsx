@@ -81,9 +81,9 @@ describe('Markdown', () => {
     const page = renderMarkdown(
       '[click](javascript:alert(1)) and [data](data:text/html;base64,PHNjcmlwdD4=)',
     );
-    for (const link of Array.from(page.querySelectorAll('a'))) {
-      expect(link.getAttribute('href') ?? '').not.toMatch(/^(javascript|data):/i);
-    }
+    // The words stay, as plain text: no link that goes nowhere.
+    expect(page.querySelectorAll('a')).toHaveLength(0);
+    expect(page.textContent).toContain('click');
   });
 
   it('does not load images from other websites, but keeps their description', () => {

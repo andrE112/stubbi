@@ -59,6 +59,11 @@ export function FileInput({ id, label, files, onChange, error, inputRef }: FileI
     setDragging(true);
   }
 
+  // Only when the pointer really leaves the picker, not when it moves onto the list inside.
+  function handleDragLeave(event: DragEvent) {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+  }
+
   function handleDrop(event: DragEvent) {
     setDragging(false);
     if (event.dataTransfer.files.length === 0) return;
@@ -70,7 +75,7 @@ export function FileInput({ id, label, files, onChange, error, inputRef }: FileI
     <div
       className={dragging ? `${styles.field} ${styles.dragging}` : styles.field}
       onDragOver={handleDragOver}
-      onDragLeave={() => setDragging(false)}
+      onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
       <label htmlFor={id} className={styles.label}>
