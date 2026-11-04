@@ -262,6 +262,53 @@ describe('sending a comment', () => {
     expect(screen.queryByRole('list', { name: 'Chosen files' })).toBeNull();
   });
 
+  it('sends files dropped onto the comment box, together with the formatted text', async () => {
+    const fetchStub = await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () => Response.json(ticketWith(requesterActions)),
+      'POST /api/tickets/12/comments': () =>
+        Response.json(ticketWith(requesterActions), { status: 201 }),
+    });
+    renderTicketPage();
+
+    const box = (await screen.findByLabelText('Comment')) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: 'See the log' } });
+    box.setSelectionRange(8, 11);
+    fireEvent.click(screen.getByRole('button', { name: 'Bold' }));
+
+    // Two files at once, then one more: they all end up in the list.
+    const dropOn = (files: File[]) => {
+      fireEvent.dragOver(box.parentElement!, { dataTransfer: { types: ['Files'], files } });
+      fireEvent.drop(box.parentElement!, { dataTransfer: { types: ['Files'], files } });
+    };
+    dropOn([makeFile('photo.png'), makeFile('printer.log')]);
+    dropOn([makeFile('notes.txt')]);
+    expect(screen.getByRole('list', { name: 'Chosen files' }).children).toHaveLength(3);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+    await waitFor(() =>
+      expect(callsTo(fetchStub, 'POST', '/api/tickets/12/comments')).toHaveLength(1),
+    );
+    const sent = formOf(callsTo(fetchStub, 'POST', '/api/tickets/12/comments')[0][1]);
+    expect(sent.get('body')).toBe('See the **log**');
+    expect(fileNames(sent)).toEqual(['photo.png', 'printer.log', 'notes.txt']);
+  });
+
+  it('shows comments with their Markdown formatting', async () => {
+    await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () =>
+        Response.json(
+          ticketWith(requesterActions, {
+            comments: [makeComment({ body: 'Try **this**:\n\n- unplug\n- wait' })],
+          }),
+        ),
+    });
+    renderTicketPage();
+
+    const region = await screen.findByRole('region', { name: 'Activity' });
+    expect((await within(region).findByText('this')).tagName).toBe('STRONG');
+    expect(within(region).getByText('unplug').tagName).toBe('LI');
+  });
+
   it('lets Support send an internal note', async () => {
     const fetchStub = await stubApiAs(adminUser, {
       'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),

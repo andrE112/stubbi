@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useFetcher } from 'react-router';
 import { Button } from '../../../components/Button/Button.tsx';
-import { FileInput } from '../../../components/FileInput/FileInput.tsx';
+import { FileInput, addFiles } from '../../../components/FileInput/FileInput.tsx';
 import { FormActions } from '../../../components/FormActions/FormActions.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
-import { TextArea } from '../../../components/TextArea/TextArea.tsx';
+import { MarkdownEditor } from '../../../components/MarkdownEditor/MarkdownEditor.tsx';
 import type { ticketAction } from './ticketAction.ts';
 import styles from './CommentForm.module.scss';
 
@@ -27,29 +27,28 @@ export function CommentForm({ canComment, canAddInternalNote, replyReopens }: Co
   const fetcher = useFetcher<typeof ticketAction>();
   const result = fetcher.data;
   const saving = fetcher.state !== 'idle';
-  const formRef = useRef<HTMLFormElement>(null);
+  // The file picker's <input>, so the editor's paperclip button can open its dialog.
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
+  // A new number gives the editor a new `key`, and React builds a fresh, empty editor.
+  const [editorKey, setEditorKey] = useState(0);
   // Somebody who may only write internal notes never gets to choose.
   const [internalChecked, setInternalChecked] = useState(false);
   const isInternal = canComment ? internalChecked : true;
 
   // After a successful comment the form starts over, ready for the next one.
-  // The files and the checkbox are React state. They are set back while rendering, as
-  // soon as a new answer from the action shows up (the "adjust state while rendering"
-  // pattern, as in auth/AuthContext.tsx).
+  // The text, the files and the checkbox are React state. They are set back while
+  // rendering, as soon as a new answer from the action shows up (the "adjust state while
+  // rendering" pattern, as in auth/AuthContext.tsx).
   const [seenResult, setSeenResult] = useState(result);
   if (result !== seenResult) {
     setSeenResult(result);
     if (result?.ok) {
       setFiles([]);
       setInternalChecked(false);
+      setEditorKey((key) => key + 1);
     }
   }
-  // The text box is "uncontrolled": the browser keeps its text, not React. Emptying it
-  // means calling reset() on the real form element, which is a job for an effect.
-  useEffect(() => {
-    if (result?.ok) formRef.current?.reset();
-  }, [result]);
 
   // The browser could send the form by itself, but not with the files: they live in
   // React state (see FileInput). So the form is read here, the files are added, and
@@ -68,7 +67,6 @@ export function CommentForm({ canComment, canAddInternalNote, replyReopens }: Co
     <section aria-labelledby="comment-heading">
       <h2 id="comment-heading">{heading}</h2>
       <form
-        ref={formRef}
         method="post"
         noValidate
         onSubmit={handleSubmit}
@@ -86,7 +84,15 @@ export function CommentForm({ canComment, canAddInternalNote, replyReopens }: Co
 
         {result?.generalError && <FormError>{result.generalError}</FormError>}
 
-        <TextArea id="comment-body" name="body" label="Comment" error={result?.fieldErrors.body} />
+        <MarkdownEditor
+          key={editorKey}
+          id="comment-body"
+          name="body"
+          label="Comment"
+          error={result?.fieldErrors.body}
+          onFilesDropped={(dropped) => setFiles((chosen) => addFiles(chosen, dropped))}
+          onAttachClick={() => fileInputRef.current?.click()}
+        />
 
         {canComment && canAddInternalNote && (
           <label className={styles.checkbox}>
@@ -107,6 +113,7 @@ export function CommentForm({ canComment, canAddInternalNote, replyReopens }: Co
           files={files}
           onChange={setFiles}
           error={result?.fieldErrors.files}
+          inputRef={fileInputRef}
         />
 
         <FormActions>

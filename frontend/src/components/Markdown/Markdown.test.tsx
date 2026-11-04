@@ -1,0 +1,94 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { Markdown } from './Markdown.tsx';
+
+afterEach(cleanup);
+
+function renderMarkdown(text: string) {
+  return render(<Markdown text={text} />).container;
+}
+
+describe('Markdown', () => {
+  it('formats what the toolbar can write', () => {
+    const page = renderMarkdown(
+      [
+        '### Steps',
+        '',
+        '**Bold**, _italic_ and `code`',
+        '',
+        '> A quote',
+        '',
+        '- one',
+        '- two',
+        '',
+        '1. first',
+        '',
+        '- [x] done',
+        '- [ ] open',
+      ].join('\n'),
+    );
+
+    expect(page.querySelector('strong')?.textContent).toBe('Bold');
+    expect(page.querySelector('em')?.textContent).toBe('italic');
+    expect(page.querySelector('code')?.textContent).toBe('code');
+    expect(page.querySelector('blockquote')?.textContent).toContain('A quote');
+    expect(page.querySelectorAll('ul li').length).toBeGreaterThanOrEqual(2);
+    expect(page.querySelector('ol li')?.textContent).toBe('first');
+
+    // Task lists show read-only checkboxes.
+    const boxes = Array.from(page.querySelectorAll('input[type="checkbox"]'));
+    expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([true, false]);
+    expect(boxes.every((box) => (box as HTMLInputElement).disabled)).toBe(true);
+  });
+
+  it('turns headings into small headings below the page sections', () => {
+    renderMarkdown('# Big\n\n## Smaller');
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
+      'Big',
+      'Smaller',
+    ]);
+  });
+
+  it('keeps single line breaks as written', () => {
+    const page = renderMarkdown('Line one\nLine two');
+    // The text keeps its line break; CSS (white-space: pre-line) shows it.
+    expect(page.querySelector('p')?.textContent).toBe('Line one\nLine two');
+  });
+
+  it('opens links in a new tab without giving the other site access', () => {
+    renderMarkdown('[Manual](https://example.com/manual)');
+    const link = screen.getByRole('link', { name: 'Manual' });
+    expect(link.getAttribute('href')).toBe('https://example.com/manual');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer nofollow');
+  });
+
+  // The safety rules: nothing a person writes may run as code in someone else's browser.
+  it('never puts raw HTML from the text into the page', () => {
+    const page = renderMarkdown(
+      'Hi <script>alert(1)</script> <img src=x onerror="alert(2)"> <b onclick="x()">b</b>',
+    );
+    expect(page.querySelector('script')).toBeNull();
+    expect(page.querySelector('img')).toBeNull();
+    expect(page.querySelector('b')).toBeNull();
+    expect(page.innerHTML).not.toContain('onerror');
+    expect(page.innerHTML).not.toContain('onclick');
+  });
+
+  it('removes javascript: and data: links', () => {
+    const page = renderMarkdown(
+      '[click](javascript:alert(1)) and [data](data:text/html;base64,PHNjcmlwdD4=)',
+    );
+    for (const link of Array.from(page.querySelectorAll('a'))) {
+      expect(link.getAttribute('href') ?? '').not.toMatch(/^(javascript|data):/i);
+    }
+  });
+
+  it('does not load images from other websites, but keeps their description', () => {
+    const page = renderMarkdown('![screenshot of the error](https://tracker.example/pixel.png)');
+    expect(page.querySelector('img')).toBeNull();
+    expect(page.textContent).toContain('screenshot of the error');
+  });
+});

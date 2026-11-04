@@ -1,0 +1,167 @@
+@use '../../styles/mixins';
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+
+.label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+// The frame around tabs, toolbar, text box and footer, like GitHub's comment box.
+.box {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+
+  &:focus-within {
+    @include mixins.focus-ring;
+  }
+}
+
+// While files are dragged over the box, it shows that they can be dropped here.
+.dragging {
+  border-style: dashed;
+  border-color: var(--color-primary);
+  background: var(--color-info-bg);
+}
+
+.invalid {
+  border-color: var(--color-danger);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.tab {
+  margin-bottom: -1px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  background: none;
+  cursor: pointer;
+
+  // The open tab joins the text box below it.
+  &[aria-selected='true'] {
+    border-color: var(--color-border);
+    border-bottom-color: var(--color-surface);
+    color: var(--color-text);
+    background: var(--color-surface);
+  }
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding-bottom: var(--space-1);
+}
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  background: none;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-neutral-100);
+  }
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+}
+
+.icon {
+  display: block;
+}
+
+// The letter buttons (H, B, I) drawn with text instead of an icon.
+.letter,
+.bold,
+.italic {
+  font-size: var(--font-size-md);
+  line-height: 1;
+}
+
+.letter,
+.bold {
+  font-weight: var(--font-weight-bold);
+}
+
+.italic {
+  font-family: Georgia, serif;
+  font-style: italic;
+}
+
+.textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  font: inherit;
+  color: var(--color-text);
+  background: transparent;
+  // Only taller or shorter: dragging it wider could break the layout.
+  resize: vertical;
+
+  // The whole box shows the focus ring instead (see .box).
+  &:focus {
+    outline: none;
+  }
+}
+
+.preview {
+  min-height: 8rem;
+  padding: var(--space-3);
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.footer {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.error {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-danger);
+}

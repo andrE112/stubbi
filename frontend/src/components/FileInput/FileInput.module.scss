@@ -47,6 +47,37 @@
   color: var(--color-text-muted);
 }
 
+.file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+// A small text button next to each chosen file.
+.remove {
+  padding: 0;
+  border: 0;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-danger);
+  text-decoration: underline;
+  background: none;
+  cursor: pointer;
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+}
+
+// While files are dragged over the picker, it shows that they can be dropped here.
+.dragging {
+  border-radius: var(--radius-md);
+  outline: 2px dashed var(--color-primary);
+  outline-offset: var(--space-1);
+  background: var(--color-info-bg);
+}
+
 .error {
   margin: 0;
   font-size: var(--font-size-sm);

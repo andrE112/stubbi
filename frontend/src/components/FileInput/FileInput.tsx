@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import type { DragEvent, Ref } from 'react';
 import {
   ATTACHMENT_ACCEPT,
   MAX_ATTACHMENT_BYTES,
@@ -15,33 +17,70 @@ type FileInputProps = {
   onChange: (files: File[]) => void;
   /** A message from the API about the files, e.g. after a refused upload. */
   error?: string;
+  /** Lets another button open the browser's file dialog (the editor's paperclip). */
+  inputRef?: Ref<HTMLInputElement>;
 };
+
+/** The same file chosen twice (same name, size and date) is only kept once. */
+function sameFile(a: File, b: File) {
+  return a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+}
+
+/** The files already chosen, plus the new ones that aren't in the list yet. */
+export function addFiles(current: File[], added: File[]): File[] {
+  const fresh = added.filter((file) => !current.some((chosen) => sameFile(chosen, file)));
+  return [...current, ...fresh];
+}
 
 /**
  * A file picker for attachments: the browser's own file input, plus the list of chosen
  * files and their sizes, and a message as soon as a file breaks one of the upload rules.
+ * Files can also be dragged onto it. Every choice or drop adds files to the list, and
+ * each file has a "Remove" button, so files can be collected from several folders.
  *
  * It is a "controlled" component: it doesn't remember the files itself but shows the
  * `files` it is given and reports a new choice through `onChange`. That way the form
  * around it has the files at hand to send, and can empty the list after a success.
  * The <input> has no `name`, so the browser never adds the files to a form by itself.
  */
-export function FileInput({ id, label, files, onChange, error }: FileInputProps) {
+export function FileInput({ id, label, files, onChange, error, inputRef }: FileInputProps) {
+  const [dragging, setDragging] = useState(false);
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   // The browser's own check comes first: it is about the files chosen right now, while an
   // API message may be about an earlier choice.
   const message = checkAttachments(files) ?? error;
 
+  // See MarkdownEditor.tsx: preventDefault() allows dropping files here instead of the
+  // browser opening them.
+  function handleDragOver(event: DragEvent) {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    setDragging(true);
+  }
+
+  function handleDrop(event: DragEvent) {
+    setDragging(false);
+    if (event.dataTransfer.files.length === 0) return;
+    event.preventDefault();
+    onChange(addFiles(files, Array.from(event.dataTransfer.files)));
+  }
+
   return (
-    <div className={styles.field}>
+    <div
+      className={dragging ? `${styles.field} ${styles.dragging}` : styles.field}
+      onDragOver={handleDragOver}
+      onDragLeave={() => setDragging(false)}
+      onDrop={handleDrop}
+    >
       <label htmlFor={id} className={styles.label}>
         {label}
       </label>
       <p id={hintId} className={styles.hint}>
-        {`Up to ${MAX_ATTACHMENTS_PER_UPLOAD} files of at most ${formatFileSize(MAX_ATTACHMENT_BYTES)} each: images, PDF, text, Office documents or ZIP.`}
+        {`Up to ${MAX_ATTACHMENTS_PER_UPLOAD} files of at most ${formatFileSize(MAX_ATTACHMENT_BYTES)} each: images, PDF, text, Office documents or ZIP. You can also drop files here.`}
       </p>
       <input
+        ref={inputRef}
         id={id}
         type="file"
         multiple
@@ -51,14 +90,29 @@ export function FileInput({ id, label, files, onChange, error }: FileInputProps)
         className={styles.input}
         aria-invalid={message ? true : undefined}
         aria-describedby={message ? `${hintId} ${errorId}` : hintId}
-        // `files` is a FileList, a list-like object; Array.from turns it into an array.
-        onChange={(event) => onChange(Array.from(event.currentTarget.files ?? []))}
+        onChange={(event) => {
+          // `files` is a FileList, a list-like object; Array.from turns it into an array.
+          onChange(addFiles(files, Array.from(event.currentTarget.files ?? [])));
+          // Empties the input itself, so choosing the same file again (after removing it)
+          // still counts as a change. The chosen files are in the list, not in the input.
+          event.currentTarget.value = '';
+        }}
       />
       {files.length > 0 && (
         <ul className={styles.files} aria-label="Chosen files">
           {files.map((file, index) => (
-            <li key={`${index}-${file.name}`}>
-              {file.name} <span className={styles.size}>({formatFileSize(file.size)})</span>
+            <li key={`${index}-${file.name}`} className={styles.file}>
+              <span>
+                {file.name} <span className={styles.size}>({formatFileSize(file.size)})</span>
+              </span>
+              <button
+                type="button"
+                className={styles.remove}
+                aria-label={`Remove ${file.name}`}
+                onClick={() => onChange(files.filter((_, other) => other !== index))}
+              >
+                Remove
+              </button>
             </li>
           ))}
         </ul>
