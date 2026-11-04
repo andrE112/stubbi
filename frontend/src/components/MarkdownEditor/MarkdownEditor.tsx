@@ -190,7 +190,9 @@ export function MarkdownEditor({
         onDrop={handleDrop}
       >
         <div className={styles.header}>
-          <div role="tablist" aria-label={`${label}: write or preview`} className={styles.tabs}>
+          {/* These names must not contain the field's label: a search for the label
+              ("Description") should find only the text box. */}
+          <div role="tablist" aria-label="Write or preview" className={styles.tabs}>
             <button
               type="button"
               role="tab"
@@ -261,7 +263,7 @@ export function MarkdownEditor({
           aria-describedby={error ? errorId : undefined}
         />
         {tab === 'preview' && (
-          <div className={styles.preview} aria-label={`${label} preview`} role="region">
+          <div className={styles.preview} aria-label="Preview" role="region">
             {text.trim() ? (
               <Markdown text={text} />
             ) : (

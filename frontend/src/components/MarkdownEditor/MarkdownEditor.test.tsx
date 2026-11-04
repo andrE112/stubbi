@@ -61,7 +61,9 @@ describe('MarkdownEditor', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
 
-    const preview = screen.getByRole('region', { name: 'Comment preview' });
+    const preview = screen.getByRole('region', { name: 'Preview' });
+    // The field's label still points at the text box alone.
+    expect(screen.getAllByLabelText('Comment')).toHaveLength(1);
     expect(preview.querySelector('strong')?.textContent).toBe('Done');
     expect(screen.queryByRole('toolbar')).toBeNull();
     // The hidden text box still belongs to the form.
