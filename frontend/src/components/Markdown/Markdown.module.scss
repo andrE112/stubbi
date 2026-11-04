@@ -1,0 +1,92 @@
+// Formatted text from Markdown. The elements inside come from react-markdown, so they are
+// styled through the wrapper (`.markdown p`, ...) instead of a class on each element.
+.markdown {
+  // Long words and web addresses wrap instead of making the page wider than the screen.
+  overflow-wrap: anywhere;
+
+  > :first-child {
+    margin-top: 0;
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  p,
+  ul,
+  ol,
+  blockquote,
+  pre,
+  table {
+    margin: 0 0 var(--space-3);
+  }
+
+  ul,
+  ol {
+    padding-left: var(--space-5);
+  }
+
+  // A single line break inside a paragraph stays a line break, as in GitHub comments
+  // (standard Markdown would join the lines). People write tickets like messages.
+  p,
+  td {
+    white-space: pre-line;
+  }
+
+  // A task list item ("- [ ] ...") shows its checkbox instead of a bullet.
+  :global(.contains-task-list) {
+    padding-left: var(--space-2);
+    list-style: none;
+  }
+
+  :global(.task-list-item) input {
+    margin-right: var(--space-2);
+  }
+
+  blockquote {
+    padding-left: var(--space-3);
+    border-left: 3px solid var(--color-border);
+    color: var(--color-text-muted);
+  }
+
+  code {
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-family-mono);
+    font-size: 0.9em;
+    background: var(--color-neutral-100);
+  }
+
+  pre {
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    overflow-x: auto;
+    background: var(--color-neutral-100);
+
+    code {
+      padding: 0;
+      background: none;
+    }
+  }
+
+  table {
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-border);
+    text-align: left;
+  }
+}
+
+.heading {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.imageAlt {
+  color: var(--color-text-muted);
+}

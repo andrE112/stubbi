@@ -33,7 +33,8 @@ describe('FileInput', () => {
     choose([makeFile('photo.png', 2048), makeFile('report.pdf', 3 * 1024 * 1024)]);
 
     const list = screen.getByRole('list', { name: 'Chosen files' });
-    expect(Array.from(list.children).map((item) => item.textContent)).toEqual([
+    // The first part of each line is the name and size; a "Remove" button follows.
+    expect(Array.from(list.children).map((item) => item.firstElementChild?.textContent)).toEqual([
       'photo.png (2 KB)',
       'report.pdf (3 MB)',
     ]);
@@ -57,6 +58,33 @@ describe('FileInput', () => {
     choose(['a', 'b', 'c', 'd', 'e', 'f'].map((name) => makeFile(`${name}.png`)));
 
     expect(screen.getByText('Choose at most 5 files at once.')).toBeTruthy();
+  });
+
+  it('adds to the list on every choice, without doubles, and removes single files', () => {
+    render(<Picker />);
+    const photo = makeFile('photo.png');
+    choose([photo]);
+    choose([photo, makeFile('report.pdf')]);
+
+    const names = () =>
+      Array.from(screen.getByRole('list', { name: 'Chosen files' }).children).map(
+        (item) => item.firstElementChild?.textContent,
+      );
+    expect(names()).toEqual(['photo.png (1000 B)', 'report.pdf (1000 B)']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove photo.png' }));
+    expect(names()).toEqual(['report.pdf (1000 B)']);
+  });
+
+  it('takes several files dropped onto it at once', () => {
+    render(<Picker />);
+    const files = [makeFile('a.png'), makeFile('b.pdf'), makeFile('c.txt')];
+    const field = screen.getByLabelText('Files').parentElement!;
+
+    fireEvent.dragOver(field, { dataTransfer: { types: ['Files'], files } });
+    fireEvent.drop(field, { dataTransfer: { types: ['Files'], files } });
+
+    expect(screen.getByRole('list', { name: 'Chosen files' }).children).toHaveLength(3);
   });
 
   it('shows a message from the API', () => {
