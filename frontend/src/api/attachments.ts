@@ -1,4 +1,8 @@
+import { zipSync } from 'fflate';
+import type { Zippable } from 'fflate';
+import { PICTURE_TYPES } from '@stubbi/shared';
 import type { Attachment } from '@stubbi/shared';
+import { freeName } from '../tickets/attachments.ts';
 import { ApiRequestError, apiRequest } from './client.ts';
 
 // How long the browser keeps the downloaded file in memory after the download started.
@@ -19,17 +23,57 @@ const RELEASE_AFTER_MS = 60_000;
  */
 export async function downloadAttachment(attachment: Attachment): Promise<void> {
   const response = await apiRequest(`/attachments/${attachment.id}/download`);
-  const blob = await response.blob();
+  saveFile(await response.blob(), attachment.fileName);
+}
 
+/** Steps 2 to 4 above: hands bytes in memory to the browser as a download. */
+function saveFile(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = attachment.fileName;
+  link.download = fileName;
   document.body.append(link);
   link.click();
   link.remove();
 
   setTimeout(() => URL.revokeObjectURL(url), RELEASE_AFTER_MS);
+}
+
+// Files that are compressed already: compressing them again only costs time, so the ZIP
+// stores them as they are. (Office's .docx/.xlsx/.pptx are ZIP files themselves.)
+const ALREADY_COMPRESSED = [
+  ...PICTURE_TYPES,
+  'application/pdf',
+  'application/zip',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+];
+
+/**
+ * Downloads several files as one ZIP file named `zipName`. Each file is fetched like a
+ * single download (so the API checks the permission for each), one after the other, then
+ * the browser packs them with fflate (docs/architecture.md §3) and saves the ZIP. Two
+ * files with the same name get "name (2).png" inside the ZIP, so neither is lost.
+ */
+export async function downloadAttachmentsAsZip(
+  attachments: Attachment[],
+  zipName: string,
+): Promise<void> {
+  // fflate's list of files: name -> [bytes, how to pack them]. Level 0 stores the bytes
+  // unchanged; 6 is the usual balance between size and speed.
+  const files: Zippable = {};
+  const names: string[] = [];
+  for (const attachment of attachments) {
+    const response = await apiRequest(`/attachments/${attachment.id}/download`);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const name = freeName(attachment.fileName, names);
+    names.push(name);
+    files[name] = [bytes, { level: ALREADY_COMPRESSED.includes(attachment.mimeType) ? 0 : 6 }];
+  }
+  // zipSync packs everything at once; with at most a few dozen MB it takes a moment.
+  const zip = zipSync(files);
+  saveFile(new Blob([zip], { type: 'application/zip' }), zipName);
 }
 
 /**

@@ -10,6 +10,8 @@ import type { ticketAction } from './ticketAction.ts';
 import styles from './TicketFiles.module.scss';
 
 type TicketFilesProps = {
+  /** The ticket's number, for the name of the "Download all" ZIP file. */
+  ticketId: number;
   /** The files on the ticket itself (not those of comments). */
   attachments: Attachment[];
   /** actions.canAttachToTicket: shows the upload form. */
@@ -17,7 +19,7 @@ type TicketFilesProps = {
 };
 
 /** The files that belong to the ticket itself, and a form to add more when allowed. */
-export function TicketFiles({ attachments, canAttach }: TicketFilesProps) {
+export function TicketFiles({ ticketId, attachments, canAttach }: TicketFilesProps) {
   const fetcher = useFetcher<typeof ticketAction>();
   const result = fetcher.data;
   const saving = fetcher.state !== 'idle';
@@ -48,7 +50,7 @@ export function TicketFiles({ attachments, canAttach }: TicketFilesProps) {
     <section aria-labelledby="files-heading">
       <h2 id="files-heading">Files</h2>
       {attachments.length > 0 ? (
-        <AttachmentList attachments={attachments} />
+        <AttachmentList attachments={attachments} zipName={`ticket-${ticketId}-files.zip`} />
       ) : (
         <p className={styles.empty}>No files yet.</p>
       )}

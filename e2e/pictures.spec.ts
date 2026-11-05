@@ -34,15 +34,22 @@ test('pictures show in the text and open in the viewer', async ({ page, request 
   const placed = descriptionRegion.getByRole('button', { name: 'Open black screen.png' });
   await expect(placed.getByRole('img')).toBeVisible();
 
-  // A comment with a second picture.
-  await page
-    .getByLabel('Files (optional)')
-    .setInputFiles({ name: 'cable.png', mimeType: 'image/png', buffer: PNG });
+  // A comment with a second picture and a text file.
+  await page.getByLabel('Files (optional)').setInputFiles([
+    { name: 'cable.png', mimeType: 'image/png', buffer: PNG },
+    { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Cable checked.') },
+  ]);
   await page.getByRole('button', { name: 'Add comment' }).click();
   const activity = page.getByRole('region', { name: 'Activity' });
   await expect(
     activity.getByRole('button', { name: 'Open cable.png' }).getByRole('img'),
   ).toBeVisible();
+
+  // The comment's two files, under "Files (2)", download together as one ZIP.
+  await expect(activity.getByText('Files (2)')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await activity.getByRole('button', { name: 'Download all' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^ticket-\d+-comment-\d+-files\.zip$/);
 
   // The viewer: the first picture of two, the arrow key goes to the next, Escape closes.
   await placed.click();
