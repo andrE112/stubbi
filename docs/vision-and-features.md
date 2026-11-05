@@ -213,6 +213,7 @@ Decisions for Step 6 (comments and attachments), from the author (2026-11-03):
 Follow-up decisions (2026-11-04):
 
 - **Markdown formatting** for comments, descriptions and status-change notes, shown with `react-markdown`. Toolbar: heading, bold, italic, quote, code, link, bulleted, numbered and task lists, and a paperclip that opens the file picker. A *Preview* tab shows the result before sending. A single line break stays a line break, as in GitHub comments. Raw HTML in the text is never shown, and images from other websites are not loaded (only their description).
+- **Keyboard shortcuts** in the Markdown editor, the same as on GitHub: Ctrl+B bold, Ctrl+I italic, Ctrl+K link, Ctrl+E code, Ctrl+Shift+. quote, Ctrl+Shift+7 numbered list, Ctrl+Shift+8 bulleted list, Ctrl+Enter submits (Cmd on a Mac). The tooltips show them. Ctrl+Z / Ctrl+Y undo and redo typing and formatting alike, since formatting goes through the browser's own text input.
 - **Drag and drop:** several files can be dropped at once onto the text box or a file picker. New files are added to the ones already chosen, and each can be removed again.
 
 ## 10. Non-functional requirements

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { DragEvent, ReactNode } from 'react';
+import type { DragEvent, KeyboardEvent, ReactNode } from 'react';
 import { Markdown } from '../Markdown/Markdown.tsx';
 import { applyFormat } from './formatting.ts';
 import type { Format } from './formatting.ts';
@@ -37,13 +37,24 @@ const line = {
 } as const;
 
 // The toolbar, in GitHub's order. `label` is what a screen reader says, and the tooltip.
-const BUTTONS: { format: Format; label: string; icon: ReactNode }[] = [
+const BUTTONS: { format: Format; label: string; shortcut?: string; icon: ReactNode }[] = [
   { format: 'heading', label: 'Heading', icon: <span className={styles.letter}>H</span> },
-  { format: 'bold', label: 'Bold', icon: <span className={styles.bold}>B</span> },
-  { format: 'italic', label: 'Italic', icon: <span className={styles.italic}>I</span> },
+  {
+    format: 'bold',
+    label: 'Bold',
+    shortcut: 'Ctrl+B',
+    icon: <span className={styles.bold}>B</span>,
+  },
+  {
+    format: 'italic',
+    label: 'Italic',
+    shortcut: 'Ctrl+I',
+    icon: <span className={styles.italic}>I</span>,
+  },
   {
     format: 'quote',
     label: 'Quote',
+    shortcut: 'Ctrl+Shift+.',
     icon: (
       <Icon>
         <path d="M3 3v10M6 5h7M6 8h7M6 11h5" {...line} />
@@ -53,6 +64,7 @@ const BUTTONS: { format: Format; label: string; icon: ReactNode }[] = [
   {
     format: 'code',
     label: 'Code',
+    shortcut: 'Ctrl+E',
     icon: (
       <Icon>
         <path d="M5.5 4 2 8l3.5 4M10.5 4 14 8l-3.5 4" {...line} />
@@ -62,6 +74,7 @@ const BUTTONS: { format: Format; label: string; icon: ReactNode }[] = [
   {
     format: 'link',
     label: 'Link',
+    shortcut: 'Ctrl+K',
     icon: (
       <Icon>
         <path d="M7 9.5a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.8.8" {...line} />
@@ -72,6 +85,7 @@ const BUTTONS: { format: Format; label: string; icon: ReactNode }[] = [
   {
     format: 'numberedList',
     label: 'Numbered list',
+    shortcut: 'Ctrl+Shift+7',
     icon: (
       <Icon>
         <path d="M6 4h8M6 8h8M6 12h8M2 3h1v2M2 9.5h1.5L2 11.5h1.5" {...line} />
@@ -81,6 +95,7 @@ const BUTTONS: { format: Format; label: string; icon: ReactNode }[] = [
   {
     format: 'bulletList',
     label: 'Bulleted list',
+    shortcut: 'Ctrl+Shift+8',
     icon: (
       <Icon>
         <path d="M6 4h8M6 8h8M6 12h8" {...line} />
@@ -101,6 +116,34 @@ const BUTTONS: { format: Format; label: string; icon: ReactNode }[] = [
     ),
   },
 ];
+
+/**
+ * The keyboard shortcuts, the same as on GitHub. Ctrl on Windows and Linux, Cmd on a Mac
+ * (`metaKey`). Letters are read from `event.key`, so they follow the keyboard layout;
+ * with Shift, `event.code` names the physical key, since Shift+7 types "/" or "&"
+ * depending on the layout.
+ */
+function shortcutFormat(event: KeyboardEvent): Format | null {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return null;
+  if (event.shiftKey) {
+    if (event.code === 'Period') return 'quote';
+    if (event.code === 'Digit7') return 'numberedList';
+    if (event.code === 'Digit8') return 'bulletList';
+    return null;
+  }
+  switch (event.key.toLowerCase()) {
+    case 'b':
+      return 'bold';
+    case 'i':
+      return 'italic';
+    case 'k':
+      return 'link';
+    case 'e':
+      return 'code';
+    default:
+      return null;
+  }
+}
 
 /**
  * A text box for Markdown with a formatting toolbar and a preview, like the comment box
@@ -147,8 +190,53 @@ export function MarkdownEditor({
       { text, start: textarea.selectionStart, end: textarea.selectionEnd },
       kind,
     );
+
+    // Only the part that really changes is replaced: everything before the first and
+    // after the last difference stays as it is.
+    let from = 0;
+    while (from < text.length && text[from] === next.text[from]) from += 1;
+    let tail = 0;
+    while (
+      tail < text.length - from &&
+      tail < next.text.length - from &&
+      text[text.length - 1 - tail] === next.text[next.text.length - 1 - tail]
+    ) {
+      tail += 1;
+    }
+
+    // execCommand('insertText') changes the text the way typing does, so the browser's
+    // own undo and redo (Ctrl+Z, Ctrl+Y) include the change. It is an old browser feature
+    // but the only one that does this; GitHub's editor uses it too. The browser then
+    // reports the new text through onChange, like any typing.
+    textarea.focus();
+    textarea.setSelectionRange(from, text.length - tail);
+    const inserted =
+      typeof document.execCommand === 'function' &&
+      document.execCommand('insertText', false, next.text.slice(from, next.text.length - tail));
+    if (inserted) {
+      textarea.setSelectionRange(next.start, next.end);
+      return;
+    }
+    // Where the browser can't (e.g. in the tests), the text is replaced directly; undo
+    // then doesn't reach this change.
     pendingSelection.current = { start: next.start, end: next.end };
     setText(next.text);
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    // Ctrl+Enter sends the form, as on GitHub. requestSubmit() works like clicking the
+    // form's submit button, so the form's own checks and handlers run.
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+      return;
+    }
+    const kind = shortcutFormat(event);
+    if (kind) {
+      // Stops the browser's own meaning of the keys (e.g. Ctrl+K: search, Ctrl+E: address bar).
+      event.preventDefault();
+      format(kind);
+    }
   }
 
   // Dragging files over the box: `dataTransfer.types` says what is being dragged.
@@ -220,7 +308,9 @@ export function MarkdownEditor({
                   key={button.format}
                   type="button"
                   aria-label={button.label}
-                  title={button.label}
+                  title={button.shortcut ? `${button.label} (${button.shortcut})` : button.label}
+                  // Tells screen readers about the shortcut too.
+                  aria-keyshortcuts={button.shortcut?.replace('Ctrl', 'Control')}
                   className={styles.tool}
                   onClick={() => format(button.format)}
                 >
@@ -257,6 +347,7 @@ export function MarkdownEditor({
           placeholder={placeholder}
           value={text}
           onChange={(event) => setText(event.currentTarget.value)}
+          onKeyDown={handleKeyDown}
           hidden={tab === 'preview'}
           className={styles.textarea}
           aria-invalid={error ? true : undefined}
@@ -273,7 +364,7 @@ export function MarkdownEditor({
         )}
 
         <p className={styles.footer}>
-          Markdown is supported
+          Markdown is supported · Ctrl+Enter to submit
           {onFilesDropped && ' · Drop files here to attach them'}
         </p>
       </div>
