@@ -9,9 +9,8 @@ import {
   callsTo,
   requesterUser,
   resetApiStub,
-  stubApiAs,
 } from '../../../test/stubApi.ts';
-import { makeDetail, noActions } from '../../../test/ticketFixtures.ts';
+import { makeDetail, noActions, stubTicketApiAs } from '../../../test/ticketFixtures.ts';
 import { TicketDetailPage, ticketLoader } from './TicketDetailPage.tsx';
 import { ticketAction } from './ticketAction.ts';
 
@@ -81,7 +80,7 @@ function actionButtons() {
 
 describe('TicketDetailPage', () => {
   it('shows the ticket: heading, status, fields and description', async () => {
-    await stubApiAs(requesterUser, {
+    await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () =>
         Response.json(
           ticketWith(noActions, {
@@ -110,7 +109,7 @@ describe('TicketDetailPage', () => {
   });
 
   it('shows no buttons, and fetches no dropdown data, when the API allows nothing', async () => {
-    const fetchStub = await stubApiAs(requesterUser, {
+    const fetchStub = await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () => Response.json(ticketWith(noActions)),
     });
     renderTicketPage();
@@ -120,10 +119,12 @@ describe('TicketDetailPage', () => {
     expect(screen.queryByRole('form', { name: 'Assign ticket' })).toBeNull();
     expect(callsTo(fetchStub, 'GET', '/api/users/options')).toHaveLength(0);
     expect(callsTo(fetchStub, 'GET', '/api/categories')).toHaveLength(0);
+    // The groups are loaded for everyone, requesters too: they can be @-mentioned.
+    expect(callsTo(fetchStub, 'GET', '/api/groups/options')).toHaveLength(1);
   });
 
   it('offers exactly the transitions the API lists, worded for the change', async () => {
-    await stubApiAs(adminUser, {
+    await stubTicketApiAs(adminUser, {
       'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
       'GET /api/users/options': assigneeOptions,
       'GET /api/categories': categories,
@@ -135,7 +136,7 @@ describe('TicketDetailPage', () => {
   });
 
   it('words the requester buttons for a resolved ticket', async () => {
-    await stubApiAs(requesterUser, {
+    await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () =>
         Response.json(
           ticketWith(
@@ -157,7 +158,7 @@ describe('TicketDetailPage', () => {
   });
 
   it('shows Edit only for what may be edited, and Delete only when allowed', async () => {
-    await stubApiAs(adminUser, {
+    await stubTicketApiAs(adminUser, {
       'GET /api/tickets/12': () =>
         Response.json(
           ticketWith({ ...noActions, canEditPriorityAndCategory: true, canDelete: true }),
@@ -183,6 +184,8 @@ describe('TicketDetailPage', () => {
       const sam = { id: 3, fullName: 'Sam Support' };
       const ada = { id: 1, fullName: 'Ada Admin' };
       const bo = { id: 4, fullName: 'Bo Builder' };
+      const network = { id: 7, name: 'Network team' };
+      const printers = { id: 8, name: 'Printers' };
       const events: TicketDetail['events'] = [
         {
           id: 1,
@@ -259,7 +262,7 @@ describe('TicketDetailPage', () => {
         {
           id: 10,
           type: 'ASSIGNEES_CHANGED',
-          details: { added: [ada, bo], removed: [] },
+          details: { added: [ada, bo], removed: [], addedGroups: [], removedGroups: [] },
           actor: sam,
           comment: null,
           createdAt: '2026-11-09T10:10:00.000Z',
@@ -267,7 +270,7 @@ describe('TicketDetailPage', () => {
         {
           id: 11,
           type: 'ASSIGNEES_CHANGED',
-          details: { added: [], removed: [ada, bo, sam] },
+          details: { added: [], removed: [ada, bo, sam], addedGroups: [], removedGroups: [] },
           actor: sam,
           comment: null,
           createdAt: '2026-11-09T10:20:00.000Z',
@@ -275,13 +278,42 @@ describe('TicketDetailPage', () => {
         {
           id: 12,
           type: 'ASSIGNEES_CHANGED',
-          details: { added: [bo], removed: [ada] },
+          details: { added: [bo], removed: [ada], addedGroups: [], removedGroups: [] },
           actor: sam,
           comment: null,
           createdAt: '2026-11-09T10:30:00.000Z',
         },
+        {
+          id: 13,
+          type: 'ASSIGNEES_CHANGED',
+          details: { added: [ada], removed: [], addedGroups: [network], removedGroups: [] },
+          actor: sam,
+          comment: null,
+          createdAt: '2026-11-09T10:40:00.000Z',
+        },
+        {
+          id: 14,
+          type: 'ASSIGNEES_CHANGED',
+          details: { added: [], removed: [], addedGroups: [], removedGroups: [network] },
+          actor: sam,
+          comment: null,
+          createdAt: '2026-11-09T10:50:00.000Z',
+        },
+        {
+          id: 15,
+          type: 'ASSIGNEES_CHANGED',
+          details: {
+            added: [sam],
+            removed: [bo],
+            addedGroups: [printers],
+            removedGroups: [network],
+          },
+          actor: sam,
+          comment: null,
+          createdAt: '2026-11-09T11:00:00.000Z',
+        },
       ];
-      await stubApiAs(requesterUser, {
+      await stubTicketApiAs(requesterUser, {
         'GET /api/tickets/12': () => Response.json(ticketWith(noActions, { events })),
       });
       renderTicketPage();
@@ -303,6 +335,9 @@ describe('TicketDetailPage', () => {
         'Sam Support assigned Ada Admin and Bo Builder',
         'Sam Support removed Ada Admin, Bo Builder and themself',
         'Sam Support assigned Bo Builder and removed Ada Admin',
+        'Sam Support assigned the group Network team and Ada Admin',
+        'Sam Support removed the group Network team',
+        'Sam Support assigned the group Printers and themself and removed the group Network team and Bo Builder',
       ]);
       expect(history.getByText(/Which floor are you on\?/)).toBeTruthy();
 
@@ -315,7 +350,7 @@ describe('TicketDetailPage', () => {
 
   describe('changing the status', () => {
     it('asks for a required comment before calling the API', async () => {
-      const fetchStub = await stubApiAs(adminUser, {
+      const fetchStub = await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
         'GET /api/users/options': assigneeOptions,
         'GET /api/categories': categories,
@@ -336,7 +371,7 @@ describe('TicketDetailPage', () => {
 
     it('sends the comment and closes the dialog', async () => {
       let ticket = ticketWith(staffActions);
-      const fetchStub = await stubApiAs(adminUser, {
+      const fetchStub = await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () => Response.json(ticket),
         'GET /api/users/options': assigneeOptions,
         'GET /api/categories': categories,
@@ -364,7 +399,7 @@ describe('TicketDetailPage', () => {
     });
 
     it('treats the comment as optional when the API does not require one', async () => {
-      const fetchStub = await stubApiAs(adminUser, {
+      const fetchStub = await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () =>
           Response.json(
             ticketWith(
@@ -395,7 +430,7 @@ describe('TicketDetailPage', () => {
     });
 
     it('asks for a reason when closing, and sends it', async () => {
-      const fetchStub = await stubApiAs(adminUser, {
+      const fetchStub = await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
         'GET /api/users/options': assigneeOptions,
         'GET /api/categories': categories,
@@ -422,7 +457,7 @@ describe('TicketDetailPage', () => {
     });
 
     it('shows a 400 from the API next to the comment field', async () => {
-      await stubApiAs(adminUser, {
+      await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () =>
           Response.json(
             ticketWith({
@@ -455,7 +490,7 @@ describe('TicketDetailPage', () => {
     });
 
     it('shows a refused change as a message in the dialog', async () => {
-      await stubApiAs(adminUser, {
+      await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
         'GET /api/users/options': assigneeOptions,
         'GET /api/categories': categories,
@@ -476,7 +511,7 @@ describe('TicketDetailPage', () => {
 
   describe('editing', () => {
     it('sends only the fields that changed', async () => {
-      const fetchStub = await stubApiAs(adminUser, {
+      const fetchStub = await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
         'GET /api/users/options': assigneeOptions,
         'GET /api/categories': categories,
@@ -504,7 +539,7 @@ describe('TicketDetailPage', () => {
     });
 
     it('does not call the API when nothing changed', async () => {
-      const fetchStub = await stubApiAs(adminUser, {
+      const fetchStub = await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
         'GET /api/users/options': assigneeOptions,
         'GET /api/categories': categories,
@@ -520,7 +555,7 @@ describe('TicketDetailPage', () => {
     });
 
     it('checks the title before calling the API', async () => {
-      const fetchStub = await stubApiAs(adminUser, {
+      const fetchStub = await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
         'GET /api/users/options': assigneeOptions,
         'GET /api/categories': categories,
@@ -542,7 +577,7 @@ describe('TicketDetailPage', () => {
     const ada = { id: 1, fullName: 'Ada Admin' };
 
     // The lists sent to PUT /assignees so far, oldest first.
-    function sentLists(fetchStub: Awaited<ReturnType<typeof stubApiAs>>) {
+    function sentLists(fetchStub: Awaited<ReturnType<typeof stubTicketApiAs>>) {
       return callsTo(fetchStub, 'PUT', '/api/tickets/12/assignees').map(([, init]) => bodyOf(init));
     }
 
@@ -557,7 +592,7 @@ describe('TicketDetailPage', () => {
     }
 
     it('adds the chosen person to the ones already assigned', async () => {
-      const fetchStub = await stubApiAs(adminUser, {
+      const fetchStub = await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () => Response.json(ticketWith(staffActions, { assignees: [sam] })),
         'GET /api/users/options': assigneeOptions,
         'GET /api/categories': categories,
@@ -585,12 +620,12 @@ describe('TicketDetailPage', () => {
 
       await waitFor(() => expect(sentLists(fetchStub)).toHaveLength(1));
       // The complete new list, in order: the API replaces the old one with it.
-      expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [3, 1] });
+      expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [3, 1], groupIds: [] });
     });
 
     it('has an "Assign to me" button only for somebody not assigned yet', async () => {
       let ticket = ticketWith(staffActions, { assignees: [sam] });
-      const fetchStub = await stubApiAs(adminUser, {
+      const fetchStub = await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () => Response.json(ticket),
         'GET /api/users/options': assigneeOptions,
         'GET /api/categories': categories,
@@ -604,7 +639,7 @@ describe('TicketDetailPage', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Assign to me' }));
       await waitFor(() => expect(sentLists(fetchStub)).toHaveLength(1));
       // The admin in these tests has the user id 1.
-      expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [3, 1] });
+      expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [3, 1], groupIds: [] });
 
       // The page loads again: Ada is assigned now, so the button is gone, and so is the
       // dropdown (everybody is assigned).
@@ -614,7 +649,7 @@ describe('TicketDetailPage', () => {
     });
 
     it('removes one person and keeps the others', async () => {
-      const fetchStub = await stubApiAs(adminUser, {
+      const fetchStub = await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () =>
           Response.json(ticketWith(staffActions, { assignees: [sam, ada] })),
         'GET /api/users/options': assigneeOptions,
@@ -626,12 +661,12 @@ describe('TicketDetailPage', () => {
 
       fireEvent.click(await screen.findByRole('button', { name: 'Remove Sam Support' }));
       await waitFor(() => expect(sentLists(fetchStub)).toHaveLength(1));
-      expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [1] });
+      expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [1], groupIds: [] });
     });
 
     it('can remove the last person while the ticket is new', async () => {
       let ticket = ticketWith(staffActions, { status: 'NEW', assignees: [sam] });
-      const fetchStub = await stubApiAs(adminUser, {
+      const fetchStub = await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () => Response.json(ticket),
         'GET /api/users/options': assigneeOptions,
         'GET /api/categories': categories,
@@ -644,12 +679,12 @@ describe('TicketDetailPage', () => {
 
       fireEvent.click(await screen.findByRole('button', { name: 'Remove Sam Support' }));
       await waitFor(() => expect(sentLists(fetchStub)).toHaveLength(1));
-      expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [] });
+      expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [], groupIds: [] });
       expect(await screen.findByText('Nobody is assigned yet.')).toBeTruthy();
     });
 
     it('does not offer to remove the last person once work has started', async () => {
-      await stubApiAs(adminUser, {
+      await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () =>
           Response.json(ticketWith(staffActions, { status: 'IN_PROGRESS', assignees: [sam] })),
         'GET /api/users/options': assigneeOptions,
@@ -664,7 +699,7 @@ describe('TicketDetailPage', () => {
     });
 
     it('keeps showing an assignee who has been deactivated', async () => {
-      await stubApiAs(adminUser, {
+      await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () =>
           Response.json(
             ticketWith(staffActions, { assignees: [{ id: 9, fullName: 'Former Support' }, sam] }),
@@ -679,8 +714,173 @@ describe('TicketDetailPage', () => {
       expect(screen.getByRole('button', { name: 'Remove Former Support' })).toBeTruthy();
     });
 
+    describe('groups', () => {
+      const bo = { id: 4, fullName: 'Bo Builder' };
+      const network = { id: 7, name: 'Network team', isActive: true, members: [ada, bo] };
+      const groupOptions = () =>
+        Response.json([
+          { id: 7, name: 'Network team' },
+          { id: 8, name: 'Printers' },
+        ]);
+
+      // The assigned groups' boxes, as their text.
+      function groupBoxes() {
+        const list = screen.queryByRole('list', { name: 'Assigned groups' });
+        return list
+          ? within(list)
+              .getAllByRole('listitem')
+              .map((item) => item.textContent)
+          : [];
+      }
+
+      it('shows each assigned group with its members, and in the details', async () => {
+        await stubTicketApiAs(adminUser, {
+          'GET /api/tickets/12': () =>
+            Response.json(
+              ticketWith(staffActions, {
+                assignees: [sam],
+                groups: [network, { id: 9, name: 'Old team', isActive: false, members: [] }],
+              }),
+            ),
+          'GET /api/users/options': assigneeOptions,
+          'GET /api/categories': categories,
+          'GET /api/groups/options': groupOptions,
+        });
+        renderTicketPage();
+
+        await screen.findByLabelText('Add a group');
+        expect(chips()).toEqual(['Sam Support']);
+        // (The "×" is the remove button's sign.)
+        expect(groupBoxes()).toEqual([
+          'Network team×Ada Admin, Bo Builder',
+          'Old teaminactive×No members yet',
+        ]);
+        expect(screen.getByRole('button', { name: 'Remove Network team' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Remove Old team' })).toBeTruthy();
+        const fields = within(document.querySelector('dl') as HTMLElement);
+        expect(
+          fields.getByText('Sam Support, Network team (Ada Admin, Bo Builder), Old team'),
+        ).toBeTruthy();
+      });
+
+      it('adds a group, sending both complete lists', async () => {
+        const fetchStub = await stubTicketApiAs(adminUser, {
+          'GET /api/tickets/12': () =>
+            Response.json(ticketWith(staffActions, { assignees: [sam], groups: [network] })),
+          'GET /api/users/options': assigneeOptions,
+          'GET /api/categories': categories,
+          'GET /api/groups/options': groupOptions,
+          'PUT /api/tickets/12/assignees': () => Response.json(ticketWith(staffActions)),
+        });
+        renderTicketPage();
+
+        const select = (await screen.findByLabelText('Add a group')) as HTMLSelectElement;
+        // Only active groups that aren't assigned yet.
+        expect(Array.from(select.options).map((option) => option.text)).toEqual([
+          'Choose a group…',
+          'Printers',
+        ]);
+        const add = screen.getByRole('button', { name: 'Add group' }) as HTMLButtonElement;
+        expect(add.disabled).toBe(true);
+
+        fireEvent.change(select, { target: { value: '8' } });
+        fireEvent.click(add);
+
+        await waitFor(() => expect(sentLists(fetchStub)).toHaveLength(1));
+        expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [3], groupIds: [7, 8] });
+      });
+
+      it('adds a person and keeps the groups', async () => {
+        const fetchStub = await stubTicketApiAs(adminUser, {
+          'GET /api/tickets/12': () =>
+            Response.json(ticketWith(staffActions, { assignees: [sam], groups: [network] })),
+          'GET /api/users/options': assigneeOptions,
+          'GET /api/categories': categories,
+          'GET /api/groups/options': groupOptions,
+          'PUT /api/tickets/12/assignees': () => Response.json(ticketWith(staffActions)),
+        });
+        renderTicketPage();
+
+        fireEvent.change(await screen.findByLabelText('Add an assignee'), {
+          target: { value: '1' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+        await waitFor(() => expect(sentLists(fetchStub)).toHaveLength(1));
+        expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [3, 1], groupIds: [7] });
+      });
+
+      it('removes a group and keeps the people', async () => {
+        const fetchStub = await stubTicketApiAs(adminUser, {
+          'GET /api/tickets/12': () =>
+            Response.json(ticketWith(staffActions, { assignees: [sam], groups: [network] })),
+          'GET /api/users/options': assigneeOptions,
+          'GET /api/categories': categories,
+          'GET /api/groups/options': groupOptions,
+          'PUT /api/tickets/12/assignees': () => Response.json(ticketWith(staffActions)),
+        });
+        renderTicketPage();
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Remove Network team' }));
+        await waitFor(() => expect(sentLists(fetchStub)).toHaveLength(1));
+        expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [3], groupIds: [] });
+      });
+
+      it('counts groups for the last one that has to stay once work has started', async () => {
+        await stubTicketApiAs(adminUser, {
+          'GET /api/tickets/12': () =>
+            Response.json(ticketWith(staffActions, { assignees: [], groups: [network] })),
+          'GET /api/users/options': assigneeOptions,
+          'GET /api/categories': categories,
+          'GET /api/groups/options': groupOptions,
+        });
+        renderTicketPage();
+
+        // Only the group is left: it can't be removed, and nobody is "missing".
+        await screen.findByLabelText('Add a group');
+        expect(screen.queryByRole('button', { name: 'Remove Network team' })).toBeNull();
+        expect(screen.getByText(/needs at least one assignee/)).toBeTruthy();
+        expect(screen.queryByText('Nobody is assigned yet.')).toBeNull();
+      });
+
+      it('lets a person go when a group stays, and the other way round', async () => {
+        await stubTicketApiAs(adminUser, {
+          'GET /api/tickets/12': () =>
+            Response.json(ticketWith(staffActions, { assignees: [sam], groups: [network] })),
+          'GET /api/users/options': assigneeOptions,
+          'GET /api/categories': categories,
+          'GET /api/groups/options': groupOptions,
+        });
+        renderTicketPage();
+
+        expect(await screen.findByRole('button', { name: 'Remove Sam Support' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Remove Network team' })).toBeTruthy();
+        expect(screen.queryByText(/needs at least one assignee/)).toBeNull();
+      });
+
+      it('shows a refused group as a message', async () => {
+        await stubTicketApiAs(adminUser, {
+          'GET /api/tickets/12': () =>
+            Response.json(ticketWith(staffActions, { assignees: [sam] })),
+          'GET /api/users/options': assigneeOptions,
+          'GET /api/categories': categories,
+          'GET /api/groups/options': groupOptions,
+          'PUT /api/tickets/12/assignees': () =>
+            apiError(409, 'CONFLICT', 'This group has been deactivated.'),
+        });
+        renderTicketPage();
+
+        fireEvent.change(await screen.findByLabelText('Add a group'), { target: { value: '7' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Add group' }));
+        const form = within(screen.getByRole('form', { name: 'Assign ticket' }));
+        expect((await form.findByRole('alert')).textContent).toBe(
+          'This group has been deactivated.',
+        );
+      });
+    });
+
     it('shows a refused change as a message', async () => {
-      await stubApiAs(adminUser, {
+      await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () =>
           Response.json(ticketWith(staffActions, { assignees: [sam, ada] })),
         'GET /api/users/options': assigneeOptions,
@@ -704,7 +904,7 @@ describe('TicketDetailPage', () => {
 
   describe('deleting', () => {
     it('asks first, then deletes and goes back to the list', async () => {
-      const fetchStub = await stubApiAs(adminUser, {
+      const fetchStub = await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () => Response.json(ticketWith({ ...noActions, canDelete: true })),
         'DELETE /api/tickets/12': () => new Response(null, { status: 204 }),
       });

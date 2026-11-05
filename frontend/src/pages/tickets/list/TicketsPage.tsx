@@ -401,7 +401,7 @@ export function TicketsPage() {
             </td>
             <td>{ticket.category.name}</td>
             <td>{ticket.requester.fullName}</td>
-            <td>{formatAssignees(ticket.assignees)}</td>
+            <td>{formatAssignees(ticket.assignees, ticket.groups)}</td>
             <td>{formatDate(ticket.updatedAt)}</td>
           </tr>
         ))}

@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
 import { useFetcher } from 'react-router';
 import { CLOSE_REASONS } from '@stubbi/shared';
-import type { Person, TicketStatus, TicketTransitionOption } from '@stubbi/shared';
+import type { TicketStatus, TicketTransitionOption } from '@stubbi/shared';
 import { Button } from '../../../components/Button/Button.tsx';
 import { Dialog } from '../../../components/Dialog/Dialog.tsx';
 import { FormActions } from '../../../components/FormActions/FormActions.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
 import { Select } from '../../../components/Select/Select.tsx';
 import { MarkdownEditor } from '../../../components/MarkdownEditor/MarkdownEditor.tsx';
+import type { MentionCandidate } from '../../../components/MarkdownEditor/mentions.ts';
 import { CLOSE_REASON_LABELS, transitionLabel } from '../../../tickets/labels.ts';
 import type { ticketAction } from './ticketAction.ts';
 
@@ -16,8 +17,8 @@ type StatusChangeDialogProps = {
   from: TicketStatus;
   /** The change to make, with what the API says it needs. */
   transition: TicketTransitionOption;
-  /** The people who can be @-mentioned in the note. The requester too: it is public. */
-  mentionCandidates: Person[];
+  /** Who can be @-mentioned in the note. The requester too: it is public. */
+  mentionCandidates: MentionCandidate[];
   onClose: () => void;
 };
 

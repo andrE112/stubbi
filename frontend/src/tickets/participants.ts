@@ -2,17 +2,19 @@ import type { Person, TicketDetail } from '@stubbi/shared';
 
 /**
  * The people taking part in a ticket, who can be @-mentioned in what is written on it:
- * the requester, everyone assigned, and everyone who has written a comment or a note with
- * a status change. Each person appears once, in that order, and the viewer is left out
- * (nobody needs to mention themself).
+ * the requester, everyone assigned (one by one, then the members of the assigned groups),
+ * and everyone who has written a comment or a note with a status change. Each person
+ * appears once, in that order, and the viewer is left out (nobody needs to mention themself).
  *
- * The comment form also leaves out the requester while an internal note is written,
- * since they can't read it (CommentForm.tsx).
+ * mentionCandidates.ts turns them into the editor's suggestions, without the requester
+ * while an internal note is written, since they can't read it.
  */
 export function ticketParticipants(ticket: TicketDetail, viewerId: number): Person[] {
   const everyone = [
     ticket.requester,
     ...ticket.assignees,
+    // A group's current members count as assignees (F-20).
+    ...ticket.groups.flatMap((group) => group.members),
     ...ticket.comments.map((comment) => comment.author),
     // flatMap: one actor for each history entry with a note, none for the others (and
     // none for a change the system made by itself).

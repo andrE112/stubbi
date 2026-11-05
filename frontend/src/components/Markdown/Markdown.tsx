@@ -3,6 +3,7 @@ import type { Components } from 'react-markdown';
 import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
 import remarkGfm from 'remark-gfm';
+import { parseMentionAddress } from '@stubbi/shared';
 import { isPictureAddress, pictureName } from '../../tickets/pictures.ts';
 import styles from './Markdown.module.scss';
 
@@ -22,15 +23,19 @@ import styles from './Markdown.module.scss';
 // remark-gfm adds the "GitHub Flavored Markdown" extras: task lists (- [ ] / - [x]),
 // ~~strikethrough~~, tables and plain web addresses that become links.
 
-// A mention of a person, as the editor writes it: [@Sam Support](mention:3)
-// (components/MarkdownEditor/mentions.ts). Only "mention:" and digits, nothing else.
-const MENTION_ADDRESS = /^mention:\d+$/;
+// A mention, as the editor writes it: [@Sam Support](mention:3),
+// [@Network team](mention:group:3), [@all](mention:all) or [@Support](mention:role:SUPPORT).
+// parseMentionAddress (shared/src/mentions.ts) knows exactly these forms and nothing else,
+// so "mention:javascript:..." is no mention.
+function isMentionAddress(url: string): boolean {
+  return parseMentionAddress(url) !== null;
+}
 
 // react-markdown passes every address through this before using it. Mentions and
 // attached pictures are let through as they are; every other address gets react-markdown's
 // own safety check, which removes "javascript:", "data:" and the like.
 function urlTransform(url: string): string {
-  return MENTION_ADDRESS.test(url) || isPictureAddress(url) ? url : defaultUrlTransform(url);
+  return isMentionAddress(url) || isPictureAddress(url) ? url : defaultUrlTransform(url);
 }
 
 // The page already uses <h1> for the ticket's title and <h2> for its sections. A heading
@@ -65,10 +70,11 @@ const components: Components = {
   // other website from reaching back into Stubbi's tab or learning the ticket's address.
   // A link whose address react-markdown removed as unsafe (e.g. "javascript:") has no
   // `href` left: it is shown as plain text instead of a link that goes nowhere.
-  // A mention is no link at all: it shows the name ("@Sam Support") highlighted. A
-  // picture's address written as a link ([text](attachment:a.png)) shows just the text.
+  // A mention, of whatever kind, is no link at all: it shows the name ("@Sam Support",
+  // "@Network team", "@all") highlighted. A picture's address written as a link
+  // ([text](attachment:a.png)) shows just the text.
   a: ({ href, children }) => {
-    if (href && MENTION_ADDRESS.test(href)) {
+    if (href && isMentionAddress(href)) {
       return <span className={styles.mention}>{children}</span>;
     }
     if (!href || isPictureAddress(href)) return <>{children}</>;

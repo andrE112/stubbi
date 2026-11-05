@@ -111,10 +111,12 @@ export async function ticketAction({
       }
 
       case 'assign': {
-        // The complete new list of assignees: one `assigneeId` field per person, in order
-        // (a form field can appear several times). No field at all means "nobody".
+        // The complete new lists: one `assigneeId` field per person and one `groupId` field
+        // per group, in order (a form field can appear several times). No field at all
+        // means "nobody" or "no group".
         const parsed = setAssigneesRequestSchema.safeParse({
           assigneeIds: formData.getAll('assigneeId').map(Number),
+          groupIds: formData.getAll('groupId').map(Number),
         });
         if (!parsed.success) return failureFromDetails(zodIssuesToDetails(parsed.error.issues));
         await setAssignees(id, parsed.data);
