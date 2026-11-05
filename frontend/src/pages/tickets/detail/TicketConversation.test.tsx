@@ -652,3 +652,62 @@ describe('pictures', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+describe('downloading all files', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("sets a comment's files apart and offers them as one ZIP from two files on", async () => {
+    const log = (id: number, fileName: string) =>
+      makeAttachment({ id, fileName, mimeType: 'text/plain' });
+    const fetchStub = await stubApiAs(requesterUser, {
+      'GET /api/tickets/24': () =>
+        Response.json(
+          makeDetail({
+            id: 24,
+            actions: requesterActions,
+            attachments: [log(31, 'a.log'), log(32, 'b.log')],
+            comments: [
+              makeComment({
+                id: 7,
+                body: 'Two logs.',
+                attachments: [log(33, 'c.log'), log(34, 'd.log')],
+              }),
+              makeComment({ id: 8, body: 'One more.', attachments: [log(35, 'e.log')] }),
+            ],
+          }),
+        ),
+      'GET /api/attachments/33/download': () => new Response('c'),
+      'GET /api/attachments/34/download': () => new Response('d'),
+    });
+    // Saving a file: record which name the browser would save it under.
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:zip');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const saved: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download);
+    });
+    renderTicketPage('/tickets/24');
+
+    const activity = await screen.findByRole('region', { name: 'Activity' });
+    const [twoFiles, oneFile] = within(activity)
+      .getAllByRole('listitem')
+      .filter((item) => item.textContent?.includes('Files ('));
+    // A comment's files get a heading under a line; one file needs no "Download all".
+    expect(within(twoFiles!).getByText('Files (2)')).toBeTruthy();
+    expect(within(oneFile!).getByText('Files (1)')).toBeTruthy();
+    expect(within(oneFile!).queryByRole('button', { name: 'Download all' })).toBeNull();
+    // The ticket's own files are under the section heading already.
+    const ticketFiles = screen.getByRole('region', { name: 'Files' });
+    expect(within(ticketFiles).queryByText('Files (2)')).toBeNull();
+    expect(within(ticketFiles).getByRole('button', { name: 'Download all' })).toBeTruthy();
+
+    fireEvent.click(within(twoFiles!).getByRole('button', { name: 'Download all' }));
+    await waitFor(() => expect(saved).toEqual(['ticket-24-comment-7-files.zip']));
+    expect(callsTo(fetchStub, 'GET', '/api/attachments/33/download')).toHaveLength(1);
+    expect(callsTo(fetchStub, 'GET', '/api/attachments/34/download')).toHaveLength(1);
+  });
+});

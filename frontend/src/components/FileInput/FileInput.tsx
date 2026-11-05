@@ -5,7 +5,7 @@ import {
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS_PER_UPLOAD,
 } from '@stubbi/shared';
-import { checkAttachments } from '../../tickets/attachments.ts';
+import { checkAttachments, freeName } from '../../tickets/attachments.ts';
 import { formatFileSize } from '../../tickets/format.ts';
 import styles from './FileInput.module.scss';
 
@@ -33,23 +33,9 @@ function sameFile(a: File, b: File) {
 }
 
 /**
- * `name`, or if that is taken, "name (2).png", "name (3).png" and so on. Every file of
- * one upload needs its own name: a picture placed in the text is found by it
- * (tickets/pictures.ts).
- */
-function freeName(name: string, taken: string[]): string {
-  if (!taken.includes(name)) return name;
-  const dot = name.lastIndexOf('.');
-  const base = dot > 0 ? name.slice(0, dot) : name;
-  const extension = dot > 0 ? name.slice(dot) : '';
-  let number = 2;
-  while (taken.includes(`${base} (${number})${extension}`)) number += 1;
-  return `${base} (${number})${extension}`;
-}
-
-/**
  * The files already chosen, plus the new ones that aren't in the list yet. A new file
- * whose name is taken by a different file gets a free name (see freeName). A File's name
+ * whose name is taken by a different file gets a free name: every file of one upload needs
+ * its own, because a picture placed in the text is found by it (tickets/pictures.ts). A File's name
  * can't be changed, so it is copied into a new File object with the new name.
  */
 export function addFiles(current: File[], added: File[]): File[] {

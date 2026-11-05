@@ -118,7 +118,7 @@ function EventItem({ event }: { event: TicketEvent }) {
   );
 }
 
-function CommentItem({ comment }: { comment: TicketComment }) {
+function CommentItem({ comment, ticketId }: { comment: TicketComment; ticketId: number }) {
   // An internal note looks clearly different, so Support never mistakes it for
   // something the requester can read (only Support and Admin ever receive one).
   const className = comment.isInternal ? `${styles.comment} ${styles.internal}` : styles.comment;
@@ -133,18 +133,26 @@ function CommentItem({ comment }: { comment: TicketComment }) {
         {comment.isInternal && <Badge tone="warning">Internal note</Badge>}
       </div>
       <TicketText text={comment.body} attachments={comment.attachments} className={styles.body} />
-      {comment.attachments.length > 0 && <AttachmentList attachments={comment.attachments} />}
+      {comment.attachments.length > 0 && (
+        <AttachmentList
+          attachments={comment.attachments}
+          zipName={`ticket-${ticketId}-comment-${comment.id}-files.zip`}
+          withHeading
+        />
+      )}
     </li>
   );
 }
 
 type TicketTimelineProps = {
+  /** The ticket's number, for the names of "Download all" ZIP files. */
+  ticketId: number;
   events: TicketEvent[];
   comments: TicketComment[];
 };
 
 /** The conversation and the history of the ticket in one list, oldest first. */
-export function TicketTimeline({ events, comments }: TicketTimelineProps) {
+export function TicketTimeline({ ticketId, events, comments }: TicketTimelineProps) {
   return (
     <section aria-labelledby="activity-heading">
       <h2 id="activity-heading">Activity</h2>
@@ -153,7 +161,11 @@ export function TicketTimeline({ events, comments }: TicketTimelineProps) {
           entry.kind === 'event' ? (
             <EventItem key={`event-${entry.event.id}`} event={entry.event} />
           ) : (
-            <CommentItem key={`comment-${entry.comment.id}`} comment={entry.comment} />
+            <CommentItem
+              key={`comment-${entry.comment.id}`}
+              comment={entry.comment}
+              ticketId={ticketId}
+            />
           ),
         )}
       </ol>

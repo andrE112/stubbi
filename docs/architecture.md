@@ -60,6 +60,7 @@ Every package in the project must appear here with its reason ([ADR-002](adr/002
 | frontend | `react`, `react-dom` | UI library chosen by the author | 2 |
 | frontend | `react-router` | URL routing, plus loaders/actions that load data and handle form submissions | 2 |
 | frontend | `react-markdown`, `remark-gfm` | Shows comments and descriptions written in Markdown as formatted text. Chosen by the author over marked + DOMPurify, markdown-it and markdown-to-jsx (2026-11-04): it builds React elements and never inserts raw HTML, so user text can't run as code. remark-gfm adds task lists. Together about 95 small packages from the unified/remark project | 6 |
+| frontend | `fflate` | Packs a ticket's or comment's files into one ZIP for *Download all*, in the browser, so the server needs no new endpoint. Chosen by the author over a server-side ZIP (`archiver`, about 40 packages) and separate downloads (2026-11-05). No dependencies of its own, no install scripts, MIT, widely used | 6 |
 | shared, backend | `zod` | Validation schemas and types used by both frontend and backend; the backend also validates its configuration | 2 |
 | backend | `express` | HTTP server framework | 2 |
 | backend | `@prisma/client`, `@prisma/adapter-pg`, `pg` | Prisma 7 query client and its PostgreSQL driver | 2 |
