@@ -265,7 +265,7 @@ model TicketAssignee {
   @@index([userId])
 }
 
-/// A team of Support/Admin users, e.g. "Network team" (F-20). Created by admins; a ticket
+/// A team of Support/Admin users, e.g. "Network team" (F-21). Created by admins; a ticket
 /// can be assigned to it, and it can be @-mentioned. Deactivated instead of deleted.
 model Group {
   id       Int     @id @default(autoincrement())

@@ -1,4 +1,4 @@
-// @-mentions in comments, descriptions and status notes (F-12, F-20). The editor writes a
+// @-mentions in comments, descriptions and status notes (F-12, F-21). The editor writes a
 // mention as a Markdown link with its own kind of address; the text in brackets is only
 // for reading, the address says who is meant:
 //

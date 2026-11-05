@@ -1,4 +1,4 @@
-// Integration tests for tickets assigned to whole groups (F-20): the groups on the list and
+// Integration tests for tickets assigned to whole groups (F-21): the groups on the list and
 // the detail, PUT /api/tickets/:id/assignees with groupIds, the assignee filter, and the
 // automatic assignment on start. A group's current members count as assignees (a "live"
 // link). Every test makes its own tickets and groups, and the suite deletes them afterwards.

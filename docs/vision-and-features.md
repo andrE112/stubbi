@@ -161,8 +161,8 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 | F-17 | Reports & export | Charts over time, CSV export | Could | 8 | Planned |
 | F-18 | SLA (simple) | Deadlines from priority, overdue badges and filter, editable targets | Should | 9 | Planned |
 | F-19 | Knowledge base | Self-help articles for requesters | Could | 9 | Candidate |
-| F-20 | Groups | Admins create groups of Support/Admin users, rename them, activate and deactivate them, and add or remove members. On the *Groups* page Support can ask to join a group; a member of the group or an admin accepts or declines, and the person asking can withdraw. Members can add people directly and leave. A ticket can be assigned to whole groups (a live link: the group's current members count as assignees), and groups can be @-mentioned like people, as can `@all`, `@Support` and `@Admin` | Should | 6 | In progress |
 | F-20 | Dark mode | Light and dark UI theme | Could | 9 | Candidate |
+| F-21 | Groups | Admins create groups of Support/Admin users, rename them, activate and deactivate them, and add or remove members. On the *Groups* page Support can ask to join a group; a member of the group or an admin accepts or declines, and the person asking can withdraw. Members can add people directly and leave. A ticket can be assigned to whole groups (a live link: the group's current members count as assignees), and groups can be @-mentioned like people, as can `@all`, `@Support` and `@Admin` | Should | 6 | In progress |
 
 ## 8. Permissions matrix
 

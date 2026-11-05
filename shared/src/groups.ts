@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { idSchema } from './ids.ts';
 import { personSchema } from './tickets.ts';
 
-// Request and response shapes for /api/groups: teams of Support/Admin users (F-20,
+// Request and response shapes for /api/groups: teams of Support/Admin users (F-21,
 // docs/vision-and-features.md). Admins create and manage groups; Support can ask to
 // join one, and the group's members or an admin let them in.
 

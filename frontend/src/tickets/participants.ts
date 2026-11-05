@@ -13,7 +13,7 @@ export function ticketParticipants(ticket: TicketDetail, viewerId: number): Pers
   const everyone = [
     ticket.requester,
     ...ticket.assignees,
-    // A group's current members count as assignees (F-20).
+    // A group's current members count as assignees (F-21).
     ...ticket.groups.flatMap((group) => group.members),
     ...ticket.comments.map((comment) => comment.author),
     // flatMap: one actor for each history entry with a note, none for the others (and

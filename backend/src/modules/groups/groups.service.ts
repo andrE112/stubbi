@@ -1,4 +1,4 @@
-// Business rules for groups: teams of Support/Admin users (F-20, docs/vision-and-features.md).
+// Business rules for groups: teams of Support/Admin users (F-21, docs/vision-and-features.md).
 // Admins create, rename and (de)activate groups. Support/Admin users ask to join; the group's
 // members or an admin accept or decline. Members add people directly and leave.
 //

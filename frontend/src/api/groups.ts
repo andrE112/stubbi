@@ -8,7 +8,7 @@ import type {
 } from '@stubbi/shared';
 import { apiFetch } from './client.ts';
 
-// Wrappers around the /api/groups endpoints (docs/api-conventions.md, F-20).
+// Wrappers around the /api/groups endpoints (docs/api-conventions.md, F-21).
 // Every change answers with the changed group, in the same shape as the list, and the
 // shared Zod schema checks it.
 

@@ -1,4 +1,4 @@
--- Groups of Support/Admin users (F-20): the groups, their members, open requests to
+-- Groups of Support/Admin users (F-21): the groups, their members, open requests to
 -- join, and groups assigned to tickets. Only new tables, so existing data is untouched.
 
 -- CreateTable
