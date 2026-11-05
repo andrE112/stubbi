@@ -40,6 +40,8 @@
   --color-border: var(--color-neutral-200);
   // The dimmed layer behind a modal dialog.
   --color-overlay: rgb(0 0 0 / 40%);
+  // Behind the picture viewer: darker, so the picture stands out, but the page still shows.
+  --color-overlay-strong: rgb(0 0 0 / 75%);
 
   // Spacing scale, roughly 4px steps.
   --space-1: 0.25rem;

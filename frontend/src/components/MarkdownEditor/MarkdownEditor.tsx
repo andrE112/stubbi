@@ -1,5 +1,7 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import type { DragEvent, KeyboardEvent, ReactNode } from 'react';
+import { cleanFileName } from '@stubbi/shared';
+import { isPictureFile, pictureToken } from '../../tickets/pictures.ts';
 import { Markdown } from '../Markdown/Markdown.tsx';
 import { applyFormat } from './formatting.ts';
 import type { Format } from './formatting.ts';
@@ -22,7 +24,35 @@ type MarkdownEditorProps = {
   onAttachClick?: () => void;
   /** The people who can be @-mentioned. Without them, typing "@" offers nothing. */
   mentionCandidates?: MentionCandidate[];
+  /**
+   * The files chosen to be sent with this text. A picture added to them is placed into
+   * the text at the cursor, and the preview shows it (tickets/pictures.ts).
+   */
+  files?: File[];
 };
+
+// The same empty list every time, for editors without files: a new [] on each render would
+// count as a change of `files` and run the effect below after every keystroke.
+const NO_FILES: File[] = [];
+
+/**
+ * A picture the person has chosen but not sent yet, for the preview. The browser gives the
+ * file a temporary address (blob:…) while the picture is shown, and frees it afterwards.
+ * A "callback ref" does both: React calls it with the <img> when it appears, and calls the
+ * function it returns when the <img> goes away (or the file changes).
+ */
+function LocalPicture({ file }: { file: File }) {
+  const showFile = useCallback(
+    (img: HTMLImageElement | null) => {
+      if (!img) return;
+      const address = URL.createObjectURL(file);
+      img.src = address;
+      return () => URL.revokeObjectURL(address);
+    },
+    [file],
+  );
+  return <img ref={showFile} alt={file.name} className={styles.picture} />;
+}
 
 // Small drawings for the toolbar buttons, 16×16, in the text colour (currentColor).
 function Icon({ children }: { children: ReactNode }) {
@@ -172,6 +202,7 @@ export function MarkdownEditor({
   onFilesDropped,
   onAttachClick,
   mentionCandidates = [],
+  files = NO_FILES,
 }: MarkdownEditorProps) {
   const [text, setText] = useState(defaultValue);
   const [tab, setTab] = useState<'write' | 'preview'>('write');
@@ -222,7 +253,10 @@ export function MarkdownEditor({
     // reports the new text through onChange, like any typing.
     textarea.focus();
     textarea.setSelectionRange(from, to);
+    // Only while the text box really has the focus: a hidden one (the preview is showing)
+    // can't take it, and the browser would type into whatever has it instead.
     const inserted =
+      document.activeElement === textarea &&
       typeof document.execCommand === 'function' &&
       document.execCommand('insertText', false, insert);
     if (inserted) {
@@ -290,6 +324,48 @@ export function MarkdownEditor({
     replaceRange(mention.start, mention.start + 1 + mention.query.length, insert, cursor, cursor);
     setMention(null);
   }
+
+  // Writes the pictures among newly chosen files into the text where the cursor is, each
+  // on a line of its own, like GitHub does with a dropped picture.
+  function placePictures(added: File[]) {
+    const textarea = textareaRef.current;
+    const pictures = added.filter(isPictureFile);
+    if (!textarea || pictures.length === 0) return;
+    // After the selection, if there is one: selected text is never replaced.
+    const at = textarea.selectionEnd;
+    const before = at > 0 && text[at - 1] !== '\n' ? '\n' : '';
+    const after = at < text.length && text[at] !== '\n' ? '\n' : '';
+    const insert = `${before}${pictures.map((file) => pictureToken(file.name)).join('\n')}${after}`;
+    const cursor = at + insert.length;
+    replaceRange(at, at, insert, cursor, cursor);
+  }
+
+  // Takes out the lines of pictures whose files were removed from the list again, so no
+  // "[name]" without a picture is left in the text.
+  function removePictures(removed: File[]) {
+    let next = text;
+    for (const file of removed.filter(isPictureFile)) {
+      const token = pictureToken(file.name);
+      next = next.split(`${token}\n`).join('').split(token).join('');
+    }
+    if (next !== text) setText(next);
+  }
+
+  // When files are added (dropped here, or chosen with the file picker), their pictures
+  // go into the text; when one is removed, its line goes too. `seenFiles` remembers the
+  // list from before, to tell what changed.
+  // useEffectEvent: the effect runs only when `files` changes, but placeNew always sees
+  // the latest text and cursor (a plain function inside the effect would see old ones).
+  const seenFiles = useRef(files);
+  const placeNew = useEffectEvent((current: File[]) => {
+    const added = current.filter((file) => !seenFiles.current.includes(file));
+    const removed = seenFiles.current.filter((file) => !current.includes(file));
+    seenFiles.current = current;
+    // The file list only ever gains or loses files in one change, never both.
+    if (added.length > 0) placePictures(added);
+    else removePictures(removed);
+  });
+  useEffect(() => placeNew(files), [files]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     // Ctrl+Enter sends the form, as on GitHub. requestSubmit() works like clicking the
@@ -483,7 +559,14 @@ export function MarkdownEditor({
         {tab === 'preview' && (
           <div className={styles.preview} aria-label="Preview" role="region">
             {text.trim() ? (
-              <Markdown text={text} />
+              <Markdown
+                text={text}
+                // Pictures not sent yet come straight from the chosen files.
+                renderPicture={(fileName) => {
+                  const file = files.find((chosen) => cleanFileName(chosen.name) === fileName);
+                  return file && isPictureFile(file) ? <LocalPicture file={file} /> : null;
+                }}
+              />
             ) : (
               <p className={styles.empty}>Nothing to preview.</p>
             )}

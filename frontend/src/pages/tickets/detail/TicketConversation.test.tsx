@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { TicketActions, TicketDetail } from '@stubbi/shared';
@@ -236,7 +236,7 @@ describe('sending a comment', () => {
     renderTicketPage();
 
     fireEvent.change(await screen.findByLabelText('Comment'), {
-      target: { value: '  Still jammed.  ' },
+      target: { value: '  Still jammed.' },
     });
     choose('Files (optional)', [makeFile('photo.png'), makeFile('log.txt')]);
     expect(screen.getByRole('list', { name: 'Chosen files' }).children).toHaveLength(2);
@@ -247,7 +247,8 @@ describe('sending a comment', () => {
     );
     const [, init] = callsTo(fetchStub, 'POST', '/api/tickets/12/comments')[0];
     const sent = formOf(init);
-    expect(sent.get('body')).toBe('Still jammed.');
+    // The picture was placed into the text (at the cursor, the end); the text is trimmed.
+    expect(sent.get('body')).toBe('Still jammed.\n![photo.png](attachment:photo.png)');
     expect(sent.get('isInternal')).toBe('false');
     expect(fileNames(sent)).toEqual(['photo.png', 'log.txt']);
     // No Content-Type of our own: the browser sets multipart/form-data with its boundary.
@@ -274,6 +275,7 @@ describe('sending a comment', () => {
     fireEvent.change(box, { target: { value: 'See the log' } });
     box.setSelectionRange(8, 11);
     fireEvent.click(screen.getByRole('button', { name: 'Bold' }));
+    box.setSelectionRange(box.value.length, box.value.length);
 
     // Two files at once, then one more: they all end up in the list.
     const dropOn = (files: File[]) => {
@@ -289,7 +291,7 @@ describe('sending a comment', () => {
       expect(callsTo(fetchStub, 'POST', '/api/tickets/12/comments')).toHaveLength(1),
     );
     const sent = formOf(callsTo(fetchStub, 'POST', '/api/tickets/12/comments')[0][1]);
-    expect(sent.get('body')).toBe('See the **log**');
+    expect(sent.get('body')).toBe('See the **log**\n![photo.png](attachment:photo.png)');
     expect(fileNames(sent)).toEqual(['photo.png', 'printer.log', 'notes.txt']);
   });
 
@@ -459,7 +461,9 @@ describe('sending a comment', () => {
       message.id,
     );
     // What was typed is still there, to send again.
-    expect((screen.getByLabelText('Comment') as HTMLTextAreaElement).value).toBe('Photo.');
+    expect((screen.getByLabelText('Comment') as HTMLTextAreaElement).value).toBe(
+      'Photo.\n![photo.png](attachment:photo.png)',
+    );
   });
 
   it('shows a refused comment as a message in the form', async () => {
@@ -483,14 +487,20 @@ describe('the files on the ticket', () => {
   it('lists the files, and a failed download says why', async () => {
     const fetchStub = await stubApiAs(requesterUser, {
       'GET /api/tickets/12': () =>
-        Response.json(ticketWith(noActions, { attachments: [makeAttachment({ id: 5 })] })),
+        Response.json(
+          ticketWith(noActions, {
+            attachments: [
+              makeAttachment({ id: 5, fileName: 'report.pdf', mimeType: 'application/pdf' }),
+            ],
+          }),
+        ),
       'GET /api/attachments/5/download': () => apiError(404, 'NOT_FOUND', 'Attachment not found.'),
     });
     renderTicketPage();
 
     const files = within(await screen.findByRole('region', { name: 'Files' }));
     expect(files.getByText('2 KB, added by Rita Requester')).toBeTruthy();
-    fireEvent.click(files.getByRole('button', { name: 'Download photo.png' }));
+    fireEvent.click(files.getByRole('button', { name: 'Download report.pdf' }));
 
     expect((await files.findByRole('alert')).textContent).toBe('Attachment not found.');
     expect(callsTo(fetchStub, 'GET', '/api/attachments/5/download')).toHaveLength(1);
@@ -551,5 +561,94 @@ describe('the files on the ticket', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'The ticket was created, but its files could not be attached. You can add them on this page.',
     );
+  });
+});
+
+describe('pictures', () => {
+  // Three pictures: one with the description (not placed in its text), and two on a
+  // comment, one placed in its text and one not. Plus a PDF, which is no picture.
+  function ticketWithPictures() {
+    return ticketWith(requesterActions, {
+      description: 'The printer shows an error.',
+      attachments: [makeAttachment({ id: 21, fileName: 'printer.png' })],
+      comments: [
+        makeComment({
+          id: 1,
+          body: 'Here is the screen:\n\n![error screen.png](attachment:error%20screen.png)\n\nThanks.',
+          attachments: [
+            makeAttachment({ id: 22, fileName: 'error screen.png' }),
+            makeAttachment({ id: 23, fileName: 'cable.jpg', mimeType: 'image/jpeg' }),
+            makeAttachment({ id: 24, fileName: 'log.pdf', mimeType: 'application/pdf' }),
+          ],
+        }),
+      ],
+    });
+  }
+
+  async function renderWithPictures() {
+    // Each picture is loaded with the access token and shown from a blob: address.
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(
+      (blob) => `blob:${(blob as Blob).size}-${Math.random()}`,
+    );
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const fetchStub = await stubApiAs(requesterUser, {
+      'GET /api/tickets/12': () => Response.json(ticketWithPictures()),
+      'GET /api/attachments/21/download': () => new Response('png'),
+      'GET /api/attachments/22/download': () => new Response('png'),
+      'GET /api/attachments/23/download': () => new Response('jpg'),
+    });
+    renderTicketPage();
+    await screen.findByRole('region', { name: 'Activity' });
+    return fetchStub;
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('shows pictures in the text where they were placed, and the others below it', async () => {
+    const fetchStub = await renderWithPictures();
+
+    const activity = screen.getByRole('region', { name: 'Activity' });
+    const placed = await within(activity).findByRole('button', { name: 'Open error screen.png' });
+    // Placed inside the comment's text, between its two paragraphs.
+    expect(placed.closest('p')?.previousElementSibling?.textContent).toBe('Here is the screen:');
+    expect(within(placed).getByRole('img')).toBeTruthy();
+    // Not placed: below the text.
+    const below = within(activity).getByRole('list', { name: 'Pictures' });
+    expect(within(below).getByRole('button', { name: 'Open cable.jpg' })).toBeTruthy();
+    // The description's picture shows with the description.
+    const description = screen.getByRole('region', { name: 'Description' });
+    expect(within(description).getByRole('button', { name: 'Open printer.png' })).toBeTruthy();
+    // A PDF stays a file to download only, like every file in the lists.
+    expect(within(activity).queryByRole('button', { name: 'Open log.pdf' })).toBeNull();
+    expect(within(activity).getByRole('button', { name: 'Download log.pdf' })).toBeTruthy();
+    expect(within(activity).getByRole('button', { name: 'Download cable.jpg' })).toBeTruthy();
+
+    // Each picture is loaded once, with the access token.
+    await waitFor(() =>
+      expect(callsTo(fetchStub, 'GET', '/api/attachments/22/download')).toHaveLength(1),
+    );
+  });
+
+  it('opens a picture large, and the arrows go through all pictures of the ticket', async () => {
+    const fetchStub = await renderWithPictures();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open error screen.png' }));
+
+    const viewer = screen.getByRole('dialog', { name: 'error screen.png' });
+    expect(within(viewer).getByText('2 / 3')).toBeTruthy();
+    await waitFor(() => expect(within(viewer).getByAltText('error screen.png')).toBeTruthy());
+    // The viewer shows the picture already loaded for the comment.
+    expect(callsTo(fetchStub, 'GET', '/api/attachments/22/download')).toHaveLength(1);
+
+    fireEvent.keyDown(viewer, { key: 'ArrowRight' });
+    expect(screen.getByRole('dialog', { name: 'cable.jpg' })).toBeTruthy();
+    // After the last comes the first again: the description's picture.
+    fireEvent.click(screen.getByRole('button', { name: 'Next picture' }));
+    expect(screen.getByRole('dialog', { name: 'printer.png' })).toBeTruthy();
+    expect(screen.getByText('1 / 3')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
