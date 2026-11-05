@@ -66,7 +66,7 @@ function AppShell() {
               </NavLink>
             </>
           )}
-          {/* Groups are for Support and Admin (F-20). Like the admin links below, this only
+          {/* Groups are for Support and Admin (F-21). Like the admin links below, this only
               hides a link: the page and the API check the role themselves. */}
           {(user?.role === 'SUPPORT' || user?.role === 'ADMIN') && (
             <NavLink to="/groups" className={linkClassName}>

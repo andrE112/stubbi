@@ -31,7 +31,7 @@ export async function groupsLoader({ request }: LoaderFunctionArgs): Promise<Gro
 }
 
 /**
- * The Groups page (F-20): every group with its members and open requests to join. What
+ * The Groups page (F-21): every group with its members and open requests to join. What
  * each person may do with a group comes from the group's `actions`, which the API works
  * out, so the page only shows buttons that will work.
  */

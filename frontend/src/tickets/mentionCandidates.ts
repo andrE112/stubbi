@@ -5,7 +5,7 @@ import { ticketParticipants } from './participants.ts';
 
 /**
  * Everyone and everything that can be @-mentioned on a ticket, in the order the editor
- * suggests them (F-12, F-20):
+ * suggests them (F-12, F-21):
  * 1. the ticket's participants (participants.ts), without the viewer,
  * 2. @all, @Support and @Admin: everyone taking part, or everyone with that role,
  * 3. every active group.

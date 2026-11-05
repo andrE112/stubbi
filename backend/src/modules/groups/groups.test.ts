@@ -1,4 +1,4 @@
-// Integration tests for /api/groups (F-20): the real app on a random port, called with fetch
+// Integration tests for /api/groups (F-21): the real app on a random port, called with fetch
 // against the test database. Every test makes its own groups with unique names, and the
 // suite deletes them (and the test users) afterwards.
 import { randomUUID } from 'node:crypto';

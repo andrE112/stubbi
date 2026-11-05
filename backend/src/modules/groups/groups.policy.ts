@@ -1,4 +1,4 @@
-// Who may do what with a group (F-20, docs/vision-and-features.md §8 permissions matrix).
+// Who may do what with a group (F-21, docs/vision-and-features.md §8 permissions matrix).
 //
 // Pure functions, like tickets.policy.ts: they only look at the group and the person, never
 // at the database, so every rule can be tested with a simple table. The service calls them

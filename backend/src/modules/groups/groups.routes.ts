@@ -1,4 +1,4 @@
-// /groups endpoints (F-20, docs/api-conventions.md §2). The routes check the login and the
+// /groups endpoints (F-21, docs/api-conventions.md §2). The routes check the login and the
 // role, read the request and hand it to the service, which holds the remaining rules
 // (e.g. "members may add people to an active group").
 import { Router } from 'express';

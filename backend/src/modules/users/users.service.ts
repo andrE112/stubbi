@@ -137,7 +137,7 @@ const EDITABLE_FIELDS = ['email', 'fullName', 'role', 'isActive'] as const;
  *
  * Changing the role or deactivating ends the user's sessions, because the old role would
  * otherwise stay valid for as long as their refresh token lives. Becoming a requester also
- * removes the user from every group (F-20).
+ * removes the user from every group (F-21).
  */
 export async function updateUser(
   actorId: number,
@@ -174,7 +174,7 @@ export async function updateUser(
     }
   }
 
-  // Only Support and Admin users can be in groups (F-20). Someone who becomes a requester
+  // Only Support and Admin users can be in groups (F-21). Someone who becomes a requester
   // leaves all their groups and their open requests to join one are dropped. A deactivated
   // user stays in their groups; they just can't be added to new ones.
   const leavesGroups = roleChanges && input.role === 'REQUESTER';
@@ -232,7 +232,7 @@ export async function updateUser(
   if (reactivates) {
     await recordAudit({ actorId, action: 'USER_REACTIVATED', entityType: 'User', entityId: id });
   }
-  // Every member removed from a group is written down, whoever caused it (F-20).
+  // Every member removed from a group is written down, whoever caused it (F-21).
   for (const groupId of leftGroupIds) {
     await recordMembershipChange(actorId, groupId, id, 'roleChanged');
   }

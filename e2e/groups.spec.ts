@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { ADMIN, createSupport, logIn, logOut } from './helpers.ts';
 
-// End-to-end test for groups (F-20): the admin creates a group, a new Support user asks to
+// End-to-end test for groups (F-21): the admin creates a group, a new Support user asks to
 // join and the admin accepts. A ticket assigned to the group then shows its member, and a
 // comment mentions the group by picking it from the suggestions.
 // The group's name starts with "E2E group " and the ticket's title with "E2E ticket ", so
