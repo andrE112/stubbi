@@ -362,7 +362,8 @@ erDiagram
     USER ||--o{ REFRESH_TOKEN : "has"
     USER ||--o{ TICKET : "requests"
     USER ||--o{ TICKET : "creates"
-    USER |o--o{ TICKET : "is assigned"
+    TICKET ||--o{ TICKET_ASSIGNEE : "has"
+    USER ||--o{ TICKET_ASSIGNEE : "is assigned"
     CATEGORY ||--o{ TICKET : "classifies"
     TICKET ||--o{ COMMENT : "has"
     USER ||--o{ COMMENT : "writes"
@@ -411,7 +412,6 @@ erDiagram
         int categoryId FK
         int requesterId FK
         int createdById FK
-        int assigneeId FK "nullable"
         datetime responseDueAt "SLA"
         datetime resolutionDueAt "SLA"
         datetime firstRespondedAt "nullable"
@@ -439,11 +439,16 @@ erDiagram
         string storageKey "random file name on disk"
         datetime createdAt
     }
+    TICKET_ASSIGNEE {
+        int ticketId PK, FK
+        int userId PK, FK "a Support or Admin user"
+        datetime assignedAt
+    }
     TICKET_EVENT {
         int id PK
         int ticketId FK
         int actorId FK "null when done by the system"
-        enum type "CREATED, STATUS_CHANGED, ASSIGNED, ..."
+        enum type "CREATED, STATUS_CHANGED, ASSIGNEES_CHANGED, ..."
         json details "old and new values"
         int commentId FK "nullable: the note written with a status change"
         datetime createdAt

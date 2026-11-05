@@ -14,7 +14,7 @@ const testTickets: Prisma.TicketWhereInput = {
     { title: { startsWith: 'E2E ticket ' } },
     { requester: testUser },
     { createdBy: testUser },
-    { assignee: testUser },
+    { assignees: { some: { user: testUser } } },
     { category: { name: { startsWith: 'E2E category ' } } },
   ],
 };
@@ -27,7 +27,7 @@ async function main() {
     select: { storageKey: true },
   });
 
-  // Tickets first: a ticket keeps its requester, creator, assignee and category from
+  // Tickets first: a ticket keeps its requester, creator, assignees and category from
   // being deleted. Deleting a ticket also deletes its comments, history and attachments.
   const { count: tickets } = await prisma.ticket.deleteMany({ where: testTickets });
   // Comments and files a test account added to other tickets also keep it from being deleted.

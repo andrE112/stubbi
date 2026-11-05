@@ -82,11 +82,23 @@ export const changeStatusRequestSchema = z.object({
 });
 export type ChangeStatusRequest = z.infer<typeof changeStatusRequestSchema>;
 
-/** `POST /api/tickets/:id/assignee`. `null` removes the assignee. */
-export const assignTicketRequestSchema = z.object({
-  assigneeId: idSchema.nullable(),
+/**
+ * Most people one request may assign. Not a rule of the help desk (there is no limit on
+ * assignees), only a safety bound, so one request can't carry thousands of ids.
+ */
+export const MAX_ASSIGNEES = 100;
+
+/**
+ * `PUT /api/tickets/:id/assignees`: the complete new list of Support/Admin users working on
+ * the ticket (several are allowed). An empty list is only allowed while the ticket is NEW.
+ */
+export const setAssigneesRequestSchema = z.object({
+  assigneeIds: z
+    .array(idSchema)
+    .max(MAX_ASSIGNEES, `At most ${MAX_ASSIGNEES} people can be assigned at once.`)
+    .refine((ids) => new Set(ids).size === ids.length, 'Each person can be assigned only once.'),
 });
-export type AssignTicketRequest = z.infer<typeof assignTicketRequestSchema>;
+export type SetAssigneesRequest = z.infer<typeof setAssigneesRequestSchema>;
 
 /**
  * POST /api/tickets/:id/comments. It is sent as a form (multipart/form-data) because it
@@ -120,7 +132,7 @@ export const ticketListQuerySchema = paginationQuerySchema.extend({
   status: oneOrMany(ticketStatusSchema),
   priority: oneOrMany(ticketPrioritySchema),
   categoryId: oneOrMany(idQuerySchema),
-  /** `me` = assigned to me, `none` = unassigned, a number = assigned to that user. */
+  /** `me` = I am one of the assignees, `none` = nobody is assigned, a number = that user is one of them. */
   assignee: z.union([z.literal('me'), z.literal('none'), idQuerySchema]).optional(),
   /** Calendar days (YYYY-MM-DD); both days are included. */
   createdFrom: z.iso.date().optional(),
@@ -150,7 +162,8 @@ export const ticketListItemSchema = z.object({
   priority: ticketPrioritySchema,
   category: categoryRefSchema,
   requester: personSchema,
-  assignee: personSchema.nullable(),
+  /** Everyone working on the ticket, in the order they were assigned. Empty = unassigned. */
+  assignees: z.array(personSchema),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -186,8 +199,14 @@ export const ticketEventSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     ...eventBase,
+    // Written before tickets could have several assignees; still shown in old histories.
     type: z.literal('ASSIGNED'),
     details: z.object({ from: personSchema.nullable(), to: personSchema.nullable() }),
+  }),
+  z.object({
+    ...eventBase,
+    type: z.literal('ASSIGNEES_CHANGED'),
+    details: z.object({ added: z.array(personSchema), removed: z.array(personSchema) }),
   }),
   z.object({
     ...eventBase,

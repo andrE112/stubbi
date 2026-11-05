@@ -12,8 +12,9 @@ import { FormError } from '../../../components/FormError/FormError.tsx';
 import { TicketPriorityBadge } from '../../../components/TicketPriorityBadge/TicketPriorityBadge.tsx';
 import { Markdown } from '../../../components/Markdown/Markdown.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
-import { formatDate, formatDateTime } from '../../../tickets/format.ts';
+import { formatAssignees, formatDate, formatDateTime } from '../../../tickets/format.ts';
 import { CLOSE_REASON_LABELS, transitionLabel } from '../../../tickets/labels.ts';
+import { ticketParticipants } from '../../../tickets/participants.ts';
 import { AssignControl } from './AssignControl.tsx';
 import { CommentForm } from './CommentForm.tsx';
 import { DeleteTicketDialog } from './DeleteTicketDialog.tsx';
@@ -26,7 +27,7 @@ import styles from './TicketDetailPage.module.scss';
 type TicketLoaderData = {
   ticket: TicketDetail;
   /** The people the ticket can be assigned to. Empty unless `actions.canAssign`. */
-  assignees: UserOption[];
+  assignableUsers: UserOption[];
   /** The active categories. Empty unless `actions.canEditPriorityAndCategory`. */
   categories: Category[];
   currentUserId: number;
@@ -47,11 +48,11 @@ export async function ticketLoader({
   }
 
   const ticket = await getTicket(id);
-  const [assignees, categories] = await Promise.all([
+  const [assignableUsers, categories] = await Promise.all([
     ticket.actions.canAssign ? listUserOptions(['SUPPORT', 'ADMIN']) : [],
     ticket.actions.canEditPriorityAndCategory ? listCategories() : [],
   ]);
-  return { ticket, assignees, categories, currentUserId: user.id };
+  return { ticket, assignableUsers, categories, currentUserId: user.id };
 }
 
 /** The day a resolved ticket closes by itself, unless the requester reopens it first. */
@@ -69,7 +70,8 @@ type OpenDialog =
   | null;
 
 export function TicketDetailPage() {
-  const { ticket, assignees, categories, currentUserId } = useLoaderData<typeof ticketLoader>();
+  const { ticket, assignableUsers, categories, currentUserId } =
+    useLoaderData<typeof ticketLoader>();
   const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
   const { actions } = ticket;
   // The new ticket page sends the person here with ?attachmentError=1 when the ticket was
@@ -80,6 +82,8 @@ export function TicketDetailPage() {
     searchParams.get('attachmentError') === '1' && ticket.attachments.length === 0;
   const autoClosesOn =
     ticket.status === 'RESOLVED' && ticket.resolvedAt ? autoCloseDate(ticket.resolvedAt) : null;
+  // Who can be @-mentioned in a comment or a status note.
+  const participants = ticketParticipants(ticket, currentUserId);
 
   function closeDialog() {
     setOpenDialog(null);
@@ -132,8 +136,8 @@ export function TicketDetailPage() {
         <dd>{ticket.requester.fullName}</dd>
         <dt>Created by</dt>
         <dd>{ticket.createdBy.fullName}</dd>
-        <dt>Assignee</dt>
-        <dd>{ticket.assignee ? ticket.assignee.fullName : 'Unassigned'}</dd>
+        <dt>Assignees</dt>
+        <dd>{formatAssignees(ticket.assignees)}</dd>
         <dt>Category</dt>
         <dd>{ticket.category.name}</dd>
         <dt>Priority</dt>
@@ -172,9 +176,10 @@ export function TicketDetailPage() {
 
       {actions.canAssign && (
         <AssignControl
-          key={ticket.assignee?.id ?? 'none'}
+          // A new list of assignees builds a fresh control, with an empty dropdown.
+          key={ticket.assignees.map((person) => person.id).join(',')}
           ticket={ticket}
-          assignees={assignees}
+          assignableUsers={assignableUsers}
           currentUserId={currentUserId}
         />
       )}
@@ -198,6 +203,8 @@ export function TicketDetailPage() {
           replyReopens={
             ticket.status === 'WAITING_ON_REQUESTER' && ticket.requester.id === currentUserId
           }
+          participants={participants}
+          requesterId={ticket.requester.id}
         />
       ) : ticket.status === 'RESOLVED' ? (
         <p className={styles.notice}>
@@ -214,6 +221,7 @@ export function TicketDetailPage() {
           key={openDialog.transition.to}
           from={ticket.status}
           transition={openDialog.transition}
+          mentionCandidates={participants}
           onClose={closeDialog}
         />
       )}

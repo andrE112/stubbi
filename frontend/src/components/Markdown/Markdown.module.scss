@@ -88,6 +88,16 @@
   font-weight: var(--font-weight-bold);
 }
 
+// A mentioned person: their name on a light blue background, like a small badge.
+.mention {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-info);
+  background: var(--color-info-bg);
+  white-space: nowrap;
+}
+
 .imageAlt {
   color: var(--color-text-muted);
 }

@@ -32,8 +32,11 @@ export function canAssign(ticket: TicketForRules, actor: Actor): boolean {
   return isStaff(actor.role) && ticket.status !== 'CLOSED';
 }
 
-/** A ticket someone has started working on always needs a person responsible for it. */
-export function canUnassign(ticket: TicketForRules): boolean {
+/**
+ * May the ticket be left without any assignee? Only while it is NEW: once someone has
+ * started working on it, at least one person stays responsible (several are allowed).
+ */
+export function canHaveNoAssignee(ticket: TicketForRules): boolean {
   return ticket.status === 'NEW';
 }
 

@@ -224,6 +224,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [ ] Email notifications via `nodemailer` to Mailpit (added to both Compose files) for: ticket created, assigned, new reply, status changed, resolved (F-15)
 - [ ] Notification preferences per user (email on/off)
 - [ ] Notifications triggered by events, so ticket and comment modules stay decoupled
+- [ ] Notify people @-mentioned in a comment. Mentions are stored as `[@Name](mention:ID)`: notify by the ID, only if that person is a participant who may read the comment (no requester for an internal note), and don't trust the name in the text
 
 **Agents & skills:** `/code-review`; `/run` to watch live updates across two browser sessions.
 **Done when:** a Support reply appears live for the requester, and the matching email is visible in Mailpit.
