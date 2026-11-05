@@ -31,6 +31,10 @@ type MarkdownEditorProps = {
   files?: File[];
 };
 
+// The same empty list every time, for editors without files: a new [] on each render would
+// count as a change of `files` and run the effect below after every keystroke.
+const NO_FILES: File[] = [];
+
 /**
  * A picture the person has chosen but not sent yet, for the preview. The browser gives the
  * file a temporary address (blob:…) while the picture is shown, and frees it afterwards.
@@ -198,7 +202,7 @@ export function MarkdownEditor({
   onFilesDropped,
   onAttachClick,
   mentionCandidates = [],
-  files = [],
+  files = NO_FILES,
 }: MarkdownEditorProps) {
   const [text, setText] = useState(defaultValue);
   const [tab, setTab] = useState<'write' | 'preview'>('write');
@@ -336,15 +340,30 @@ export function MarkdownEditor({
     replaceRange(at, at, insert, cursor, cursor);
   }
 
+  // Takes out the lines of pictures whose files were removed from the list again, so no
+  // "[name]" without a picture is left in the text.
+  function removePictures(removed: File[]) {
+    let next = text;
+    for (const file of removed.filter(isPictureFile)) {
+      const token = pictureToken(file.name);
+      next = next.split(`${token}\n`).join('').split(token).join('');
+    }
+    if (next !== text) setText(next);
+  }
+
   // When files are added (dropped here, or chosen with the file picker), their pictures
-  // go into the text. `seenFiles` remembers the list from before, to tell the new ones.
+  // go into the text; when one is removed, its line goes too. `seenFiles` remembers the
+  // list from before, to tell what changed.
   // useEffectEvent: the effect runs only when `files` changes, but placeNew always sees
   // the latest text and cursor (a plain function inside the effect would see old ones).
   const seenFiles = useRef(files);
   const placeNew = useEffectEvent((current: File[]) => {
     const added = current.filter((file) => !seenFiles.current.includes(file));
+    const removed = seenFiles.current.filter((file) => !current.includes(file));
     seenFiles.current = current;
-    placePictures(added);
+    // The file list only ever gains or loses files in one change, never both.
+    if (added.length > 0) placePictures(added);
+    else removePictures(removed);
   });
   useEffect(() => placeNew(files), [files]);
 

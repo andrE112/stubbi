@@ -1,5 +1,5 @@
 import type { Attachment } from '@stubbi/shared';
-import { apiRequest } from './client.ts';
+import { ApiRequestError, apiRequest } from './client.ts';
 
 // How long the browser keeps the downloaded file in memory after the download started.
 // Long enough for any browser to have read it; after that the memory is given back.
@@ -41,4 +41,11 @@ export async function downloadAttachment(attachment: Attachment): Promise<void> 
 export async function attachmentObjectUrl(attachment: Attachment): Promise<string> {
   const response = await apiRequest(`/attachments/${attachment.id}/download`);
   return URL.createObjectURL(await response.blob());
+}
+
+/** What to tell the person when a download failed: the API's reason, or a general one. */
+export function downloadErrorMessage(problem: unknown, attachment: Attachment): string {
+  return problem instanceof ApiRequestError
+    ? problem.message
+    : `"${attachment.fileName}" could not be downloaded. Please try again.`;
 }

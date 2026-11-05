@@ -21,9 +21,15 @@ type FileInputProps = {
   inputRef?: Ref<HTMLInputElement>;
 };
 
+// The name a file had before it got a free one ("photo.png" for "photo (2).png"), so the
+// same file chosen again is still recognised. A WeakMap holds it without keeping the file
+// in memory once nothing else uses it.
+const originalNames = new WeakMap<File, string>();
+
 /** The same file chosen twice (same name, size and date) is only kept once. */
 function sameFile(a: File, b: File) {
-  return a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+  const nameOf = (file: File) => originalNames.get(file) ?? file.name;
+  return nameOf(a) === nameOf(b) && a.size === b.size && a.lastModified === b.lastModified;
 }
 
 /**
@@ -54,11 +60,13 @@ export function addFiles(current: File[], added: File[]): File[] {
       file.name,
       result.map((chosen) => chosen.name),
     );
-    result.push(
-      name === file.name
-        ? file
-        : new File([file], name, { type: file.type, lastModified: file.lastModified }),
-    );
+    if (name === file.name) {
+      result.push(file);
+    } else {
+      const renamed = new File([file], name, { type: file.type, lastModified: file.lastModified });
+      originalNames.set(renamed, file.name);
+      result.push(renamed);
+    }
   }
   return result;
 }

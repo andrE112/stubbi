@@ -87,6 +87,15 @@ describe('FileInput', () => {
     expect(names).toEqual(['photo.png', 'photo (2).png', 'photo (3).png']);
   });
 
+  it('still recognises a renamed file when it is chosen again', () => {
+    render(<Picker />);
+    const first = new File(['first'], 'photo.png', { lastModified: 1 });
+    const second = new File(['second'], 'photo.png', { lastModified: 2 });
+    choose([first, second]);
+    choose([second]);
+    expect(screen.getByRole('list', { name: 'Chosen files' }).children).toHaveLength(2);
+  });
+
   it('takes several files dropped onto it at once', () => {
     render(<Picker />);
     const files = [makeFile('a.png'), makeFile('b.pdf'), makeFile('c.txt')];

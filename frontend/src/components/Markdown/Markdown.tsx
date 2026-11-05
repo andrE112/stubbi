@@ -1,5 +1,6 @@
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import type { Components } from 'react-markdown';
+import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
 import remarkGfm from 'remark-gfm';
 import { isPictureAddress, pictureName } from '../../tickets/pictures.ts';
@@ -35,7 +36,25 @@ function urlTransform(url: string): string {
 // The page already uses <h1> for the ticket's title and <h2> for its sections. A heading
 // inside a comment must not compete with those, so every Markdown heading becomes a
 // small heading (h4 to h6), keeping the order of their levels.
-const baseComponents: Components = {
+// ![description](address) shows only the description, in brackets; an image from another
+// website is never requested. (Files belong in attachments, which need a login.)
+function altText(alt: string | undefined) {
+  return alt ? <span className={styles.imageAlt}>[{alt}]</span> : null;
+}
+
+// The page's way of showing an attached picture (the `renderPicture` prop). It reaches
+// the picture below through a context, so `components` can stay the same object all the
+// time: a new `img` function on each render would be a new kind of element to React, which
+// would then rebuild every picture (and load it again) whenever the text renders.
+const PictureContext = createContext<MarkdownProps['renderPicture']>(undefined);
+
+function Picture({ src, alt }: { src?: string; alt?: string }) {
+  const renderPicture = useContext(PictureContext);
+  const name = typeof src === 'string' ? pictureName(src) : null;
+  return (name !== null && renderPicture?.(name)) || altText(alt);
+}
+
+const components: Components = {
   h1: ({ children }) => <h4 className={styles.heading}>{children}</h4>,
   h2: ({ children }) => <h4 className={styles.heading}>{children}</h4>,
   h3: ({ children }) => <h5 className={styles.heading}>{children}</h5>,
@@ -59,13 +78,9 @@ const baseComponents: Components = {
       </a>
     );
   },
+  // An attached picture placed in the text, or the description of any other image.
+  img: Picture,
 };
-
-// ![description](address) shows only the description, in brackets; an image from another
-// website is never requested. (Files belong in attachments, which need a login.)
-function altText(alt: string | undefined) {
-  return alt ? <span className={styles.imageAlt}>[{alt}]</span> : null;
-}
 
 type MarkdownProps = {
   /** The text as it was written, with its Markdown signs. */
@@ -80,24 +95,18 @@ type MarkdownProps = {
 };
 
 export function Markdown({ text, className, renderPicture }: MarkdownProps) {
-  const components: Components = {
-    ...baseComponents,
-    img: ({ src, alt }) => {
-      const name = typeof src === 'string' ? pictureName(src) : null;
-      return (name !== null && renderPicture?.(name)) || altText(alt);
-    },
-  };
-
   return (
     <div className={[styles.markdown, className].filter(Boolean).join(' ')}>
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        skipHtml
-        components={components}
-        urlTransform={urlTransform}
-      >
-        {text}
-      </ReactMarkdown>
+      <PictureContext value={renderPicture}>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          skipHtml
+          components={components}
+          urlTransform={urlTransform}
+        >
+          {text}
+        </ReactMarkdown>
+      </PictureContext>
     </div>
   );
 }
