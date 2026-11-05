@@ -34,6 +34,97 @@ describe('MarkdownEditor', () => {
     expect(textBox().value.slice(textBox().selectionStart, textBox().selectionEnd)).toBe('broken');
   });
 
+  describe('keyboard shortcuts', () => {
+    function press(key: string, options: Partial<KeyboardEventInit> = {}) {
+      fireEvent.keyDown(textBox(), { key, ctrlKey: true, ...options });
+    }
+
+    it('formats the selection like the toolbar (Ctrl, or Cmd on a Mac)', () => {
+      render(<MarkdownEditor id="body" name="body" label="Comment" defaultValue="It is broken" />);
+
+      textBox().setSelectionRange(6, 12);
+      press('b');
+      expect(textBox().value).toBe('It is **broken**');
+
+      textBox().setSelectionRange(0, 2);
+      fireEvent.keyDown(textBox(), { key: 'i', metaKey: true });
+      expect(textBox().value).toBe('_It_ is **broken**');
+    });
+
+    it('knows the other shortcuts of GitHub', () => {
+      render(<MarkdownEditor id="body" name="body" label="Comment" defaultValue="note" />);
+      const cases: [Partial<KeyboardEventInit>, string][] = [
+        [{ key: 'e' }, '`note`'],
+        [{ key: 'k' }, '[note](https://)'],
+        [{ key: '>', code: 'Period', shiftKey: true }, '> note'],
+        [{ key: '&', code: 'Digit7', shiftKey: true }, '1. note'],
+        [{ key: '*', code: 'Digit8', shiftKey: true }, '- note'],
+      ];
+      for (const [keys, expected] of cases) {
+        fireEvent.change(textBox(), { target: { value: 'note' } });
+        textBox().setSelectionRange(0, 4);
+        press(keys.key ?? '', keys);
+        expect(textBox().value).toBe(expected);
+      }
+    });
+
+    it('leaves other keys alone', () => {
+      render(<MarkdownEditor id="body" name="body" label="Comment" defaultValue="note" />);
+      textBox().setSelectionRange(0, 4);
+      fireEvent.keyDown(textBox(), { key: 'b' });
+      fireEvent.keyDown(textBox(), { key: 'b', ctrlKey: true, altKey: true });
+      press('z');
+      expect(textBox().value).toBe('note');
+    });
+
+    it('sends the form with Ctrl+Enter', () => {
+      const onSubmit = vi.fn((event: SubmitEvent) => event.preventDefault());
+      render(
+        <form onSubmit={(event) => onSubmit(event.nativeEvent as SubmitEvent)}>
+          <MarkdownEditor id="body" name="body" label="Comment" defaultValue="Done" />
+        </form>,
+      );
+      press('Enter');
+      expect(onSubmit).toHaveBeenCalledOnce();
+    });
+
+    it('shows each shortcut in the button tooltip', () => {
+      render(<MarkdownEditor id="body" name="body" label="Comment" />);
+      expect(screen.getByRole('button', { name: 'Bold' }).title).toBe('Bold (Ctrl+B)');
+      expect(screen.getByRole('button', { name: 'Bold' }).getAttribute('aria-keyshortcuts')).toBe(
+        'Control+B',
+      );
+      expect(screen.getByRole('button', { name: 'Heading' }).title).toBe('Heading');
+    });
+  });
+
+  it('changes only the formatted part through the browser, so Ctrl+Z can undo it', () => {
+    // The test browser (jsdom) has no execCommand; this stand-in does what a real browser
+    // does with "insertText": replace the selection and report it as input.
+    const execCommand = vi.fn((_command: string, _ui: boolean, value: string) => {
+      const box = textBox();
+      box.setRangeText(value, box.selectionStart, box.selectionEnd, 'end');
+      fireEvent.change(box, { target: { value: box.value } });
+      return true;
+    });
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
+    try {
+      render(<MarkdownEditor id="body" name="body" label="Comment" defaultValue="It is broken" />);
+      textBox().setSelectionRange(6, 12);
+      fireEvent.click(screen.getByRole('button', { name: 'Bold' }));
+
+      // Only "broken" was replaced, not the whole text.
+      expect(execCommand).toHaveBeenCalledWith('insertText', false, '**broken**');
+      expect(textBox().value).toBe('It is **broken**');
+      expect(textBox().value.slice(textBox().selectionStart, textBox().selectionEnd)).toBe(
+        'broken',
+      );
+    } finally {
+      // @ts-expect-error -- removes the stand-in again; jsdom has no execCommand of its own.
+      delete document.execCommand;
+    }
+  });
+
   it('offers all formatting buttons', () => {
     render(<MarkdownEditor id="body" name="body" label="Comment" />);
     const toolbar = within(screen.getByRole('toolbar', { name: 'Formatting' }));
