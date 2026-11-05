@@ -151,8 +151,8 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 | F-09 | Assignment | Assign to self or to any active Support or Admin user, reassign | Must | 5 | Done |
 | F-10 | Status workflow | Lifecycle from §5 enforced in the API | Must | 5 | Done |
 | F-11 | Ticket history | Audit trail of every change | Must | 5 | Done |
-| F-12 | Comments & internal notes | Public conversation plus Support-only notes. Comments are permanent (no editing or deleting). A requester's reply on a *Waiting on Requester* ticket moves it back to *In Progress*. No plain comments on a *Resolved* ticket (the requester confirms or reopens it) and none on a *Closed* one | Must | 6 | Done |
-| F-13 | Attachments | Up to 5 files per comment, or on the ticket itself (when creating it, or later by whoever may edit its description). At most 10 MB each; images (PNG, JPEG, GIF, WebP), PDF, text/log/CSV, Word, Excel, PowerPoint and ZIP. Files are permanent. Files on internal notes are only for Support and Admin | Should | 6 | Done |
+| F-12 | Comments & internal notes | Public conversation plus Support-only notes. Comments, descriptions and status-change notes are written in **Markdown**, with a formatting toolbar and a *Write / Preview* switch like on GitHub. Comments are permanent (no editing or deleting). A requester's reply on a *Waiting on Requester* ticket moves it back to *In Progress*. No plain comments on a *Resolved* ticket (the requester confirms or reopens it) and none on a *Closed* one | Must | 6 | Done |
+| F-13 | Attachments | Up to 5 files per comment (chosen, or dragged onto the text box or file picker, several at once), or on the ticket itself (when creating it, or later by whoever may edit its description). At most 10 MB each; images (PNG, JPEG, GIF, WebP), PDF, text/log/CSV, Word, Excel, PowerPoint and ZIP. Files are permanent. Files on internal notes are only for Support and Admin | Should | 6 | Done |
 | F-14 | In-app notifications | Notification centre with live updates | Should | 7 | Planned |
 | F-15 | Email notifications | Emails on key ticket events | Should | 7 | Planned |
 | F-16 | Dashboards | Role-specific overview pages and KPIs | Should | 8 | Planned |
@@ -209,6 +209,11 @@ Decisions for Step 6 (comments and attachments), from the author (2026-11-03):
 - **Comments and files are permanent.** Like an email thread, nothing can be edited or deleted afterwards, so the conversation can always be trusted. Admins can still delete a whole ticket.
 - **Resolved tickets:** the requester either confirms the solution or reopens the ticket with a comment. There is no plain comment in between, so a status change is always deliberate.
 - **Closed is final**, also for comments and internal notes.
+
+Follow-up decisions (2026-11-04):
+
+- **Markdown formatting** for comments, descriptions and status-change notes, shown with `react-markdown`. Toolbar: heading, bold, italic, quote, code, link, bulleted, numbered and task lists, and a paperclip that opens the file picker. A *Preview* tab shows the result before sending. A single line break stays a line break, as in GitHub comments. Raw HTML in the text is never shown, and images from other websites are not loaded (only their description).
+- **Drag and drop:** several files can be dropped at once onto the text box or a file picker. New files are added to the ones already chosen, and each can be removed again.
 
 ## 10. Non-functional requirements
 

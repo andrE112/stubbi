@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { TicketComment, TicketEvent } from '@stubbi/shared';
 import { Badge } from '../../../components/Badge/Badge.tsx';
+import { Markdown } from '../../../components/Markdown/Markdown.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
 import { formatDateTime } from '../../../tickets/format.ts';
 import { CLOSE_REASON_LABELS, PRIORITY_LABELS } from '../../../tickets/labels.ts';
@@ -85,7 +86,7 @@ function EventItem({ event }: { event: TicketEvent }) {
         {formatDateTime(event.createdAt)}
       </time>
       {/* The note written together with the change, e.g. what solved the problem. */}
-      {event.comment && <p className={styles.eventComment}>{event.comment}</p>}
+      {event.comment && <Markdown text={event.comment} className={styles.eventComment} />}
     </li>
   );
 }
@@ -104,7 +105,7 @@ function CommentItem({ comment }: { comment: TicketComment }) {
         </time>
         {comment.isInternal && <Badge tone="warning">Internal note</Badge>}
       </div>
-      <p className={styles.body}>{comment.body}</p>
+      <Markdown text={comment.body} className={styles.body} />
       {comment.attachments.length > 0 && <AttachmentList attachments={comment.attachments} />}
     </li>
   );

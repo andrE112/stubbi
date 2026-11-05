@@ -8,7 +8,7 @@ import { Dialog } from '../../../components/Dialog/Dialog.tsx';
 import { FormActions } from '../../../components/FormActions/FormActions.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
 import { Select } from '../../../components/Select/Select.tsx';
-import { TextArea } from '../../../components/TextArea/TextArea.tsx';
+import { MarkdownEditor } from '../../../components/MarkdownEditor/MarkdownEditor.tsx';
 import { TextField } from '../../../components/TextField/TextField.tsx';
 import { PRIORITY_LABELS } from '../../../tickets/labels.ts';
 import type { ticketAction } from './ticketAction.ts';
@@ -77,7 +77,7 @@ export function EditTicketDialog({ ticket, categories, onClose }: EditTicketDial
               defaultValue={ticket.title}
               error={result?.fieldErrors.title}
             />
-            <TextArea
+            <MarkdownEditor
               id="edit-description"
               name="description"
               label="Description"
