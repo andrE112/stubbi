@@ -4,8 +4,8 @@ import {
   downloadAttachment,
   downloadAttachmentsAsZip,
   downloadErrorMessage,
+  ZipDownloadError,
 } from '../../../api/attachments.ts';
-import { ApiRequestError } from '../../../api/client.ts';
 import { Button } from '../../../components/Button/Button.tsx';
 import { formatFileSize } from '../../../tickets/format.ts';
 import styles from './AttachmentList.module.scss';
@@ -48,10 +48,11 @@ export function AttachmentList({ attachments, zipName, withHeading = false }: At
     try {
       await downloadAttachmentsAsZip(attachments, zipName);
     } catch (problem) {
+      // Which file could not be fetched, or else a problem packing them.
       setError(
-        problem instanceof ApiRequestError
+        problem instanceof ZipDownloadError
           ? problem.message
-          : 'The files could not be downloaded together. Please try again.',
+          : 'The files could not be packed into a ZIP. Please try again.',
       );
     } finally {
       setZipping(false);

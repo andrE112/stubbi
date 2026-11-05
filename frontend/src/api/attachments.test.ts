@@ -146,7 +146,7 @@ describe('downloadAttachmentsAsZip', () => {
     expect(strFromU8(files['printer.log']!)).toBe('the log');
   });
 
-  it('throws the API error and saves nothing when one file is missing', async () => {
+  it('says which file is missing, and saves nothing', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) =>
@@ -161,10 +161,10 @@ describe('downloadAttachmentsAsZip', () => {
 
     await expect(
       downloadAttachmentsAsZip(
-        [makeAttachment({ id: 1 }), makeAttachment({ id: 2 })],
+        [makeAttachment({ id: 1, fileName: 'log.txt' }), makeAttachment({ id: 2 })],
         'ticket-24-files.zip',
       ),
-    ).rejects.toMatchObject({ status: 404, message: 'Attachment not found.' });
+    ).rejects.toThrow('"photo.png" could not be downloaded: Attachment not found.');
     expect(saved).toEqual([]);
   });
 });
