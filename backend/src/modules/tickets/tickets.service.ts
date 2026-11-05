@@ -9,12 +9,13 @@
 //   4. load the ticket again and return it in full.
 import { AUTO_CLOSE_AFTER_DAYS, MAX_ID } from '@stubbi/shared';
 import type {
-  AssignTicketRequest,
   Attachment,
   ChangeStatusRequest,
   CreateCommentRequest,
   CreateTicketRequest,
   Page,
+  Person,
+  SetAssigneesRequest,
   TicketComment,
   TicketDetail,
   TicketEvent,
@@ -39,8 +40,8 @@ import {
   canDelete,
   canEditPriorityAndCategory,
   canEditText,
+  canHaveNoAssignee,
   canSeeInternal,
-  canUnassign,
   canView,
   ticketActions,
 } from './tickets.policy.ts';
@@ -53,10 +54,18 @@ import {
 // `select` inside it limits a relation to the listed columns (never an email or hash).
 const personFields = { select: { id: true, fullName: true } } as const;
 
+// The assignees in the order they were assigned. People assigned in the same request get
+// the same time, so the user id decides between them, and the order never changes.
+const assigneesInclude = {
+  orderBy: [{ assignedAt: 'asc' }, { userId: 'asc' }],
+  select: { user: personFields },
+} satisfies Prisma.Ticket$assigneesArgs;
+
 const listInclude = {
   category: { select: { id: true, name: true } },
   requester: personFields,
-  assignee: personFields,
+  // Each row of the TicketAssignee table links the ticket to one person.
+  assignees: assigneesInclude,
 } satisfies Prisma.TicketInclude;
 
 // Files, oldest first, with the person who uploaded each one.
@@ -99,7 +108,7 @@ function toListItem(ticket: ListRow): TicketListItem {
     priority: ticket.priority,
     category: ticket.category,
     requester: ticket.requester,
-    assignee: ticket.assignee,
+    assignees: ticket.assignees.map((row) => row.user),
     // Dates travel as ISO 8601 strings (docs/api-conventions.md §1).
     createdAt: ticket.createdAt.toISOString(),
     updatedAt: ticket.updatedAt.toISOString(),
@@ -239,9 +248,11 @@ export async function listTickets(
   // The access rule for lists: requesters see their own tickets and nothing else.
   if (!isStaff(actor.role)) conditions.push({ requesterId: actor.userId });
 
-  if (assignee === 'me') conditions.push({ assigneeId: actor.userId });
-  else if (assignee === 'none') conditions.push({ assigneeId: null });
-  else if (assignee !== undefined) conditions.push({ assigneeId: assignee });
+  // A ticket can have several assignees: `some` means "this person is one of them",
+  // `none: {}` means "the ticket has no assignee rows at all".
+  if (assignee === 'me') conditions.push({ assignees: { some: { userId: actor.userId } } });
+  else if (assignee === 'none') conditions.push({ assignees: { none: {} } });
+  else if (assignee !== undefined) conditions.push({ assignees: { some: { userId: assignee } } });
 
   // "Whole days, both included": from the start of the first day up to (not including) the
   // start of the day after the last one. Days are counted in UTC.
@@ -441,10 +452,6 @@ export async function changeStatus(
     throw new ValidationError('The request contains invalid fields.', problems);
   }
 
-  // Starting work on a ticket nobody is responsible for makes the person starting it responsible.
-  const assignsActor =
-    ticket.status === 'NEW' && input.status === 'IN_PROGRESS' && ticket.assigneeId === null;
-
   // A transaction: everything inside succeeds together, or nothing is saved.
   await prisma.$transaction(async (tx) => {
     const now = new Date();
@@ -456,15 +463,11 @@ export async function changeStatus(
       data.closedAt = now;
       data.closeReason = input.closeReason ?? null;
     }
-    if (assignsActor) data.assigneeId = actor.userId;
 
     // A conditional update: it only changes the ticket if it still has the status we read
     // above. If two people click at the same moment, the second finds 0 rows to change
     // and gets a 409, instead of silently repeating or undoing the first one's change.
-    const { count } = await tx.ticket.updateMany({
-      where: { id, status: ticket.status, ...(assignsActor ? { assigneeId: null } : {}) },
-      data,
-    });
+    const { count } = await tx.ticket.updateMany({ where: { id, status: ticket.status }, data });
     if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
 
     // The note that came with the change is a public comment by this person.
@@ -483,12 +486,20 @@ export async function changeStatus(
       comment?.id,
     );
 
-    if (assignsActor) {
-      const me = await tx.user.findUniqueOrThrow({
-        where: { id: actor.userId },
-        select: { id: true, fullName: true },
-      });
-      await addEvent(tx, id, actor.userId, 'ASSIGNED', { from: null, to: me });
+    // Starting work on a ticket nobody is responsible for makes the person starting it
+    // responsible. The assignees are counted only now: the update above has locked the
+    // ticket's row until this transaction ends, and setAssignees locks it the same way
+    // before it changes anyone, so nobody can be removed between the count and the start.
+    if (ticket.status === 'NEW' && input.status === 'IN_PROGRESS') {
+      const assigned = await tx.ticketAssignee.count({ where: { ticketId: id } });
+      if (assigned === 0) {
+        await tx.ticketAssignee.create({ data: { ticketId: id, userId: actor.userId } });
+        const me = await tx.user.findUniqueOrThrow({
+          where: { id: actor.userId },
+          ...personFields,
+        });
+        await addEvent(tx, id, actor.userId, 'ASSIGNEES_CHANGED', { added: [me], removed: [] });
+      }
     }
   });
 
@@ -496,59 +507,90 @@ export async function changeStatus(
 }
 
 // ---------------------------------------------------------------------------
-// Assignee
+// Assignees
 // ---------------------------------------------------------------------------
 
-export async function assignTicket(
+/**
+ * Replaces the list of people working on the ticket with `input.assigneeIds` (the whole
+ * new list, not just the changes). Everyone on it must be an active Support or Admin user.
+ * One history entry records who was added and who was removed.
+ */
+export async function setAssignees(
   actor: Actor,
   id: number,
-  input: AssignTicketRequest,
+  input: SetAssigneesRequest,
 ): Promise<TicketDetail> {
   const ticket = await loadVisibleTicket(id, actor);
 
   if (!isStaff(actor.role)) throw new ForbiddenError('Only Support and Admin can assign tickets.');
   if (!canAssign(ticket, actor)) throw new ConflictError(TICKET_CLOSED);
 
-  // Who has the ticket now, with their name for the history entry.
-  const previous =
-    ticket.assigneeId === null
-      ? null
-      : await prisma.user.findUnique({
-          where: { id: ticket.assigneeId },
-          select: { id: true, fullName: true },
-        });
-
-  let next: { id: number; fullName: string } | null = null;
-  if (input.assigneeId === null) {
-    // Removing the assignee is only possible while nobody has started working.
-    if (previous !== null && !canUnassign(ticket)) {
-      throw new ConflictError('A ticket that is being worked on must keep an assignee.');
-    }
-  } else {
-    const user = await prisma.user.findUnique({
-      where: { id: input.assigneeId },
-      select: { id: true, fullName: true, role: true, isActive: true },
-    });
-    if (!user || !user.isActive || !isStaff(user.role)) {
-      throw new ValidationError('The request contains invalid fields.', [
-        { path: 'assigneeId', message: 'Choose an active Support or Admin user.' },
-      ]);
-    }
-    next = { id: user.id, fullName: user.fullName };
+  const wantedIds = input.assigneeIds;
+  // Only a ticket nobody has started working on may be left without anyone responsible.
+  if (wantedIds.length === 0 && !canHaveNoAssignee(ticket)) {
+    throw new ConflictError('A ticket that is being worked on needs at least one assignee.');
   }
 
-  // Assigning the person who already has it (or nobody to nobody) changes nothing.
-  if ((next?.id ?? null) === (previous?.id ?? null)) return loadDetail(id, actor);
+  // Look everyone up in one query, then check each of them, in the order of the request.
+  const users = await prisma.user.findMany({
+    where: { id: { in: wantedIds } },
+    select: { id: true, fullName: true, role: true, isActive: true },
+  });
+  const wanted: Person[] = [];
+  for (const userId of wantedIds) {
+    const user = users.find((candidate) => candidate.id === userId);
+    if (!user || !user.isActive || !isStaff(user.role)) {
+      throw new ValidationError('The request contains invalid fields.', [
+        { path: 'assigneeIds', message: 'Choose active Support or Admin users only.' },
+      ]);
+    }
+    wanted.push({ id: user.id, fullName: user.fullName });
+  }
+
+  // Who is assigned now, with their names for the history entry.
+  const currentRows = await prisma.ticketAssignee.findMany({
+    where: { ticketId: id },
+    ...assigneesInclude,
+  });
+  const current = currentRows.map((row) => row.user);
+  const currentIds = current.map((person) => person.id);
+
+  // The difference between the two lists. Someone on both stays assigned, with the time
+  // they were first assigned.
+  const added = wanted.filter((person) => !currentIds.includes(person.id));
+  const removed = current.filter((person) => !wantedIds.includes(person.id));
+
+  // The same people as before (in any order) changes nothing.
+  if (added.length === 0 && removed.length === 0) return loadDetail(id, actor);
 
   await prisma.$transaction(async (tx) => {
-    // Only applies if status and assignee are still what we checked (see changeStatus).
+    // The conditional update, as in changeStatus: it refuses if the ticket was started or
+    // closed in the meantime. It also locks the ticket's row until this transaction ends,
+    // so nobody else can change the assignees while this one does.
     const { count } = await tx.ticket.updateMany({
-      where: { id, status: ticket.status, assigneeId: ticket.assigneeId },
-      data: { assigneeId: next?.id ?? null },
+      where: { id, status: ticket.status },
+      data: { updatedAt: new Date() },
     });
     if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
 
-    await addEvent(tx, id, actor.userId, 'ASSIGNED', { from: previous, to: next });
+    // Did someone change the assignees just before the lock? Then `added` and `removed`
+    // were worked out from an old list, so refuse rather than save a wrong history entry.
+    const nowAssigned = await tx.ticketAssignee.findMany({
+      where: { ticketId: id },
+      select: { userId: true },
+    });
+    const unchanged =
+      nowAssigned.length === currentIds.length &&
+      nowAssigned.every((row) => currentIds.includes(row.userId));
+    if (!unchanged) throw new ConflictError(CHANGED_MEANWHILE);
+
+    await tx.ticketAssignee.deleteMany({
+      where: { ticketId: id, userId: { in: removed.map((person) => person.id) } },
+    });
+    await tx.ticketAssignee.createMany({
+      data: added.map((person) => ({ ticketId: id, userId: person.id })),
+    });
+    await addEvent(tx, id, actor.userId, 'ASSIGNEES_CHANGED', { added, removed });
   });
 
   return loadDetail(id, actor);
