@@ -72,8 +72,9 @@ flowchart LR
 | **Status** | Where the ticket is in its lifecycle (see §5) |
 | **Priority** | `Low`, `Medium`, `High`, `Urgent` |
 | **Category** | What the ticket is about (e.g. *Hardware*, *Access request*); managed by admins |
-| **Assignee** | A Support or Admin user working on the ticket. A ticket can have several |
-| **Mention** | `@Name` in a comment, pointing at one of the ticket's participants (requester, assignees, people who wrote on it) |
+| **Assignee** | A Support or Admin user working on the ticket. A ticket can have several, assigned one by one or through a group |
+| **Group** | A team of Support/Admin users, e.g. "Network team". A ticket can be assigned to a whole group: its current members count as assignees |
+| **Mention** | `@Name` in a comment: one of the ticket's participants (requester, assignees, people who wrote on it), a group (all its members), `@all` (every participant) or `@Support` / `@Admin` (every participant with that role) |
 | **Comment** | Public reply, visible to the requester |
 | **Internal note** | Comment visible only to Support and Admin |
 | **Attachment** | File uploaded to a ticket or comment |
@@ -160,6 +161,7 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 | F-17 | Reports & export | Charts over time, CSV export | Could | 8 | Planned |
 | F-18 | SLA (simple) | Deadlines from priority, overdue badges and filter, editable targets | Should | 9 | Planned |
 | F-19 | Knowledge base | Self-help articles for requesters | Could | 9 | Candidate |
+| F-20 | Groups | Admins create groups of Support/Admin users, rename them, activate and deactivate them, and add or remove members. On the *Groups* page Support can ask to join a group; a member of the group or an admin accepts or declines, and the person asking can withdraw. Members can add people directly and leave. A ticket can be assigned to whole groups (a live link: the group's current members count as assignees), and groups can be @-mentioned like people, as can `@all`, `@Support` and `@Admin` | Should | 6 | In progress |
 | F-20 | Dark mode | Light and dark UI theme | Could | 9 | Candidate |
 
 ## 8. Permissions matrix
@@ -177,7 +179,13 @@ The UI hides what a user can't do, but **the API is the source of truth** and ch
 | Change status | Per lifecycle §5 (reopen / confirm) | Per lifecycle §5 | Per lifecycle §5 |
 | Change priority / category | ❌ | ✅ | ✅ |
 | Assign / reassign (several assignees) | ❌ | Self or any active Support or Admin users | ✅ |
-| @-mention participants in comments | ✅ (not in internal notes) | ✅ | ✅ |
+| Assign a ticket to a group | ❌ | Any active group | ✅ |
+| @-mention participants, groups, `@all`, `@Support`, `@Admin` | ✅ (the requester only in public comments) | ✅ | ✅ |
+| See groups and their members | Only the groups on own tickets | ✅ (*Groups* page) | ✅ |
+| Create, rename, (de)activate groups; remove any member | ❌ | ❌ | ✅ |
+| Add someone to a group | ❌ | As a member of the (active) group | ✅ |
+| Ask to join a group / withdraw the request / leave | ❌ | ✅ | ✅ |
+| Accept or decline a request to join | ❌ | As a member of the group | ✅ |
 | Delete ticket | ❌ | ❌ | ✅ |
 | See deactivated categories (to filter older tickets) | ❌ | ✅ | ✅ |
 | Manage accounts, categories, SLA targets | ❌ | ❌ | ✅ |
@@ -218,6 +226,8 @@ Follow-up decisions (2026-11-04):
 - **Keyboard shortcuts** in the Markdown editor, the same as on GitHub: Ctrl+B bold, Ctrl+I italic, Ctrl+K link, Ctrl+E code, Ctrl+Shift+. quote, Ctrl+Shift+7 numbered list, Ctrl+Shift+8 bulleted list, Ctrl+Enter submits (Cmd on a Mac). The tooltips show them. Ctrl+Z / Ctrl+Y undo and redo typing and formatting alike, since formatting goes through the browser's own text input.
 - **Several assignees** per ticket, no limit. Any Support or Admin user may change the status, assigned or not; the history shows who did it. While *New* a ticket may have no assignee; after work has started at least one must stay.
 - **@-mentions:** typing `@` in a comment or status note suggests the ticket's participants: the requester, the assignees and everyone who has written on the ticket (in an internal note without the requester). Click, Tab or Enter completes the name. A mention is stored with the person's user ID and shown highlighted; Step 7 will notify mentioned people.
+- **Groups** (2026-11-05): admins manage groups of Support/Admin users (name, active, members). Support asks to join on the *Groups* page; members of the group or an admin accept or decline; the person asking can withdraw; members can add people directly and leave. Only open requests are kept. Assigning a ticket to a group is a **live link**: whoever is in the group now counts as an assignee, so joining or leaving a group changes who works on its tickets; the ticket shows the group with its current members. Once work has started, a ticket keeps at least one person or group. A deactivated group stays on its tickets but can't be assigned, mentioned or joined; deactivating it drops its open requests. Someone whose role becomes Requester leaves all groups. Changes to members are written to the audit log.
+- **Group and role mentions:** typing `@` also offers every active group, `@all` (everyone taking part in the ticket), `@Support` and `@Admin` (everyone taking part with that role). Requesters may use them too. In an internal note the requester is never meant. Step 7 will notify the people behind a mention.
 - **Drag and drop:** several files can be dropped at once onto the text box or a file picker. New files are added to the ones already chosen, and each can be removed again.
 - **Pictures in the text** (2026-11-05): a picture (PNG, JPEG, GIF, WebP) added to a comment or a new ticket's description, by dropping it or with the file picker, is written into the text at the cursor as `![name](attachment:name)` and shows there, also in the *Preview* tab. Pictures not placed in the text (older comments, or a deleted line) show as small pictures below it. Every file, pictures too, also stays in the file list with its name, size and download button. Two different files with the same name get "name (2).png" and so on, since a placed picture is found by its name. Removing a chosen picture before sending takes its line out of the text again. A picture is loaded only when it comes near the visible part of the page, so long tickets don't load every picture at once.
 - **Download all** (2026-11-05): a comment's files sit under a line with a small "Files (3)" heading; the ticket's own files are under the *Files* section. From two files on, a *Download all* button saves them together as one ZIP ("ticket-24-files.zip", "ticket-24-comment-7-files.zip"). The browser fetches each file with the normal permission check and packs them itself (`fflate`); files with the same name become "name (2).png" inside the ZIP.

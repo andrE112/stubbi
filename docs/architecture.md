@@ -187,6 +187,7 @@ flowchart TB
         auth["auth<br/>login, logout, me, password"]
         users["users<br/>accounts, roles"]
         categories["categories"]
+        groups["groups<br/>members, join requests"]
         tickets["tickets<br/>CRUD, assignment, status machine,<br/>comments, internal notes, uploads"]
         attachments["attachments<br/>download"]
         sla["sla<br/>targets, due dates"]
@@ -199,11 +200,13 @@ flowchart TB
     auth --> users
     tickets --> users
     tickets --> categories
+    tickets --> groups
+    groups --> users
     tickets --> sla
     attachments --> tickets
     reports --> tickets
     tickets -. "events" .-> notifications
-    auth & users & categories & tickets & attachments & sla & notifications & reports --> prisma
+    auth & users & categories & groups & tickets & attachments & sla & notifications & reports --> prisma
 ```
 
 Comments and uploads live in the `tickets` module, because every rule about them depends on the ticket (who may see it, its status); `lib/uploads.ts` holds the file handling they share. Only the download has its own `attachments` module. Solid arrows are service calls. Dotted arrows are **events** on an in-process `EventEmitter`: `tickets` emits `ticket.assigned`, `notifications` reacts. That way `tickets` doesn't need to know that notifications exist.
@@ -365,6 +368,12 @@ erDiagram
     USER ||--o{ TICKET : "creates"
     TICKET ||--o{ TICKET_ASSIGNEE : "has"
     USER ||--o{ TICKET_ASSIGNEE : "is assigned"
+    GROUP ||--o{ GROUP_MEMBER : "has"
+    USER ||--o{ GROUP_MEMBER : "belongs to"
+    GROUP ||--o{ GROUP_JOIN_REQUEST : "receives"
+    USER ||--o{ GROUP_JOIN_REQUEST : "asks"
+    TICKET ||--o{ TICKET_GROUP : "has"
+    GROUP ||--o{ TICKET_GROUP : "is assigned"
     CATEGORY ||--o{ TICKET : "classifies"
     TICKET ||--o{ COMMENT : "has"
     USER ||--o{ COMMENT : "writes"
@@ -443,6 +452,29 @@ erDiagram
     TICKET_ASSIGNEE {
         int ticketId PK, FK
         int userId PK, FK "a Support or Admin user"
+        datetime assignedAt
+    }
+    GROUP {
+        int id PK
+        string name UK
+        boolean isActive
+        datetime createdAt
+        datetime updatedAt
+    }
+    GROUP_MEMBER {
+        int groupId PK, FK
+        int userId PK, FK "a Support or Admin user"
+        datetime addedAt
+    }
+    GROUP_JOIN_REQUEST {
+        int id PK
+        int groupId FK
+        int userId FK "only open requests are stored"
+        datetime createdAt
+    }
+    TICKET_GROUP {
+        int ticketId PK, FK
+        int groupId PK, FK "its current members count as assignees"
         datetime assignedAt
     }
     TICKET_EVENT {
