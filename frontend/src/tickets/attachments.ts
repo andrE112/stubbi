@@ -32,3 +32,17 @@ export function checkAttachments(files: File[]): string | null {
 
   return problems.length > 0 ? problems.join(' ') : null;
 }
+
+/**
+ * `name`, or if that is taken, "name (2).png", "name (3).png" and so on. Used where file
+ * names must be different: the files chosen for one upload, and the files in a ZIP.
+ */
+export function freeName(name: string, taken: string[]): string {
+  if (!taken.includes(name)) return name;
+  const dot = name.lastIndexOf('.');
+  const base = dot > 0 ? name.slice(0, dot) : name;
+  const extension = dot > 0 ? name.slice(dot) : '';
+  let number = 2;
+  while (taken.includes(`${base} (${number})${extension}`)) number += 1;
+  return `${base} (${number})${extension}`;
+}
