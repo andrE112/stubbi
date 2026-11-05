@@ -15,7 +15,7 @@ Support requests usually arrive through scattered channels such as email, chat o
 | Goal | What it means in the product |
 |---|---|
 | One place for all requests | Every support request is a ticket with a unique number |
-| Clear ownership | Every ticket has a status and, once work starts, an assignee |
+| Clear ownership | Every ticket has a status and, once work starts, at least one assignee |
 | Visibility for requesters | Requesters follow progress and talk with support on the ticket |
 | Efficient support | Ticket lists with filters, internal notes, notifications, deadlines |
 | Oversight | Admins manage accounts and settings and see reports |
@@ -67,12 +67,13 @@ flowchart LR
 
 | Term | Meaning |
 |---|---|
-| **Ticket** | One support request: title, description, status, priority, category, requester, assignee |
+| **Ticket** | One support request: title, description, status, priority, category, requester, assignees |
 | **Ticket number** | Sequential number shown as `#1042`; also used in URLs |
 | **Status** | Where the ticket is in its lifecycle (see §5) |
 | **Priority** | `Low`, `Medium`, `High`, `Urgent` |
 | **Category** | What the ticket is about (e.g. *Hardware*, *Access request*); managed by admins |
-| **Assignee** | The Support or Admin user responsible for the ticket |
+| **Assignee** | A Support or Admin user working on the ticket. A ticket can have several |
+| **Mention** | `@Name` in a comment, pointing at one of the ticket's participants (requester, assignees, people who wrote on it) |
 | **Comment** | Public reply, visible to the requester |
 | **Internal note** | Comment visible only to Support and Admin |
 | **Attachment** | File uploaded to a ticket or comment |
@@ -108,7 +109,7 @@ stateDiagram-v2
 | From | To | Allowed for | Rule |
 |---|---|---|---|
 | — | New | Requester (for themselves), Support, Admin (for any requester) | Ticket created |
-| New | In Progress | Support, Admin | If the ticket has no assignee, the user who starts work becomes the assignee |
+| New | In Progress | Support, Admin (any of them, assigned or not) | If the ticket has no assignee, the user who starts work becomes its assignee. The history always shows who started it |
 | In Progress | Waiting on Requester | Support, Admin | Requires a public comment saying what is needed |
 | Waiting on Requester | In Progress | Requester (automatically, by commenting; from Step 6), Support, Admin | — |
 | In Progress, Waiting on Requester | Resolved | Support, Admin | Requires a public comment describing the solution |
@@ -148,7 +149,7 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 | F-06 | Create ticket | Form with title, description, category and priority (the requester suggests one, default Medium; Support may change it later). Attachments come in Step 6 | Must | 5 | Done |
 | F-07 | Ticket lists | Role-specific lists with filters, sorting, pagination, search | Must | 5 | Done |
 | F-08 | Ticket detail & editing | View and update fields within permissions | Must | 5 | Done |
-| F-09 | Assignment | Assign to self or to any active Support or Admin user, reassign | Must | 5 | Done |
+| F-09 | Assignment | Assign one or several active Support or Admin users (no limit), add or remove them. While *New* a ticket may have none; once work has started at least one stays | Must | 5 | Done |
 | F-10 | Status workflow | Lifecycle from §5 enforced in the API | Must | 5 | Done |
 | F-11 | Ticket history | Audit trail of every change | Must | 5 | Done |
 | F-12 | Comments & internal notes | Public conversation plus Support-only notes. Comments, descriptions and status-change notes are written in **Markdown**, with a formatting toolbar and a *Write / Preview* switch like on GitHub. Comments are permanent (no editing or deleting). A requester's reply on a *Waiting on Requester* ticket moves it back to *In Progress*. No plain comments on a *Resolved* ticket (the requester confirms or reopens it) and none on a *Closed* one | Must | 6 | Done |
@@ -175,7 +176,8 @@ The UI hides what a user can't do, but **the API is the source of truth** and ch
 | Read / write internal notes | ❌ | ✅ | ✅ |
 | Change status | Per lifecycle §5 (reopen / confirm) | Per lifecycle §5 | Per lifecycle §5 |
 | Change priority / category | ❌ | ✅ | ✅ |
-| Assign / reassign | ❌ | To self or any active Support or Admin user | ✅ |
+| Assign / reassign (several assignees) | ❌ | Self or any active Support or Admin users | ✅ |
+| @-mention participants in comments | ✅ (not in internal notes) | ✅ | ✅ |
 | Delete ticket | ❌ | ❌ | ✅ |
 | See deactivated categories (to filter older tickets) | ❌ | ✅ | ✅ |
 | Manage accounts, categories, SLA targets | ❌ | ❌ | ✅ |
@@ -214,6 +216,8 @@ Follow-up decisions (2026-11-04):
 
 - **Markdown formatting** for comments, descriptions and status-change notes, shown with `react-markdown`. Toolbar: heading, bold, italic, quote, code, link, bulleted, numbered and task lists, and a paperclip that opens the file picker. A *Preview* tab shows the result before sending. A single line break stays a line break, as in GitHub comments. Raw HTML in the text is never shown, and images from other websites are not loaded (only their description).
 - **Keyboard shortcuts** in the Markdown editor, the same as on GitHub: Ctrl+B bold, Ctrl+I italic, Ctrl+K link, Ctrl+E code, Ctrl+Shift+. quote, Ctrl+Shift+7 numbered list, Ctrl+Shift+8 bulleted list, Ctrl+Enter submits (Cmd on a Mac). The tooltips show them. Ctrl+Z / Ctrl+Y undo and redo typing and formatting alike, since formatting goes through the browser's own text input.
+- **Several assignees** per ticket, no limit. Any Support or Admin user may change the status, assigned or not; the history shows who did it. While *New* a ticket may have no assignee; after work has started at least one must stay.
+- **@-mentions:** typing `@` in a comment or status note suggests the ticket's participants: the requester, the assignees and everyone who has written on the ticket (in an internal note without the requester). Click, Tab or Enter completes the name. A mention is stored with the person's user ID and shown highlighted; Step 7 will notify mentioned people.
 - **Drag and drop:** several files can be dropped at once onto the text box or a file picker. New files are added to the ones already chosen, and each can be removed again.
 
 ## 10. Non-functional requirements
