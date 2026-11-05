@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  MAX_ASSIGNEES,
   pageSchema,
   ticketDetailSchema,
   ticketListItemSchema,
@@ -936,6 +937,23 @@ describe('PUT /api/tickets/:id/assignees', () => {
     });
   });
 
+  it('refuses an assignee whose role was changed to Requester, even one already assigned', async () => {
+    const ticket = await createTicket(requester);
+    const mover = await createTestUser({ role: 'SUPPORT' });
+    expectTicket(await setAssignees(support, ticket.id, [mover.id]));
+    await prisma.user.update({ where: { id: mover.id }, data: { role: 'REQUESTER' } });
+
+    const error = expectApiError(
+      await setAssignees(support, ticket.id, [mover.id, support.id]),
+      400,
+      'VALIDATION_ERROR',
+    );
+    expect(error.details?.[0]?.path).toBe('assigneeIds');
+    // Removing them works.
+    const updated = expectTicket(await setAssignees(support, ticket.id, [support.id]));
+    expect(idsOf(updated)).toEqual([support.id]);
+  });
+
   it('validates the body: a list of unique ids', async () => {
     const ticket = await createTicket(requester);
     const duplicate = expectApiError(
@@ -945,7 +963,14 @@ describe('PUT /api/tickets/:id/assignees', () => {
     );
     expect(duplicate.details?.[0]?.path).toBe('assigneeIds');
 
-    for (const body of [{}, { assigneeIds: null }, { assigneeIds: support.id }]) {
+    // More than the safety bound in one request.
+    const tooMany = Array.from({ length: MAX_ASSIGNEES + 1 }, (_, index) => index + 1);
+    for (const body of [
+      {},
+      { assigneeIds: null },
+      { assigneeIds: support.id },
+      { assigneeIds: tooMany },
+    ]) {
       expectApiError(
         await call(support, 'PUT', `/api/tickets/${ticket.id}/assignees`, body),
         400,

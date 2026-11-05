@@ -185,6 +185,10 @@ export function MarkdownEditor({
   // The "@..." being typed, and which suggestion is highlighted (moved with the arrow keys).
   const [mention, setMention] = useState<MentionQuery | null>(null);
   const [highlighted, setHighlighted] = useState(0);
+  // Whether the arrow keys were used in this list. Right after a bare "@" every participant
+  // fits, so Enter only picks someone once a letter was typed or a person chosen with the
+  // arrows; otherwise it makes a line break as usual. (Tab always picks.)
+  const [moved, setMoved] = useState(false);
   // The "@" whose suggestions were closed with Escape: they stay closed until the cursor
   // leaves that "@word".
   const dismissedAt = useRef<number | null>(null);
@@ -275,6 +279,7 @@ export function MarkdownEditor({
     if (next?.start === mention?.start && next?.query === mention?.query) return;
     setMention(next);
     setHighlighted(0);
+    setMoved(false);
   }
 
   // Replaces the "@query" with the mention, plus a space to keep writing.
@@ -304,9 +309,11 @@ export function MarkdownEditor({
         const step = event.key === 'ArrowDown' ? 1 : -1;
         // `%` wraps around: down from the last person goes back to the first.
         setHighlighted((highlighted + step + suggestions.length) % suggestions.length);
+        setMoved(true);
         return;
       }
-      if ((event.key === 'Enter' || event.key === 'Tab') && plain) {
+      const enterPicks = event.key === 'Enter' && (mention?.query !== '' || moved);
+      if ((enterPicks || event.key === 'Tab') && plain) {
         event.preventDefault();
         if (activePerson) pickMention(activePerson);
         return;

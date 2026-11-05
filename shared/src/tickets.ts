@@ -83,12 +83,19 @@ export const changeStatusRequestSchema = z.object({
 export type ChangeStatusRequest = z.infer<typeof changeStatusRequestSchema>;
 
 /**
+ * Most people one request may assign. Not a rule of the help desk (there is no limit on
+ * assignees), only a safety bound, so one request can't carry thousands of ids.
+ */
+export const MAX_ASSIGNEES = 100;
+
+/**
  * `PUT /api/tickets/:id/assignees`: the complete new list of Support/Admin users working on
  * the ticket (several are allowed). An empty list is only allowed while the ticket is NEW.
  */
 export const setAssigneesRequestSchema = z.object({
   assigneeIds: z
     .array(idSchema)
+    .max(MAX_ASSIGNEES, `At most ${MAX_ASSIGNEES} people can be assigned at once.`)
     .refine((ids) => new Set(ids).size === ids.length, 'Each person can be assigned only once.'),
 });
 export type SetAssigneesRequest = z.infer<typeof setAssigneesRequestSchema>;

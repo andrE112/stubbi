@@ -512,8 +512,9 @@ export async function changeStatus(
 
 /**
  * Replaces the list of people working on the ticket with `input.assigneeIds` (the whole
- * new list, not just the changes). Everyone on it must be an active Support or Admin user.
- * One history entry records who was added and who was removed.
+ * new list, not just the changes). Everyone on it must be a Support or Admin user, and
+ * everyone newly added must also be active (someone already assigned whose account was
+ * deactivated since may stay). One history entry records who was added and who was removed.
  */
 export async function setAssignees(
   actor: Actor,
@@ -531,27 +532,27 @@ export async function setAssignees(
     throw new ConflictError('A ticket that is being worked on needs at least one assignee.');
   }
 
-  // Who is assigned now, with their names for the history entry.
-  const currentRows = await prisma.ticketAssignee.findMany({
-    where: { ticketId: id },
-    ...assigneesInclude,
-  });
+  // Two independent look-ups, run at the same time (Promise.all waits for both): who is
+  // assigned now, with their names for the history entry, and everyone in the request.
+  const [currentRows, users] = await Promise.all([
+    prisma.ticketAssignee.findMany({ where: { ticketId: id }, ...assigneesInclude }),
+    prisma.user.findMany({
+      where: { id: { in: wantedIds } },
+      select: { id: true, fullName: true, role: true, isActive: true },
+    }),
+  ]);
   const current = currentRows.map((row) => row.user);
   const currentIds = current.map((person) => person.id);
 
-  // Look everyone up in one query, then check each of them, in the order of the request.
-  // Only people being newly added must be active Support or Admin users: someone already
-  // assigned whose account was deactivated since may stay, so the others can still be
-  // changed without first removing them.
-  const users = await prisma.user.findMany({
-    where: { id: { in: wantedIds } },
-    select: { id: true, fullName: true, role: true, isActive: true },
-  });
+  // Check each person, in the order of the request. Everyone must be a Support or Admin
+  // user. Only people being newly added must also be active: someone already assigned
+  // whose account was deactivated since may stay, so the others can still be changed
+  // without first removing them.
   const wanted: Person[] = [];
   for (const userId of wantedIds) {
     const user = users.find((candidate) => candidate.id === userId);
     const alreadyAssigned = currentIds.includes(userId);
-    if (!user || (!alreadyAssigned && (!user.isActive || !isStaff(user.role)))) {
+    if (!user || !isStaff(user.role) || (!alreadyAssigned && !user.isActive)) {
       throw new ValidationError('The request contains invalid fields.', [
         { path: 'assigneeIds', message: 'Choose active Support or Admin users only.' },
       ]);

@@ -35,7 +35,7 @@
 - Enums (`Role`, `TicketStatus`, `TicketPriority`, …) are Prisma enums, which become PostgreSQL enum types. The same values are defined in `shared/` for the frontend, and a test checks that both lists match.
 - Every model has `createdAt`; mutable models also have `updatedAt @updatedAt`.
 - Multi-table changes use `prisma.$transaction`.
-- Indexes are added for every column used in list filters and sorting (`status`, `priority`, `assigneeId`, `requesterId`, `createdAt`).
+- Indexes are added for every column used in list filters and sorting (`status`, `priority`, `assigneeId`, `requesterId`, `createdAt`). *Update (several assignees, Step 6): `Ticket.assigneeId` was replaced by the table `TicketAssignee`, and the assignee filter now uses its index on `userId`.*
 
 ## Consequences
 
