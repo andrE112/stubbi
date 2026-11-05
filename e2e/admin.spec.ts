@@ -1,22 +1,13 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { ADMIN, SUPPORT, logIn } from './helpers.ts';
 
 // End-to-end tests for the admin screens (Step 4): managing accounts and categories.
-// The demo accounts are restored before the suite runs (see playwright.config.ts).
-const ADMIN = { email: 'admin@stubbi.local', password: 'Stubbi!Demo1' };
-const SUPPORT = { email: 'support@stubbi.local', password: 'Stubbi!Demo1' };
+// They log in with the demo accounts but only change accounts they create themselves.
 
 /** Each run creates its own account, so the tests can be repeated. */
 function uniqueEmail(): string {
   return `e2e-${Date.now()}-${Math.floor(Math.random() * 1000)}@stubbi.local`;
-}
-
-async function logIn(page: Page, email: string, password: string) {
-  await page.goto('/login');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: /log in/i }).click();
-  await expect(page.getByRole('button', { name: /log out/i })).toBeVisible();
 }
 
 test('an admin creates an account and the new user must set their own password', async ({
