@@ -53,6 +53,26 @@ export function allowedExtension(fileName: string): AllowedExtension | null {
     : null;
 }
 
+/**
+ * The name a file is shown and downloaded with: only the last part of a path ("C:\temp\a.png"
+ * and "../a.png" both become "a.png"), without invisible control characters. That includes
+ * the characters that flip the reading direction, which could make "piz.pdf" look like a PDF.
+ * It lives in shared/ because the page needs it too: a picture placed in a text is found
+ * by the name the server stores (docs/api-conventions.md).
+ */
+export function cleanFileName(name: string): string {
+  const baseName = name.split(/[/\\]/).pop() ?? '';
+  return baseName.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, '').trim();
+}
+
+/** The content types of pictures: the page shows these inside the text (F-13). */
+export const PICTURE_TYPES: readonly string[] = [
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+];
+
 /** One file as the API describes it. The file itself comes from the download endpoint. */
 export const attachmentSchema = z.object({
   id: idSchema,

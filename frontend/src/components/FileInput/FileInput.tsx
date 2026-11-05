@@ -21,15 +21,54 @@ type FileInputProps = {
   inputRef?: Ref<HTMLInputElement>;
 };
 
+// The name a file had before it got a free one ("photo.png" for "photo (2).png"), so the
+// same file chosen again is still recognised. A WeakMap holds it without keeping the file
+// in memory once nothing else uses it.
+const originalNames = new WeakMap<File, string>();
+
 /** The same file chosen twice (same name, size and date) is only kept once. */
 function sameFile(a: File, b: File) {
-  return a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+  const nameOf = (file: File) => originalNames.get(file) ?? file.name;
+  return nameOf(a) === nameOf(b) && a.size === b.size && a.lastModified === b.lastModified;
 }
 
-/** The files already chosen, plus the new ones that aren't in the list yet. */
+/**
+ * `name`, or if that is taken, "name (2).png", "name (3).png" and so on. Every file of
+ * one upload needs its own name: a picture placed in the text is found by it
+ * (tickets/pictures.ts).
+ */
+function freeName(name: string, taken: string[]): string {
+  if (!taken.includes(name)) return name;
+  const dot = name.lastIndexOf('.');
+  const base = dot > 0 ? name.slice(0, dot) : name;
+  const extension = dot > 0 ? name.slice(dot) : '';
+  let number = 2;
+  while (taken.includes(`${base} (${number})${extension}`)) number += 1;
+  return `${base} (${number})${extension}`;
+}
+
+/**
+ * The files already chosen, plus the new ones that aren't in the list yet. A new file
+ * whose name is taken by a different file gets a free name (see freeName). A File's name
+ * can't be changed, so it is copied into a new File object with the new name.
+ */
 export function addFiles(current: File[], added: File[]): File[] {
-  const fresh = added.filter((file) => !current.some((chosen) => sameFile(chosen, file)));
-  return [...current, ...fresh];
+  const result = [...current];
+  for (const file of added) {
+    if (result.some((chosen) => sameFile(chosen, file))) continue;
+    const name = freeName(
+      file.name,
+      result.map((chosen) => chosen.name),
+    );
+    if (name === file.name) {
+      result.push(file);
+    } else {
+      const renamed = new File([file], name, { type: file.type, lastModified: file.lastModified });
+      originalNames.set(renamed, file.name);
+      result.push(renamed);
+    }
+  }
+  return result;
 }
 
 /**

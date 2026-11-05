@@ -387,6 +387,74 @@ describe('MarkdownEditor', () => {
     });
   });
 
+  describe('pictures', () => {
+    function Editor({ files }: { files: File[] }) {
+      return (
+        <MarkdownEditor
+          id="body"
+          name="body"
+          label="Comment"
+          defaultValue="See here: and there"
+          files={files}
+        />
+      );
+    }
+
+    it('places newly chosen pictures at the cursor, each on a line of its own', () => {
+      const first = makeFile('first.png');
+      const { rerender } = render(<Editor files={[]} />);
+      textBox().setSelectionRange(9, 9);
+
+      // A picture and a PDF are added: only the picture goes into the text.
+      rerender(<Editor files={[first, makeFile('report.pdf')]} />);
+      expect(textBox().value).toBe('See here:\n![first.png](attachment:first.png)\n and there');
+
+      // Files that were already there are not placed again; only the new picture is.
+      const second = makeFile('second shot.jpg');
+      rerender(<Editor files={[first, second]} />);
+      expect(textBox().value).toContain(
+        '![first.png](attachment:first.png)\n![second shot.jpg](attachment:second%20shot.jpg)\n',
+      );
+      // Removing a picture takes its line out again; the rest of the text stays.
+      rerender(<Editor files={[second]} />);
+      expect(textBox().value).toBe(
+        'See here:\n![second shot.jpg](attachment:second%20shot.jpg)\n and there',
+      );
+    });
+
+    it('shows chosen pictures in the preview before they are sent', () => {
+      // Stand-ins for the browser's blob: addresses, to see what happens to them.
+      const created: string[] = [];
+      const revoked: string[] = [];
+      vi.spyOn(URL, 'createObjectURL').mockImplementation((file) => {
+        const name = (file as File).name;
+        created.push(name);
+        return `blob:${name}`;
+      });
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation((address) => {
+        revoked.push(address);
+      });
+      try {
+        const picture = makeFile('first.png');
+        const { rerender } = render(<Editor files={[]} />);
+        rerender(<Editor files={[picture]} />);
+
+        fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+        const preview = screen.getByRole('region', { name: 'Preview' });
+        expect(within(preview).getByAltText('first.png').getAttribute('src')).toBe(
+          'blob:first.png',
+        );
+
+        // Back to writing: the picture's temporary address is freed.
+        fireEvent.click(screen.getByRole('tab', { name: 'Write' }));
+        expect(revoked).toEqual(['blob:first.png']);
+        expect(created).toEqual(['first.png']);
+      } finally {
+        vi.restoreAllMocks();
+      }
+    });
+  });
+
   it('shows an error under the box', () => {
     render(<MarkdownEditor id="body" name="body" label="Comment" error="Write a comment." />);
     expect(screen.getByText('Write a comment.')).toBeTruthy();

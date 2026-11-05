@@ -12,7 +12,8 @@ import {
 } from '@stubbi/shared';
 import { config } from '../../config.ts';
 import { prisma } from '../../db.ts';
-import { cleanFileName, storedFilePath } from '../../lib/uploads.ts';
+import { cleanFileName } from '@stubbi/shared';
+import { storedFilePath } from '../../lib/uploads.ts';
 import {
   buildForm,
   cleanUpTestData,

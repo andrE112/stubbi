@@ -1,0 +1,183 @@
+@use '../../styles/mixins';
+
+// The viewer takes most of the screen; a strip of the page stays visible around it,
+// dimmed by the backdrop. Like Dialog.module.scss it sets `display` only while open,
+// or the closed <dialog> would show.
+.viewer {
+  width: 94vw;
+  height: 92vh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  color: var(--color-neutral-0);
+  background: var(--color-neutral-900);
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &::backdrop {
+    background: var(--color-overlay-strong);
+  }
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-neutral-700);
+}
+
+.titles {
+  min-width: 0;
+}
+
+.name {
+  @include mixins.truncate;
+
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
+.details {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--color-neutral-300);
+  font-size: var(--font-size-sm);
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  // The close button stays at the top right, even when the toolbar wraps on a phone.
+  margin-left: auto;
+}
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-neutral-100);
+  background: transparent;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--color-neutral-0);
+    background: var(--color-neutral-700);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+}
+
+.close {
+  margin-left: var(--space-2);
+}
+
+.zoomLabel {
+  min-width: 3.5rem;
+  color: var(--color-neutral-200);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.message {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-neutral-0);
+  background: var(--color-danger);
+}
+
+// The area under the toolbar: the picture, with the arrows on top at both sides.
+.body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+// Scrolls when the zoomed picture is bigger than the screen. `touch-action` lets a finger
+// move the picture around, but leaves pinching to the viewer instead of zooming the page.
+.stage {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  touch-action: pan-x pan-y;
+}
+
+// `margin: auto` centres the picture, and unlike `align-items: center` still lets the
+// whole of a big picture be scrolled to.
+.image {
+  display: block;
+  max-width: none;
+  margin: auto;
+  user-select: none;
+}
+
+// Zoom 1: as big as fits, never stretched beyond its real size.
+.fit {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.status {
+  margin: auto;
+  color: var(--color-neutral-300);
+}
+
+.side {
+  position: absolute;
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  color: var(--color-neutral-0);
+  background: var(--color-overlay-strong);
+  transform: translateY(-50%);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-neutral-700);
+  }
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+}
+
+.previous {
+  left: var(--space-3);
+}
+
+.next {
+  right: var(--space-3);
+}
