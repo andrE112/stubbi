@@ -138,7 +138,9 @@ enum TicketEventType {
   DETAILS_EDITED
   PRIORITY_CHANGED
   CATEGORY_CHANGED
+  /// Written before tickets could have several assignees; old histories still contain it.
   ASSIGNED
+  ASSIGNEES_CHANGED
   STATUS_CHANGED
 }
 

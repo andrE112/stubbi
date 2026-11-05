@@ -2,18 +2,18 @@
 // request and hand it to the service, which holds every rule.
 import { Router } from 'express';
 import type {
-  AssignTicketRequest,
   ChangeStatusRequest,
   CreateCommentRequest,
   CreateTicketRequest,
+  SetAssigneesRequest,
   TicketListQuery,
   UpdateTicketRequest,
 } from '@stubbi/shared';
 import {
-  assignTicketRequestSchema,
   changeStatusRequestSchema,
   createCommentRequestSchema,
   createTicketRequestSchema,
+  setAssigneesRequestSchema,
   ticketListQuerySchema,
   updateTicketRequestSchema,
 } from '@stubbi/shared';
@@ -77,14 +77,15 @@ ticketsRouter.post(
   },
 );
 
-ticketsRouter.post(
-  '/tickets/:id/assignee',
+// PUT because the body is the complete new list of assignees, which replaces the old one.
+ticketsRouter.put(
+  '/tickets/:id/assignees',
   ...loggedIn,
-  validate(assignTicketRequestSchema),
+  validate(setAssigneesRequestSchema),
   async (req, res) => {
     const id = parseIdParam(req.params.id, 'Ticket');
-    const input = req.body as AssignTicketRequest;
-    res.status(200).json(await ticketsService.assignTicket(req.auth!, id, input));
+    const input = req.body as SetAssigneesRequest;
+    res.status(200).json(await ticketsService.setAssignees(req.auth!, id, input));
   },
 );
 
