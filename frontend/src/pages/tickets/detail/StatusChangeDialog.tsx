@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useFetcher } from 'react-router';
 import { CLOSE_REASONS } from '@stubbi/shared';
-import type { TicketStatus, TicketTransitionOption } from '@stubbi/shared';
+import type { Person, TicketStatus, TicketTransitionOption } from '@stubbi/shared';
 import { Button } from '../../../components/Button/Button.tsx';
 import { Dialog } from '../../../components/Dialog/Dialog.tsx';
 import { FormActions } from '../../../components/FormActions/FormActions.tsx';
@@ -16,6 +16,8 @@ type StatusChangeDialogProps = {
   from: TicketStatus;
   /** The change to make, with what the API says it needs. */
   transition: TicketTransitionOption;
+  /** The people who can be @-mentioned in the note. The requester too: it is public. */
+  mentionCandidates: Person[];
   onClose: () => void;
 };
 
@@ -23,7 +25,12 @@ type StatusChangeDialogProps = {
  * Asks for what a status change needs: a comment (required or optional) and, when
  * closing without a solution, the reason. What is required comes from the API's `actions`.
  */
-export function StatusChangeDialog({ from, transition, onClose }: StatusChangeDialogProps) {
+export function StatusChangeDialog({
+  from,
+  transition,
+  mentionCandidates,
+  onClose,
+}: StatusChangeDialogProps) {
   const fetcher = useFetcher<typeof ticketAction>();
   const result = fetcher.data;
   const saving = fetcher.state !== 'idle';
@@ -73,6 +80,7 @@ export function StatusChangeDialog({ from, transition, onClose }: StatusChangeDi
           name="comment"
           label={transition.commentRequired ? 'Comment' : 'Comment (optional)'}
           error={result?.fieldErrors.comment}
+          mentionCandidates={mentionCandidates}
         />
 
         <FormActions>

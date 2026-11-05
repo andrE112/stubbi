@@ -29,7 +29,10 @@ const login = makeListItem({
   status: 'IN_PROGRESS',
   priority: 'URGENT',
   category: { id: 2, name: 'Software' },
-  assignee: { id: 3, fullName: 'Sam Support' },
+  assignees: [
+    { id: 3, fullName: 'Sam Support' },
+    { id: 1, fullName: 'Ada Admin' },
+  ],
 });
 
 // The page behind a memory router with the real loader, so a test follows the same
@@ -62,7 +65,8 @@ describe('TicketsPage', () => {
     expect(table.getByText('In progress')).toBeTruthy();
     expect(table.getByText('Urgent')).toBeTruthy();
     expect(table.getByText('Software')).toBeTruthy();
-    expect(table.getByText('Sam Support')).toBeTruthy();
+    // Everyone working on a ticket, in the order they were assigned.
+    expect(table.getByText('Sam Support, Ada Admin')).toBeTruthy();
     // A ticket nobody works on yet says so.
     expect(table.getByText('Unassigned')).toBeTruthy();
     // One heading row plus one row per ticket.

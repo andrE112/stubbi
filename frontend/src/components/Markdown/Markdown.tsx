@@ -1,4 +1,4 @@
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import type { Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import styles from './Markdown.module.scss';
@@ -17,6 +17,17 @@ import styles from './Markdown.module.scss';
 // remark-gfm adds the "GitHub Flavored Markdown" extras: task lists (- [ ] / - [x]),
 // ~~strikethrough~~, tables and plain web addresses that become links.
 
+// A mention of a person, as the editor writes it: [@Sam Support](mention:3)
+// (components/MarkdownEditor/mentions.ts). Only "mention:" and digits, nothing else.
+const MENTION_ADDRESS = /^mention:\d+$/;
+
+// react-markdown passes every address through this before using it. Mentions are let
+// through as they are; every other address gets react-markdown's own safety check, which
+// removes "javascript:", "data:" and the like.
+function urlTransform(url: string): string {
+  return MENTION_ADDRESS.test(url) ? url : defaultUrlTransform(url);
+}
+
 // The page already uses <h1> for the ticket's title and <h2> for its sections. A heading
 // inside a comment must not compete with those, so every Markdown heading becomes a
 // small heading (h4 to h6), keeping the order of their levels.
@@ -31,8 +42,11 @@ const components: Components = {
   // other website from reaching back into Stubbi's tab or learning the ticket's address.
   // A link whose address react-markdown removed as unsafe (e.g. "javascript:") has no
   // `href` left: it is shown as plain text instead of a link that goes nowhere.
+  // A mention is no link at all: it shows the name ("@Sam Support") highlighted.
   a: ({ href, children }) =>
-    href ? (
+    href && MENTION_ADDRESS.test(href) ? (
+      <span className={styles.mention}>{children}</span>
+    ) : href ? (
       <a href={href} target="_blank" rel="noopener noreferrer nofollow">
         {children}
       </a>
@@ -53,7 +67,12 @@ type MarkdownProps = {
 export function Markdown({ text, className }: MarkdownProps) {
   return (
     <div className={[styles.markdown, className].filter(Boolean).join(' ')}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml components={components}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        skipHtml
+        components={components}
+        urlTransform={urlTransform}
+      >
         {text}
       </ReactMarkdown>
     </div>
