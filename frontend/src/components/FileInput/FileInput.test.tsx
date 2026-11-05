@@ -76,6 +76,17 @@ describe('FileInput', () => {
     expect(names()).toEqual(['report.pdf (1000 B)']);
   });
 
+  it('gives a different file with a name already in the list a free name', () => {
+    render(<Picker />);
+    choose([makeFile('photo.png'), makeFile('photo.png', 5)]);
+    choose([makeFile('photo.png', 7)]);
+
+    const names = Array.from(screen.getByRole('list', { name: 'Chosen files' }).children).map(
+      (item) => item.firstElementChild?.firstChild?.textContent,
+    );
+    expect(names).toEqual(['photo.png', 'photo (2).png', 'photo (3).png']);
+  });
+
   it('takes several files dropped onto it at once', () => {
     render(<Picker />);
     const files = [makeFile('a.png'), makeFile('b.pdf'), makeFile('c.txt')];

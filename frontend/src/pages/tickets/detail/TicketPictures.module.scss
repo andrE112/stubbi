@@ -1,0 +1,55 @@
+@use '../../../styles/mixins';
+
+// A picture in a text: at most 20rem high and never wider than the text, clicked to open
+// it large. A button, so it can be reached and opened with the keyboard too.
+.preview {
+  display: inline-block;
+  max-width: 100%;
+  margin: var(--space-2) 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  vertical-align: top;
+  cursor: zoom-in;
+
+  &:hover {
+    border-color: var(--color-neutral-400);
+  }
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+}
+
+.image {
+  display: block;
+  max-width: 100%;
+  max-height: 20rem;
+}
+
+.placeholder {
+  display: block;
+  padding: var(--space-4) var(--space-5);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+// The pictures not placed in the text, side by side under it.
+.gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+
+  .preview {
+    margin: 0;
+  }
+
+  .image {
+    max-height: 10rem;
+  }
+}

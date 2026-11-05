@@ -6,6 +6,7 @@ import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketS
 import { formatDateTime } from '../../../tickets/format.ts';
 import { CLOSE_REASON_LABELS, PRIORITY_LABELS } from '../../../tickets/labels.ts';
 import { AttachmentList } from './AttachmentList.tsx';
+import { TicketText } from './TicketPictures.tsx';
 import styles from './TicketTimeline.module.scss';
 
 // Names as in a sentence: "Ada Admin", "Ada Admin and Bo Builder", "Ada, Bo and Sam".
@@ -131,7 +132,7 @@ function CommentItem({ comment }: { comment: TicketComment }) {
         </time>
         {comment.isInternal && <Badge tone="warning">Internal note</Badge>}
       </div>
-      <Markdown text={comment.body} className={styles.body} />
+      <TicketText text={comment.body} attachments={comment.attachments} className={styles.body} />
       {comment.attachments.length > 0 && <AttachmentList attachments={comment.attachments} />}
     </li>
   );
