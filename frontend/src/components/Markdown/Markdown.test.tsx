@@ -130,6 +130,17 @@ describe('Markdown', () => {
     expect(container.textContent).toContain('[gone.png]');
   });
 
+  it('keeps a shown picture when the text renders again', () => {
+    const text = '![a.png](attachment:a.png)';
+    const { rerender } = render(
+      <Markdown text={text} renderPicture={() => <img alt="a.png" src="blob:1" />} />,
+    );
+    const shown = screen.getByAltText('a.png');
+    // A new function each time, as the page passes one.
+    rerender(<Markdown text={text} renderPicture={() => <img alt="a.png" src="blob:1" />} />);
+    expect(screen.getByAltText('a.png')).toBe(shown);
+  });
+
   it('shows only the name of an attached picture when the page has no pictures to show', () => {
     const page = renderMarkdown('![a.png](attachment:a.png) and [a link](attachment:a.png)');
     expect(page.querySelector('img')).toBeNull();

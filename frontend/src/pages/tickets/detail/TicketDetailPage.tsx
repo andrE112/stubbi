@@ -191,7 +191,8 @@ export function TicketDetailPage() {
         />
       )}
 
-      <TicketPictures pictures={pictures}>
+      {/* A new `key` for another ticket: the pictures of the one before are freed. */}
+      <TicketPictures key={ticket.id} pictures={pictures}>
         <section aria-labelledby="description-heading">
           <h2 id="description-heading">Description</h2>
           <TicketText

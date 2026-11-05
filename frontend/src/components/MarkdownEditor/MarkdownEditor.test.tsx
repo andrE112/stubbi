@@ -415,10 +415,11 @@ describe('MarkdownEditor', () => {
       expect(textBox().value).toContain(
         '![first.png](attachment:first.png)\n![second shot.jpg](attachment:second%20shot.jpg)\n',
       );
-      // Removing a file leaves the text alone.
-      const before = textBox().value;
+      // Removing a picture takes its line out again; the rest of the text stays.
       rerender(<Editor files={[second]} />);
-      expect(textBox().value).toBe(before);
+      expect(textBox().value).toBe(
+        'See here:\n![second shot.jpg](attachment:second%20shot.jpg)\n and there',
+      );
     });
 
     it('shows chosen pictures in the preview before they are sent', () => {

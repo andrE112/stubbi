@@ -1,8 +1,19 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { ReactNode } from 'react';
 import type { Attachment } from '@stubbi/shared';
-import { attachmentObjectUrl, downloadAttachment } from '../../../api/attachments.ts';
-import { ApiRequestError } from '../../../api/client.ts';
+import {
+  attachmentObjectUrl,
+  downloadAttachment,
+  downloadErrorMessage,
+} from '../../../api/attachments.ts';
 import { Markdown } from '../../../components/Markdown/Markdown.tsx';
 import { PictureViewer } from '../../../components/PictureViewer/PictureViewer.tsx';
 import { formatFileSize } from '../../../tickets/format.ts';
@@ -87,8 +98,11 @@ export function TicketPictures({ pictures, children }: TicketPicturesProps) {
   );
 }
 
-/** A picture's address once it has loaded, or whether loading failed. */
-function usePictureAddress(attachment: Attachment) {
+/**
+ * A picture's address once it has loaded, or whether loading failed. Nothing is loaded
+ * while `wanted` is false.
+ */
+function usePictureAddress(attachment: Attachment, wanted = true) {
   const pictures = useContext(PicturesContext);
   const [result, setResult] = useState<{ id: number; address: string | null; failed: boolean }>({
     id: attachment.id,
@@ -97,7 +111,7 @@ function usePictureAddress(attachment: Attachment) {
   });
 
   useEffect(() => {
-    if (!pictures) return;
+    if (!pictures || !wanted) return;
     // Set to false when the effect is cleaned up: an answer for an earlier picture that
     // arrives late is then ignored.
     let current = true;
@@ -108,7 +122,7 @@ function usePictureAddress(attachment: Attachment) {
     return () => {
       current = false;
     };
-  }, [pictures, attachment]);
+  }, [pictures, attachment, wanted]);
 
   // Right after switching to another picture the result is still the old one's.
   return result.id === attachment.id ? result : { address: null, failed: false };
@@ -140,11 +154,7 @@ function OpenPicture({
     try {
       await downloadAttachment(picture);
     } catch (problem) {
-      setDownloadError(
-        problem instanceof ApiRequestError
-          ? problem.message
-          : `"${picture.fileName}" could not be downloaded. Please try again.`,
-      );
+      setDownloadError(downloadErrorMessage(problem, picture));
     }
   }
 
@@ -165,13 +175,40 @@ function OpenPicture({
   );
 }
 
-/** One picture in a text: a small version that opens the viewer when clicked. */
+// Browsers that can tell when an element scrolls into view (all current ones; the test
+// browser jsdom can't, so there pictures load right away).
+const canWatchVisibility = typeof IntersectionObserver !== 'undefined';
+
+/**
+ * One picture in a text: a small version that opens the viewer when clicked. It is only
+ * loaded when it comes near the visible part of the page, so a long ticket doesn't load
+ * every picture at once.
+ */
 function PicturePreview({ attachment }: { attachment: Attachment }) {
   const pictures = useContext(PicturesContext);
-  const { address, failed } = usePictureAddress(attachment);
+  const [nearView, setNearView] = useState(!canWatchVisibility);
+  const { address, failed } = usePictureAddress(attachment, nearView);
+
+  // A callback ref (see LocalPicture in MarkdownEditor.tsx): watches the button while it
+  // is on the page. "Near" means within 300 pixels of the visible part.
+  const watch = useCallback((button: HTMLButtonElement | null) => {
+    if (!button || !canWatchVisibility) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setNearView(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '300px' },
+    );
+    observer.observe(button);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <button
+      ref={watch}
       type="button"
       className={styles.preview}
       aria-label={`Open ${attachment.fileName}`}

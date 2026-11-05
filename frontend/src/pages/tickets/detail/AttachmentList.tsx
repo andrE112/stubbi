@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { Attachment } from '@stubbi/shared';
-import { downloadAttachment } from '../../../api/attachments.ts';
-import { ApiRequestError } from '../../../api/client.ts';
+import { downloadAttachment, downloadErrorMessage } from '../../../api/attachments.ts';
 import { formatFileSize } from '../../../tickets/format.ts';
 import styles from './AttachmentList.module.scss';
 
@@ -18,11 +17,7 @@ export function AttachmentList({ attachments }: { attachments: Attachment[] }) {
       await downloadAttachment(attachment);
     } catch (problem) {
       // E.g. the API's "Attachment not found.", or no connection at all.
-      setError(
-        problem instanceof ApiRequestError
-          ? problem.message
-          : `"${attachment.fileName}" could not be downloaded. Please try again.`,
-      );
+      setError(downloadErrorMessage(problem, attachment));
     }
   }
 
