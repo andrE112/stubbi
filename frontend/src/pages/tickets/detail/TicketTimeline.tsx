@@ -47,12 +47,20 @@ function describeEvent(event: TicketEvent): ReactNode {
     }
 
     case 'ASSIGNEES_CHANGED': {
+      // The person who made the change reads as "themself" ("Sam Support assigned themself
+      // and Ada Admin"), not by name a second time.
+      const names = (people: { id: number; fullName: string }[]) =>
+        joinNames(
+          people.map((person) =>
+            person.id === event.actor?.id ? { ...person, fullName: 'themself' } : person,
+          ),
+        );
       const { added, removed } = event.details;
       if (added.length > 0 && removed.length > 0) {
-        return `${actor} assigned ${joinNames(added)} and removed ${joinNames(removed)}`;
+        return `${actor} assigned ${names(added)} and removed ${names(removed)}`;
       }
-      if (added.length > 0) return `${actor} assigned ${joinNames(added)}`;
-      if (removed.length > 0) return `${actor} removed ${joinNames(removed)}`;
+      if (added.length > 0) return `${actor} assigned ${names(added)}`;
+      if (removed.length > 0) return `${actor} removed ${names(removed)}`;
       return `${actor} changed the assignees`;
     }
 

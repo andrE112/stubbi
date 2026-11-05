@@ -30,6 +30,7 @@ test('several assignees, and mentioning a participant in a comment', async ({ pa
   // Starting work adds nobody else; the history says who started it.
   await changeStatus(page, 'Start work');
   const activity = page.getByRole('region', { name: 'Activity' });
+  await expect(activity).toContainText('Sam Support assigned themself');
   await expect(activity).toContainText('Sam Support changed the status from New to In progress');
   await expect(page.locator('dl')).toContainText('Sam Support, Ada Admin');
 
