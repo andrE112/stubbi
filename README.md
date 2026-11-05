@@ -78,6 +78,8 @@ After logging in, the home page shows **API healthy**.
 | `npm test` | Unit, component and integration tests (needs `npm run db:up`) |
 | `npm run test:e2e` | End-to-end tests in a real browser; run `npx playwright install chromium` once first |
 
+The end-to-end tests run against the development database. Before they start, the demo accounts are reset to the table above (password `Stubbi!Demo1`); the tests never change them, but work with accounts of their own (`e2e-…@stubbi.local`), which are deleted with their tickets and categories when the run ends.
+
 GitHub Actions runs **everything** on every pull request and every push to `main`, in two parallel jobs:
 - **Format, lint, types, tests, build:** `format:check`, `lint`, `typecheck`, all unit, component and integration tests (against a PostgreSQL service), and the frontend build.
 - **End-to-end tests (Playwright):** installs Chromium, applies database migrations, starts the backend and frontend dev servers and runs `test:e2e`. If a test fails, the HTML report with traces is attached to the run as the `playwright-report` artifact.
