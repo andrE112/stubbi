@@ -1,13 +1,15 @@
 // Removes the rows the end-to-end tests create, so the development database keeps
 // only the demo data (run automatically after `npm run test:e2e`).
 // Those tests make accounts like `e2e-1762...@stubbi.local`, categories called
-// "E2E category ..." and tickets called "E2E ticket ...", because each run needs names
-// nobody has used before. The files they uploaded are deleted from UPLOAD_DIR too.
+// "E2E category ...", groups called "E2E group ..." and tickets called "E2E ticket ...",
+// because each run needs names nobody has used before. The files they uploaded are deleted
+// from UPLOAD_DIR too.
 import { prisma } from '../src/db.ts';
 import type { Prisma } from '../src/generated/prisma/client.ts';
 import { deleteStoredFiles } from '../src/lib/uploads.ts';
 
 const testUser = { email: { startsWith: 'e2e-' } };
+const testGroup = { name: { startsWith: 'E2E group ' } };
 
 const testTickets: Prisma.TicketWhereInput = {
   OR: [
@@ -34,6 +36,12 @@ async function main() {
   await prisma.comment.deleteMany({ where: { author: testUser } });
   await prisma.attachment.deleteMany({ where: { uploadedBy: testUser } });
 
+  // A group can't be deleted while a ticket is still assigned to it (onDelete: Restrict), so
+  // first unassign the test groups from any ticket that is left. Their members and join
+  // requests are deleted together with the group (onDelete: Cascade).
+  await prisma.ticketGroup.deleteMany({ where: { group: testGroup } });
+  const { count: groups } = await prisma.group.deleteMany({ where: testGroup });
+
   const { count: users } = await prisma.user.deleteMany({ where: testUser });
   const { count: categories } = await prisma.category.deleteMany({
     where: { name: { startsWith: 'E2E category ' } },
@@ -42,8 +50,8 @@ async function main() {
   await deleteStoredFiles(files.map((file) => file.storageKey));
 
   console.log(
-    `removed ${tickets} test ticket(s), ${users} test user(s), ${categories} test category(ies) ` +
-      `and ${files.length} uploaded file(s)`,
+    `removed ${tickets} test ticket(s), ${users} test user(s), ${categories} test category(ies), ` +
+      `${groups} test group(s) and ${files.length} uploaded file(s)`,
   );
 }
 
