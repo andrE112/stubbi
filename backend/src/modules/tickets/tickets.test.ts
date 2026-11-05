@@ -921,6 +921,21 @@ describe('PUT /api/tickets/:id/assignees', () => {
     expect(unchanged.events).toHaveLength(1);
   });
 
+  it('keeps an assignee whose account was deactivated, so others can still be added', async () => {
+    const ticket = await createTicket(requester);
+    const leaver = await createTestUser({ role: 'SUPPORT' });
+    expectTicket(await setAssignees(support, ticket.id, [leaver.id]));
+    await prisma.user.update({ where: { id: leaver.id }, data: { isActive: false } });
+
+    // The page sends the whole list, the deactivated person included.
+    const updated = expectTicket(await setAssignees(support, ticket.id, [leaver.id, support.id]));
+    expect(idsOf(updated)).toEqual([leaver.id, support.id]);
+    expect(updated.events.at(-1)).toMatchObject({
+      type: 'ASSIGNEES_CHANGED',
+      details: { added: [sam()], removed: [] },
+    });
+  });
+
   it('validates the body: a list of unique ids', async () => {
     const ticket = await createTicket(requester);
     const duplicate = expectApiError(

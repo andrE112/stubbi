@@ -531,22 +531,6 @@ export async function setAssignees(
     throw new ConflictError('A ticket that is being worked on needs at least one assignee.');
   }
 
-  // Look everyone up in one query, then check each of them, in the order of the request.
-  const users = await prisma.user.findMany({
-    where: { id: { in: wantedIds } },
-    select: { id: true, fullName: true, role: true, isActive: true },
-  });
-  const wanted: Person[] = [];
-  for (const userId of wantedIds) {
-    const user = users.find((candidate) => candidate.id === userId);
-    if (!user || !user.isActive || !isStaff(user.role)) {
-      throw new ValidationError('The request contains invalid fields.', [
-        { path: 'assigneeIds', message: 'Choose active Support or Admin users only.' },
-      ]);
-    }
-    wanted.push({ id: user.id, fullName: user.fullName });
-  }
-
   // Who is assigned now, with their names for the history entry.
   const currentRows = await prisma.ticketAssignee.findMany({
     where: { ticketId: id },
@@ -554,6 +538,26 @@ export async function setAssignees(
   });
   const current = currentRows.map((row) => row.user);
   const currentIds = current.map((person) => person.id);
+
+  // Look everyone up in one query, then check each of them, in the order of the request.
+  // Only people being newly added must be active Support or Admin users: someone already
+  // assigned whose account was deactivated since may stay, so the others can still be
+  // changed without first removing them.
+  const users = await prisma.user.findMany({
+    where: { id: { in: wantedIds } },
+    select: { id: true, fullName: true, role: true, isActive: true },
+  });
+  const wanted: Person[] = [];
+  for (const userId of wantedIds) {
+    const user = users.find((candidate) => candidate.id === userId);
+    const alreadyAssigned = currentIds.includes(userId);
+    if (!user || (!alreadyAssigned && (!user.isActive || !isStaff(user.role)))) {
+      throw new ValidationError('The request contains invalid fields.', [
+        { path: 'assigneeIds', message: 'Choose active Support or Admin users only.' },
+      ]);
+    }
+    wanted.push({ id: user.id, fullName: user.fullName });
+  }
 
   // The difference between the two lists. Someone on both stays assigned, with the time
   // they were first assigned.
