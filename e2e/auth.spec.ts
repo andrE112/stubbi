@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { ADMIN, createUserWithTemporaryPassword } from './helpers.ts';
 
-// End-to-end tests for logging in (Step 3). They use the seeded demo accounts, which
-// the seed script restores before the suite runs (see playwright.config.ts).
-const ADMIN = { email: 'admin@stubbi.local', password: 'Stubbi!Demo1' };
-const REQUESTER = { email: 'requester@stubbi.local', password: 'Stubbi!Demo1' };
+// End-to-end tests for logging in (Step 3). They log in with the seeded admin account
+// but never change it; the password change happens on an account made for the test.
 
 async function fillLogin(page: import('@playwright/test').Page, email: string, password: string) {
   await page.getByLabel('Email').fill(email);
@@ -39,11 +38,12 @@ test('logging out returns to the login page', async ({ page }) => {
   await expect(page).toHaveURL(/\/login/);
 });
 
-test('a new user must choose a password before using the app', async ({ page }) => {
+test('a new user must choose a password before using the app', async ({ page, request }) => {
+  const user = await createUserWithTemporaryPassword(request, 'Nina Newcomer');
   await page.goto('/login');
-  await fillLogin(page, REQUESTER.email, REQUESTER.password);
+  await fillLogin(page, user.email, user.temporaryPassword);
 
-  // The seeded requester still has the temporary password.
+  // The new account still has the temporary password.
   await expect(page).toHaveURL(/\/change-password/);
 
   // Trying to leave keeps the user on the change-password page.
@@ -51,11 +51,11 @@ test('a new user must choose a password before using the app', async ({ page }) 
   await expect(page).toHaveURL(/\/change-password/);
 
   const newPassword = 'Fresh!Start9';
-  await page.getByLabel('Current password', { exact: true }).fill(REQUESTER.password);
+  await page.getByLabel('Current password', { exact: true }).fill(user.temporaryPassword);
   await page.getByLabel('New password', { exact: true }).fill(newPassword);
   await page.getByLabel('Repeat new password', { exact: true }).fill(newPassword);
   await page.getByRole('button', { name: /change password|save/i }).click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText('Rita Requester')).toBeVisible();
+  await expect(page.getByText('Nina Newcomer')).toBeVisible();
 });
