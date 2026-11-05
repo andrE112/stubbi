@@ -203,10 +203,14 @@ export function TicketDetailPage() {
         </section>
 
         {(ticket.attachments.length > 0 || actions.canAttachToTicket) && (
-          <TicketFiles attachments={ticket.attachments} canAttach={actions.canAttachToTicket} />
+          <TicketFiles
+            ticketId={ticket.id}
+            attachments={ticket.attachments}
+            canAttach={actions.canAttachToTicket}
+          />
         )}
 
-        <TicketTimeline events={ticket.events} comments={ticket.comments} />
+        <TicketTimeline ticketId={ticket.id} events={ticket.events} comments={ticket.comments} />
       </TicketPictures>
 
       {/* The comment form, or why there is none. The API decides who may write what. */}
