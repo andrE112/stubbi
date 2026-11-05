@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { findMentionQuery, matchesName, mentionToken, suggestPeople } from './mentions.ts';
+import {
+  findMentionQuery,
+  matchesName,
+  mentionToken,
+  safeIdPart,
+  suggestMentions,
+} from './mentions.ts';
 
 describe('findMentionQuery', () => {
   it('finds the "@word" before the cursor', () => {
@@ -30,22 +36,55 @@ describe('matchesName', () => {
   });
 });
 
-describe('suggestPeople', () => {
-  it('suggests at most 8 people', () => {
+describe('suggestMentions', () => {
+  it('suggests at most 8 candidates', () => {
     const many = Array.from({ length: 10 }, (_, index) => ({
-      id: index + 1,
-      fullName: `Person ${index + 1}`,
+      key: `person-${index + 1}`,
+      name: `Person ${index + 1}`,
+      address: `mention:${index + 1}`,
     }));
-    expect(suggestPeople(many, 'per')).toHaveLength(8);
+    expect(suggestMentions(many, 'per')).toHaveLength(8);
+  });
+
+  it('matches on the name only, not on the detail', () => {
+    const group = {
+      key: 'group-3',
+      name: 'Network team',
+      address: 'mention:group:3',
+      detail: 'Group',
+    };
+    expect(suggestMentions([group], 'net')).toEqual([group]);
+    expect(suggestMentions([group], 'gro')).toEqual([]);
   });
 });
 
 describe('mentionToken', () => {
-  it('writes a Markdown link to the person', () => {
-    expect(mentionToken({ id: 3, fullName: 'Sam Support' })).toBe('[@Sam Support](mention:3)');
+  it("writes a Markdown link to the candidate's address", () => {
+    expect(mentionToken({ key: 'person-3', name: 'Sam Support', address: 'mention:3' })).toBe(
+      '[@Sam Support](mention:3)',
+    );
+    expect(mentionToken({ key: 'group-3', name: 'Network team', address: 'mention:group:3' })).toBe(
+      '[@Network team](mention:group:3)',
+    );
+    expect(mentionToken({ key: 'all', name: 'all', address: 'mention:all' })).toBe(
+      '[@all](mention:all)',
+    );
   });
 
-  it('escapes brackets in the name, so the link text stays whole', () => {
-    expect(mentionToken({ id: 5, fullName: 'Al [IT]' })).toBe('[@Al \\[IT\\]](mention:5)');
+  it('escapes brackets and backslashes in the name, so the link text stays whole', () => {
+    expect(mentionToken({ key: 'person-5', name: 'Al [IT]', address: 'mention:5' })).toBe(
+      '[@Al \\[IT\\]](mention:5)',
+    );
+    expect(mentionToken({ key: 'group-1', name: 'A\\B', address: 'mention:group:1' })).toBe(
+      '[@A\\\\B](mention:group:1)',
+    );
+  });
+});
+
+describe('safeIdPart', () => {
+  it('keeps letters, digits, "-" and "_", and replaces the rest', () => {
+    expect(safeIdPart('person-3')).toBe('person-3');
+    expect(safeIdPart('role-SUPPORT')).toBe('role-SUPPORT');
+    expect(safeIdPart('a b:c"d')).toBe('a-b-c-d');
   });
 });
