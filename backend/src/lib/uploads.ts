@@ -17,6 +17,7 @@ import {
   MAX_ATTACHMENTS_PER_UPLOAD,
   MAX_FILE_NAME_LENGTH,
   allowedExtension,
+  cleanFileName,
   type AllowedExtension,
 } from '@stubbi/shared';
 import { config } from '../config.ts';
@@ -143,16 +144,6 @@ const CONTENT_CHECKS: Record<AllowedExtension, (content: Buffer) => boolean> = {
   pptx: isZip,
   zip: isZip,
 };
-
-/**
- * The name a file is shown and downloaded with: only the last part of a path ("C:\temp\a.png"
- * and "../a.png" both become "a.png"), without invisible control characters. That includes
- * the characters that flip the reading direction, which could make "piz.pdf" look like a PDF.
- */
-export function cleanFileName(name: string): string {
-  const baseName = name.split(/[/\\]/).pop() ?? '';
-  return baseName.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, '').trim();
-}
 
 /** A long name shortened for an error message. */
 function shortName(fileName: string) {

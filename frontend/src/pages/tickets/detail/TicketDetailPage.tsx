@@ -10,17 +10,18 @@ import { requireUser } from '../../../auth/guards.ts';
 import { Button } from '../../../components/Button/Button.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
 import { TicketPriorityBadge } from '../../../components/TicketPriorityBadge/TicketPriorityBadge.tsx';
-import { Markdown } from '../../../components/Markdown/Markdown.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
 import { formatAssignees, formatDate, formatDateTime } from '../../../tickets/format.ts';
 import { CLOSE_REASON_LABELS, transitionLabel } from '../../../tickets/labels.ts';
 import { ticketParticipants } from '../../../tickets/participants.ts';
+import { isPictureAttachment } from '../../../tickets/pictures.ts';
 import { AssignControl } from './AssignControl.tsx';
 import { CommentForm } from './CommentForm.tsx';
 import { DeleteTicketDialog } from './DeleteTicketDialog.tsx';
 import { EditTicketDialog } from './EditTicketDialog.tsx';
 import { StatusChangeDialog } from './StatusChangeDialog.tsx';
 import { TicketFiles } from './TicketFiles.tsx';
+import { TicketPictures, TicketText } from './TicketPictures.tsx';
 import { TicketTimeline } from './TicketTimeline.tsx';
 import styles from './TicketDetailPage.module.scss';
 
@@ -84,6 +85,12 @@ export function TicketDetailPage() {
     ticket.status === 'RESOLVED' && ticket.resolvedAt ? autoCloseDate(ticket.resolvedAt) : null;
   // Who can be @-mentioned in a comment or a status note.
   const participants = ticketParticipants(ticket, currentUserId);
+  // Every picture, in the order the page shows them: the ticket's own (with the
+  // description), then each comment's. The viewer's arrows go through them in this order.
+  const pictures = [
+    ...ticket.attachments,
+    ...ticket.comments.flatMap((comment) => comment.attachments),
+  ].filter(isPictureAttachment);
 
   function closeDialog() {
     setOpenDialog(null);
@@ -184,16 +191,22 @@ export function TicketDetailPage() {
         />
       )}
 
-      <section aria-labelledby="description-heading">
-        <h2 id="description-heading">Description</h2>
-        <Markdown text={ticket.description} className={styles.description} />
-      </section>
+      <TicketPictures pictures={pictures}>
+        <section aria-labelledby="description-heading">
+          <h2 id="description-heading">Description</h2>
+          <TicketText
+            text={ticket.description}
+            attachments={ticket.attachments}
+            className={styles.description}
+          />
+        </section>
 
-      {(ticket.attachments.length > 0 || actions.canAttachToTicket) && (
-        <TicketFiles attachments={ticket.attachments} canAttach={actions.canAttachToTicket} />
-      )}
+        {(ticket.attachments.length > 0 || actions.canAttachToTicket) && (
+          <TicketFiles attachments={ticket.attachments} canAttach={actions.canAttachToTicket} />
+        )}
 
-      <TicketTimeline events={ticket.events} comments={ticket.comments} />
+        <TicketTimeline events={ticket.events} comments={ticket.comments} />
+      </TicketPictures>
 
       {/* The comment form, or why there is none. The API decides who may write what. */}
       {actions.canComment || actions.canAddInternalNote ? (

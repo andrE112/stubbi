@@ -108,6 +108,7 @@ export function CommentForm({
           onFilesDropped={(dropped) => setFiles((chosen) => addFiles(chosen, dropped))}
           onAttachClick={() => fileInputRef.current?.click()}
           mentionCandidates={mentionCandidates}
+          files={files}
         />
 
         {canComment && canAddInternalNote && (

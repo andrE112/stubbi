@@ -31,3 +31,14 @@ export async function downloadAttachment(attachment: Attachment): Promise<void> 
 
   setTimeout(() => URL.revokeObjectURL(url), RELEASE_AFTER_MS);
 }
+
+/**
+ * GET /api/attachments/:id/download as a temporary address (blob:…) for showing a picture
+ * in the page. Like a download above, an <img src="/api/…"> can't be used: it would be
+ * requested without the access token. Whoever calls this frees the address again with
+ * URL.revokeObjectURL once the picture is no longer shown.
+ */
+export async function attachmentObjectUrl(attachment: Attachment): Promise<string> {
+  const response = await apiRequest(`/attachments/${attachment.id}/download`);
+  return URL.createObjectURL(await response.blob());
+}

@@ -72,7 +72,26 @@ Planned resource overview (details are defined per feature):
 
 **`actions` in the ticket detail.** The server works out what the caller may do — `canEditText`, `canEditPriorityAndCategory`, `canAssign`, `canDelete` and `transitions` (each with `commentRequired` and `closeReasonRequired`) — so the frontend only shows buttons that will work. The server checks the same rules again on every request.
 
-**Comments.** Support and Admin may comment on any ticket that is not closed. The requester may comment on their own ticket while it is *New*, *In Progress* or *Waiting on Requester*. On a *Resolved* ticket they confirm or reopen it instead (`409` for a plain comment). Only Support and Admin may send `isInternal: "true"` (`403` otherwise), and requesters never receive internal notes or their files. A requester's comment on a *Waiting on Requester* ticket moves it to *In Progress* in the same transaction. Comments and files can't be edited or deleted. Comment bodies, descriptions and status-change notes are stored exactly as written (Markdown text), including mentions written as `[@Sam Support](mention:7)`; the API never turns them into HTML, the frontend formats them when showing them.
+**Comments.** Support and Admin may comment on any ticket that is not closed. The requester may comment on their own ticket while it is *New*, *In Progress* or *Waiting on Requester*. On a *Resolved* ticket they confirm or reopen it instead (`409` for a plain comment). Only Support and Admin may send `isInternal: "true"` (`403` otherwise), and requesters never receive internal notes or their files. A requester's comment on a *Waiting on Requester* ticket moves it to *In Progress* in the same transaction. Comments and files can't be edited or deleted. Comment bodies, descriptions and status-change notes are stored exactly as written (Markdown text), including mentions written as `[@Sam Support](mention:7)` and pictures placed in the text as `![a.png](attachment:a.png)` (the file name, URL-encoded); the API never turns them into HTML, the frontend formats them when showing them. A placed picture refers to a file of the same comment (for the description: of the ticket itself) by its stored name, because when the text is written the file has no ID yet. The page loads pictures through the normal download endpoint with the access token.
+
+```mermaid
+sequenceDiagram
+    actor U as Person writing
+    participant E as Editor (browser)
+    participant API as API
+    participant P as Ticket page
+    U->>E: drops "error screen.png"
+    E->>E: writes ![error screen.png](attachment:error%20screen.png) at the cursor
+    U->>E: Add comment
+    E->>API: POST /tickets/:id/comments (text + files)
+    API-->>P: comment with its files (id, stored name)
+    P->>P: finds the picture among the comment's files by name
+    P->>API: GET /attachments/:id/download (access token)
+    API-->>P: the picture's bytes
+    P->>P: shows it from a blob: address in the text
+    U->>P: clicks the picture
+    P->>P: viewer: zoom, previous / next through all pictures
+```
 
 **Files.** At most 5 per request and 10 MB each (`413 PAYLOAD_TOO_LARGE` for a bigger file). Only the extensions in `shared/src/attachments.ts` are accepted, and the file's first bytes must match its extension (`400 VALIDATION_ERROR`, detail path `files`).
 

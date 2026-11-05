@@ -1,6 +1,8 @@
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import type { Components } from 'react-markdown';
+import type { ReactNode } from 'react';
 import remarkGfm from 'remark-gfm';
+import { isPictureAddress, pictureName } from '../../tickets/pictures.ts';
 import styles from './Markdown.module.scss';
 
 // Shows text that people wrote in Markdown (comments, descriptions) as formatted text.
@@ -12,8 +14,10 @@ import styles from './Markdown.module.scss';
 // browser:
 // - raw HTML in the text (`<script>`, `<img onerror=...>`) is dropped (`skipHtml`),
 // - links to "javascript:" and similar addresses are removed by react-markdown itself,
-// - images are not loaded: an image from another website would tell that website who
-//   opened the ticket. Only their description (alt text) is shown, see `img` below.
+// - images from other websites are not loaded: they would tell that website who opened
+//   the ticket. Only their description (alt text) is shown, see `img` below. Pictures
+//   attached to the ticket are the exception (tickets/pictures.ts): they come from Stubbi
+//   itself, after a login.
 // remark-gfm adds the "GitHub Flavored Markdown" extras: task lists (- [ ] / - [x]),
 // ~~strikethrough~~, tables and plain web addresses that become links.
 
@@ -21,17 +25,17 @@ import styles from './Markdown.module.scss';
 // (components/MarkdownEditor/mentions.ts). Only "mention:" and digits, nothing else.
 const MENTION_ADDRESS = /^mention:\d+$/;
 
-// react-markdown passes every address through this before using it. Mentions are let
-// through as they are; every other address gets react-markdown's own safety check, which
-// removes "javascript:", "data:" and the like.
+// react-markdown passes every address through this before using it. Mentions and
+// attached pictures are let through as they are; every other address gets react-markdown's
+// own safety check, which removes "javascript:", "data:" and the like.
 function urlTransform(url: string): string {
-  return MENTION_ADDRESS.test(url) ? url : defaultUrlTransform(url);
+  return MENTION_ADDRESS.test(url) || isPictureAddress(url) ? url : defaultUrlTransform(url);
 }
 
 // The page already uses <h1> for the ticket's title and <h2> for its sections. A heading
 // inside a comment must not compete with those, so every Markdown heading becomes a
 // small heading (h4 to h6), keeping the order of their levels.
-const components: Components = {
+const baseComponents: Components = {
   h1: ({ children }) => <h4 className={styles.heading}>{children}</h4>,
   h2: ({ children }) => <h4 className={styles.heading}>{children}</h4>,
   h3: ({ children }) => <h5 className={styles.heading}>{children}</h5>,
@@ -42,29 +46,48 @@ const components: Components = {
   // other website from reaching back into Stubbi's tab or learning the ticket's address.
   // A link whose address react-markdown removed as unsafe (e.g. "javascript:") has no
   // `href` left: it is shown as plain text instead of a link that goes nowhere.
-  // A mention is no link at all: it shows the name ("@Sam Support") highlighted.
-  a: ({ href, children }) =>
-    href && MENTION_ADDRESS.test(href) ? (
-      <span className={styles.mention}>{children}</span>
-    ) : href ? (
+  // A mention is no link at all: it shows the name ("@Sam Support") highlighted. A
+  // picture's address written as a link ([text](attachment:a.png)) shows just the text.
+  a: ({ href, children }) => {
+    if (href && MENTION_ADDRESS.test(href)) {
+      return <span className={styles.mention}>{children}</span>;
+    }
+    if (!href || isPictureAddress(href)) return <>{children}</>;
+    return (
       <a href={href} target="_blank" rel="noopener noreferrer nofollow">
         {children}
       </a>
-    ) : (
-      <>{children}</>
-    ),
-  // ![description](address) shows only the description, in brackets; the image itself is
-  // never requested. (Files belong in attachments, which need a login to download.)
-  img: ({ alt }) => (alt ? <span className={styles.imageAlt}>[{alt}]</span> : null),
+    );
+  },
 };
+
+// ![description](address) shows only the description, in brackets; an image from another
+// website is never requested. (Files belong in attachments, which need a login.)
+function altText(alt: string | undefined) {
+  return alt ? <span className={styles.imageAlt}>[{alt}]</span> : null;
+}
 
 type MarkdownProps = {
   /** The text as it was written, with its Markdown signs. */
   text: string;
   className?: string;
+  /**
+   * Shows an attached picture placed in the text (![name](attachment:name)), found by its
+   * file name. Without it, or when it returns null (no such file), the name is shown in
+   * brackets instead.
+   */
+  renderPicture?: (fileName: string) => ReactNode;
 };
 
-export function Markdown({ text, className }: MarkdownProps) {
+export function Markdown({ text, className, renderPicture }: MarkdownProps) {
+  const components: Components = {
+    ...baseComponents,
+    img: ({ src, alt }) => {
+      const name = typeof src === 'string' ? pictureName(src) : null;
+      return (name !== null && renderPicture?.(name)) || altText(alt);
+    },
+  };
+
   return (
     <div className={[styles.markdown, className].filter(Boolean).join(' ')}>
       <ReactMarkdown

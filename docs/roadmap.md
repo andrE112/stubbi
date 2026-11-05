@@ -213,6 +213,8 @@ flowchart TB
 
 The note from Step 5 is done: internal notes, and the files on them, never reach requesters, also not through the history.
 
+**Added after Step 6** (the author's requests, 2026-11-04 and 05): Markdown editor with toolbar and preview, keyboard shortcuts, coloured status badges in the history, several assignees per ticket, @-mentions, and pictures shown inside the text with a picture viewer (zoom, previous / next).
+
 ---
 
 ## Step 7 — Notifications

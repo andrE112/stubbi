@@ -190,3 +190,13 @@
   font-size: var(--font-size-sm);
   color: var(--color-danger);
 }
+
+// A picture in the preview that hasn't been sent yet (the page shows sent ones the same size).
+.picture {
+  display: block;
+  max-width: 100%;
+  max-height: 20rem;
+  margin: var(--space-2) 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}

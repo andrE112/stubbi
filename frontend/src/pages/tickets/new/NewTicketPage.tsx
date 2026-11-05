@@ -105,6 +105,7 @@ export function NewTicketPage() {
           error={result?.fieldErrors.description}
           onFilesDropped={(dropped) => setFiles((chosen) => addFiles(chosen, dropped))}
           onAttachClick={() => fileInputRef.current?.click()}
+          files={files}
         />
         <Select
           id="ticket-category"

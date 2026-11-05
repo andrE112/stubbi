@@ -110,4 +110,30 @@ describe('Markdown', () => {
     expect(page.querySelector('img')).toBeNull();
     expect(page.textContent).toContain('screenshot of the error');
   });
+
+  it('shows an attached picture where it was placed, found by its name', () => {
+    const asked: string[] = [];
+    const { container } = render(
+      <Markdown
+        text={
+          'Before\n\n![my shot.png](attachment:my%20shot.png)\n\n![gone.png](attachment:gone.png)'
+        }
+        renderPicture={(fileName) => {
+          asked.push(fileName);
+          return fileName === 'my shot.png' ? <img alt="the picture" src="blob:1" /> : null;
+        }}
+      />,
+    );
+    expect(asked).toEqual(['my shot.png', 'gone.png']);
+    expect(screen.getByAltText('the picture')).toBeTruthy();
+    // No such file: its name in brackets instead.
+    expect(container.textContent).toContain('[gone.png]');
+  });
+
+  it('shows only the name of an attached picture when the page has no pictures to show', () => {
+    const page = renderMarkdown('![a.png](attachment:a.png) and [a link](attachment:a.png)');
+    expect(page.querySelector('img')).toBeNull();
+    expect(page.querySelector('a')).toBeNull();
+    expect(page.textContent).toBe('[a.png] and a link');
+  });
 });
