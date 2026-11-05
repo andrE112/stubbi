@@ -3,15 +3,22 @@ import type { APIRequestContext, Page } from '@playwright/test';
 
 // Helpers shared by the end-to-end tests: the demo accounts, logging in and out, a fresh
 // requester per test, and changing a ticket's status through its dialog.
+//
+// Tests never change the demo accounts (admin@, support@, requester@stubbi.local), so
+// they keep working for the author after a test run. Whatever a test changes belongs to
+// an account of its own, "e2e-…@stubbi.local", which the teardown deletes again.
 export const ADMIN = { email: 'admin@stubbi.local', password: 'Stubbi!Demo1' };
 export const SUPPORT = { email: 'support@stubbi.local', password: 'Stubbi!Demo1' };
 const NEW_PASSWORD = 'E2e!Requester1';
 
 /**
- * Creates a requester through the API and sets their password, so the browser test can
- * start straight away. (The forced first-login change has its own test in admin.spec.ts.)
+ * Creates a requester through the API, as an admin would. The account still has its
+ * temporary password, so the first login asks for a new one.
  */
-export async function createRequester(request: APIRequestContext, fullName: string) {
+export async function createUserWithTemporaryPassword(
+  request: APIRequestContext,
+  fullName: string,
+) {
   const email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1000)}@stubbi.local`;
 
   const adminLogin = await request.post('/api/auth/login', { data: ADMIN });
@@ -24,6 +31,16 @@ export async function createRequester(request: APIRequestContext, fullName: stri
   });
   expect(created.status()).toBe(201);
   const { temporaryPassword } = (await created.json()) as { temporaryPassword: string };
+  return { email, temporaryPassword };
+}
+
+/**
+ * Creates a requester through the API and sets their password, so the browser test can
+ * start straight away. (The forced first-login change has its own tests in auth.spec.ts
+ * and admin.spec.ts.)
+ */
+export async function createRequester(request: APIRequestContext, fullName: string) {
+  const { email, temporaryPassword } = await createUserWithTemporaryPassword(request, fullName);
 
   const userLogin = await request.post('/api/auth/login', {
     data: { email, password: temporaryPassword },
