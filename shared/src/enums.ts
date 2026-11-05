@@ -37,6 +37,7 @@ export const ticketEventTypeSchema = z.enum([
   'PRIORITY_CHANGED',
   'CATEGORY_CHANGED',
   'ASSIGNED',
+  'ASSIGNEES_CHANGED',
   'STATUS_CHANGED',
 ]);
 export type TicketEventType = z.infer<typeof ticketEventTypeSchema>;
