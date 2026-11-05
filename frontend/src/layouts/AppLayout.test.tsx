@@ -62,6 +62,19 @@ describe('AppLayout navigation', () => {
     expect(nav.queryByRole('link', { name: 'My tickets' })).toBeNull();
   });
 
+  it('offers the groups to Support and Admin, but not to a requester', async () => {
+    let nav = await renderLayout(support);
+    expect(nav.getByRole('link', { name: 'Groups' }).getAttribute('href')).toBe('/groups');
+    cleanup();
+
+    nav = await renderLayout(admin);
+    expect(nav.getByRole('link', { name: 'Groups' }).getAttribute('href')).toBe('/groups');
+    cleanup();
+
+    nav = await renderLayout({ ...admin, id: 3, role: 'REQUESTER' });
+    expect(nav.queryByRole('link', { name: 'Groups' })).toBeNull();
+  });
+
   it('calls the ticket list "My tickets" for a requester', async () => {
     const nav = await renderLayout({ ...admin, id: 3, role: 'REQUESTER' });
 
