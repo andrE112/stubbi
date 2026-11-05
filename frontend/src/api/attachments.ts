@@ -1,4 +1,4 @@
-import { zipSync } from 'fflate';
+import { zip, zipSync } from 'fflate';
 import type { Zippable } from 'fflate';
 import { PICTURE_TYPES } from '@stubbi/shared';
 import type { Attachment } from '@stubbi/shared';
@@ -51,29 +51,68 @@ const ALREADY_COMPRESSED = [
 ];
 
 /**
+ * A file that could not be fetched for a ZIP. Its message names the file, so the person
+ * knows which one is the problem.
+ */
+export class ZipDownloadError extends Error {}
+
+/**
+ * Packs the files with fflate (docs/architecture.md §3). Packing several MB takes a
+ * moment, so it runs in a "web worker", a helper thread of the browser, while the page
+ * stays responsive. Where there are no workers (the test browser jsdom), it runs here.
+ */
+// (fflate types its result as bytes on any kind of buffer; it is always a plain
+// ArrayBuffer, which is what a Blob accepts, hence the `as`.)
+function pack(files: Zippable): Promise<Uint8Array<ArrayBuffer>> {
+  if (typeof Worker === 'undefined') {
+    return Promise.resolve(zipSync(files) as Uint8Array<ArrayBuffer>);
+  }
+  return new Promise((resolve, reject) => {
+    zip(files, (error, packed) =>
+      error ? reject(error) : resolve(packed as Uint8Array<ArrayBuffer>),
+    );
+  });
+}
+
+/**
  * Downloads several files as one ZIP file named `zipName`. Each file is fetched like a
- * single download (so the API checks the permission for each), one after the other, then
- * the browser packs them with fflate (docs/architecture.md §3) and saves the ZIP. Two
- * files with the same name get "name (2).png" inside the ZIP, so neither is lost.
+ * single download (so the API checks the permission for each), all at the same time;
+ * then the browser packs them and saves the ZIP. Two files with the same name get
+ * "name (2).png" inside the ZIP, so neither is lost. If one file can't be fetched, no ZIP
+ * is saved and a ZipDownloadError says which file it was.
  */
 export async function downloadAttachmentsAsZip(
   attachments: Attachment[],
   zipName: string,
 ): Promise<void> {
+  // Promise.all waits for all downloads, which run at the same time, and keeps their order.
+  const contents = await Promise.all(
+    attachments.map(async (attachment) => {
+      try {
+        const response = await apiRequest(`/attachments/${attachment.id}/download`);
+        return new Uint8Array(await response.arrayBuffer());
+      } catch (problem) {
+        throw new ZipDownloadError(
+          problem instanceof ApiRequestError
+            ? `"${attachment.fileName}" could not be downloaded: ${problem.message}`
+            : downloadErrorMessage(problem, attachment),
+        );
+      }
+    }),
+  );
+
   // fflate's list of files: name -> [bytes, how to pack them]. Level 0 stores the bytes
   // unchanged; 6 is the usual balance between size and speed.
   const files: Zippable = {};
   const names: string[] = [];
-  for (const attachment of attachments) {
-    const response = await apiRequest(`/attachments/${attachment.id}/download`);
-    const bytes = new Uint8Array(await response.arrayBuffer());
+  attachments.forEach((attachment, index) => {
     const name = freeName(attachment.fileName, names);
     names.push(name);
-    files[name] = [bytes, { level: ALREADY_COMPRESSED.includes(attachment.mimeType) ? 0 : 6 }];
-  }
-  // zipSync packs everything at once; with at most a few dozen MB it takes a moment.
-  const zip = zipSync(files);
-  saveFile(new Blob([zip], { type: 'application/zip' }), zipName);
+    const level = ALREADY_COMPRESSED.includes(attachment.mimeType) ? 0 : 6;
+    files[name] = [contents[index]!, { level }];
+  });
+
+  saveFile(new Blob([await pack(files)], { type: 'application/zip' }), zipName);
 }
 
 /**
