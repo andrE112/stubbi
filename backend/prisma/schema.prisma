@@ -43,9 +43,11 @@ model User {
   auditEntries  AuditLog[]
 
   // Tickets are linked to users in three different ways, so each link has a name.
-  requestedTickets    Ticket[]         @relation("TicketRequester")
-  createdTickets      Ticket[]         @relation("TicketCreator")
+  requestedTickets    Ticket[]           @relation("TicketRequester")
+  createdTickets      Ticket[]           @relation("TicketCreator")
   ticketAssignments   TicketAssignee[]
+  groupMemberships    GroupMember[]
+  groupJoinRequests   GroupJoinRequest[]
   comments            Comment[]
   ticketEvents        TicketEvent[]
   uploadedAttachments Attachment[]
@@ -170,6 +172,8 @@ model Ticket {
 
   /// Everyone working on the ticket (several Support/Admin users are allowed).
   assignees   TicketAssignee[]
+  /// Whole groups working on the ticket: their current members count as assignees.
+  groups      TicketGroup[]
   events      TicketEvent[]
   comments    Comment[]
   attachments Attachment[]
@@ -259,4 +263,60 @@ model TicketAssignee {
   @@id([ticketId, userId])
   // "Assigned to me" looks tickets up by the user.
   @@index([userId])
+}
+
+/// A team of Support/Admin users, e.g. "Network team" (F-20). Created by admins; a ticket
+/// can be assigned to it, and it can be @-mentioned. Deactivated instead of deleted.
+model Group {
+  id       Int     @id @default(autoincrement())
+  name     String  @unique
+  /// A deactivated group stays on its tickets, but can't be assigned, mentioned or joined.
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members      GroupMember[]
+  joinRequests GroupJoinRequest[]
+  tickets      TicketGroup[]
+}
+
+/// One person in a group. The pair (group, user) is the key, so nobody is in it twice.
+model GroupMember {
+  group   Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId Int
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId  Int
+  addedAt DateTime @default(now())
+
+  @@id([groupId, userId])
+  // "Assigned to me" also finds tickets of the groups a person is in.
+  @@index([userId])
+}
+
+/// A Support/Admin user asking to join a group. Only open requests are stored: accepting
+/// one makes the person a member, and accepting, declining or withdrawing deletes it.
+model GroupJoinRequest {
+  id        Int      @id @default(autoincrement())
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId   Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
+  createdAt DateTime @default(now())
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+/// A whole group assigned to a ticket. Its members count as the ticket's assignees for as
+/// long as they are in the group (a "live" link, not a copy of the members).
+model TicketGroup {
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId   Int
+  group      Group    @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  groupId    Int
+  assignedAt DateTime @default(now())
+
+  @@id([ticketId, groupId])
+  @@index([groupId])
 }
