@@ -1,9 +1,9 @@
 import { redirect } from 'react-router';
 import type { ActionFunctionArgs } from 'react-router';
 import {
-  assignTicketRequestSchema,
   changeStatusRequestSchema,
   createCommentRequestSchema,
+  setAssigneesRequestSchema,
   updateTicketRequestSchema,
 } from '@stubbi/shared';
 import { ApiRequestError } from '../../../api/client.ts';
@@ -11,9 +11,9 @@ import { toFieldErrors, zodIssuesToDetails } from '../../../api/formErrors.ts';
 import type { FieldErrors } from '../../../api/formErrors.ts';
 import {
   addComment,
-  assignTicket,
   changeTicketStatus,
   deleteTicket,
+  setAssignees,
   updateTicket,
   uploadTicketAttachments,
 } from '../../../api/tickets.ts';
@@ -111,13 +111,13 @@ export async function ticketAction({
       }
 
       case 'assign': {
-        // An empty choice means "nobody": the ticket becomes unassigned.
-        const assigneeId = text(formData, 'assigneeId');
-        const parsed = assignTicketRequestSchema.safeParse({
-          assigneeId: assigneeId === '' ? null : Number(assigneeId),
+        // The complete new list of assignees: one `assigneeId` field per person, in order
+        // (a form field can appear several times). No field at all means "nobody".
+        const parsed = setAssigneesRequestSchema.safeParse({
+          assigneeIds: formData.getAll('assigneeId').map(Number),
         });
         if (!parsed.success) return failureFromDetails(zodIssuesToDetails(parsed.error.issues));
-        await assignTicket(id, parsed.data);
+        await setAssignees(id, parsed.data);
         return success;
       }
 

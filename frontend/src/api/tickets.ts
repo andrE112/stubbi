@@ -1,9 +1,9 @@
 import { pageSchema, ticketDetailSchema, ticketListItemSchema } from '@stubbi/shared';
 import type {
-  AssignTicketRequest,
   ChangeStatusRequest,
   CreateTicketRequest,
   Page,
+  SetAssigneesRequest,
   TicketDetail,
   TicketListItem,
   TicketListQuery,
@@ -85,9 +85,13 @@ export function changeTicketStatus(id: number, data: ChangeStatusRequest): Promi
   return apiFetch(`/tickets/${id}/status`, ticketDetailSchema, sendJson('POST', data));
 }
 
-/** POST /api/tickets/:id/assignee. `assigneeId: null` removes the assignee. */
-export function assignTicket(id: number, data: AssignTicketRequest): Promise<TicketDetail> {
-  return apiFetch(`/tickets/${id}/assignee`, ticketDetailSchema, sendJson('POST', data));
+/**
+ * PUT /api/tickets/:id/assignees with the complete new list of assignees. PUT means
+ * "replace": the list sent is the whole new list, so adding or removing one person sends
+ * everyone who should stay too. An empty list leaves the ticket unassigned.
+ */
+export function setAssignees(id: number, data: SetAssigneesRequest): Promise<TicketDetail> {
+  return apiFetch(`/tickets/${id}/assignees`, ticketDetailSchema, sendJson('PUT', data));
 }
 
 /**

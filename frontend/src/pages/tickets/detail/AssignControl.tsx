@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
 import { useFetcher } from 'react-router';
 import type { TicketDetail, UserOption } from '@stubbi/shared';
 import { Button } from '../../../components/Button/Button.tsx';
@@ -9,77 +11,127 @@ import styles from './AssignControl.module.scss';
 type AssignControlProps = {
   ticket: TicketDetail;
   /** The active Support and Admin users the ticket can be assigned to. */
-  assignees: UserOption[];
+  assignableUsers: UserOption[];
   /** The person looking at the page, for the "Assign to me" button. */
   currentUserId: number;
 };
 
 /**
- * Pick who works on the ticket, or take it yourself. It only exists on the page when
- * the API's `actions.canAssign` says the person may assign.
+ * Who works on the ticket: everyone assigned, each with a button to remove them, a
+ * dropdown to add somebody, and "Assign to me". It only exists on the page when the API's
+ * `actions.canAssign` says the person may assign.
+ *
+ * Every change sends the complete new list (the API replaces the old one with it), so
+ * adding somebody sends everyone already assigned plus the new person.
  */
-export function AssignControl({ ticket, assignees, currentUserId }: AssignControlProps) {
+export function AssignControl({ ticket, assignableUsers, currentUserId }: AssignControlProps) {
   const fetcher = useFetcher<typeof ticketAction>();
   const result = fetcher.data;
   const saving = fetcher.state !== 'idle';
-  const assigneeId = ticket.assignee?.id;
-  const error = result?.generalError ?? result?.fieldErrors.assigneeId;
+  const error = result?.generalError ?? result?.fieldErrors.assigneeIds;
+  // The person chosen in the dropdown, '' while nobody is.
+  const [chosenId, setChosenId] = useState('');
 
-  // The current assignee may have been deactivated since, and is then missing from the
-  // list of active people. They are added back, so the dropdown shows who really has the
-  // ticket instead of silently showing (and on "Assign" choosing) somebody else.
-  const options =
-    ticket.assignee && !assignees.some((person) => person.id === ticket.assignee?.id)
-      ? [...assignees, ticket.assignee]
-      : assignees;
+  const assignees = ticket.assignees;
+  const assigneeIds = assignees.map((person) => person.id);
+  // Only people who aren't assigned yet can be added. (A deactivated assignee is missing
+  // from `assignableUsers`, but still shows below as assigned.)
+  const addable = assignableUsers.filter((person) => !assigneeIds.includes(person.id));
+  // Once work has started somebody stays responsible (the API refuses an empty list), so
+  // the last assignee can't be removed then.
+  const keepsLast = ticket.status !== 'NEW' && assignees.length === 1;
+  const offerAssignToMe = !assigneeIds.includes(currentUserId);
+
+  // Sends the new list to the page's action as one `assigneeId` field per person.
+  function save(ids: number[]) {
+    const formData = new FormData();
+    formData.append('intent', 'assign');
+    for (const id of ids) formData.append('assigneeId', String(id));
+    void fetcher.submit(formData, { method: 'post' });
+  }
+
+  function handleAdd(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (chosenId !== '') save([...assigneeIds, Number(chosenId)]);
+  }
 
   return (
-    <fetcher.Form method="post" className={styles.control} aria-label="Assign ticket">
-      <input type="hidden" name="intent" value="assign" />
-
+    <form className={styles.control} aria-label="Assign ticket" onSubmit={handleAdd}>
       {error && <FormError>{error}</FormError>}
 
-      <div className={styles.row}>
-        {/* `key` makes the dropdown start over with the new assignee after a change. */}
-        <Select
-          key={assigneeId ?? 'none'}
-          id="assign-assignee"
-          name="assigneeId"
-          label="Assignee"
-          defaultValue={assigneeId === undefined ? '' : String(assigneeId)}
-        >
-          {/* Once work has started somebody stays responsible (the API refuses to unassign),
-              so "Unassigned" is only offered while the ticket is new or has nobody yet. */}
-          {(ticket.status === 'NEW' || assigneeId === undefined) && (
-            <option value="">Unassigned</option>
-          )}
-          {options.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.fullName}
-            </option>
-          ))}
-        </Select>
-        <div className={styles.buttons}>
-          <Button type="submit" disabled={saving}>
-            Assign
-          </Button>
-          {assigneeId !== currentUserId && (
-            <Button
-              variant="secondary"
-              disabled={saving}
-              onClick={() =>
-                // Sends the same fields the form would, with yourself picked.
-                void fetcher.submit(
-                  { intent: 'assign', assigneeId: String(currentUserId) },
-                  { method: 'post' },
-                )
-              }
+      <p id="assignees-label" className={styles.heading}>
+        Assignees
+      </p>
+      {assignees.length > 0 ? (
+        <ul aria-labelledby="assignees-label" className={styles.chips}>
+          {assignees.map((person) => (
+            <li
+              key={person.id}
+              className={keepsLast ? `${styles.chip} ${styles.fixed}` : styles.chip}
             >
-              Assign to me
-            </Button>
+              {person.fullName}
+              {!keepsLast && (
+                <button
+                  type="button"
+                  aria-label={`Remove ${person.fullName}`}
+                  title={`Remove ${person.fullName}`}
+                  className={styles.remove}
+                  disabled={saving}
+                  onClick={() => save(assigneeIds.filter((id) => id !== person.id))}
+                >
+                  <span aria-hidden="true">×</span>
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.empty}>Nobody is assigned yet.</p>
+      )}
+      {keepsLast && (
+        <p className={styles.hint}>
+          A ticket that is being worked on needs at least one assignee. Add somebody else to hand it
+          over.
+        </p>
+      )}
+
+      {(addable.length > 0 || offerAssignToMe) && (
+        <div className={styles.row}>
+          {addable.length > 0 && (
+            <>
+              <Select
+                id="assign-assignee"
+                label="Add an assignee"
+                value={chosenId}
+                onChange={(event) => setChosenId(event.currentTarget.value)}
+              >
+                <option value="">Choose a person…</option>
+                {addable.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.fullName}
+                  </option>
+                ))}
+              </Select>
+              <div className={styles.buttons}>
+                <Button type="submit" disabled={saving || chosenId === ''}>
+                  Add
+                </Button>
+              </div>
+            </>
+          )}
+          {offerAssignToMe && (
+            <div className={styles.buttons}>
+              <Button
+                variant="secondary"
+                disabled={saving}
+                onClick={() => save([...assigneeIds, currentUserId])}
+              >
+                Assign to me
+              </Button>
+            </div>
           )}
         </div>
-      </div>
-    </fetcher.Form>
+      )}
+    </form>
   );
 }

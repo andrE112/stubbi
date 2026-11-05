@@ -85,7 +85,10 @@ describe('TicketDetailPage', () => {
       'GET /api/tickets/12': () =>
         Response.json(
           ticketWith(noActions, {
-            assignee: { id: 3, fullName: 'Sam Support' },
+            assignees: [
+              { id: 3, fullName: 'Sam Support' },
+              { id: 1, fullName: 'Ada Admin' },
+            ],
             priority: 'URGENT',
           }),
         ),
@@ -99,7 +102,8 @@ describe('TicketDetailPage', () => {
     const fields = within(document.querySelector('dl') as HTMLElement);
     // Rita is both the requester and the person who created the ticket.
     expect(fields.getAllByText('Rita Requester')).toHaveLength(2);
-    expect(fields.getByText('Sam Support')).toBeTruthy();
+    // Everyone assigned, in the order they were assigned.
+    expect(fields.getByText('Sam Support, Ada Admin')).toBeTruthy();
     expect(fields.getByText('Hardware')).toBeTruthy();
     expect(fields.getByText('Urgent')).toBeTruthy();
     expect(screen.getByText(/The paper is stuck\./)).toBeTruthy();
@@ -177,6 +181,8 @@ describe('TicketDetailPage', () => {
   describe('activity', () => {
     it('writes every event as a sentence, with the comment when there is one', async () => {
       const sam = { id: 3, fullName: 'Sam Support' };
+      const ada = { id: 1, fullName: 'Ada Admin' };
+      const bo = { id: 4, fullName: 'Bo Builder' };
       const events: TicketDetail['events'] = [
         {
           id: 1,
@@ -250,6 +256,30 @@ describe('TicketDetailPage', () => {
           comment: null,
           createdAt: '2026-11-09T10:00:00.000Z',
         },
+        {
+          id: 10,
+          type: 'ASSIGNEES_CHANGED',
+          details: { added: [ada, bo], removed: [] },
+          actor: sam,
+          comment: null,
+          createdAt: '2026-11-09T10:10:00.000Z',
+        },
+        {
+          id: 11,
+          type: 'ASSIGNEES_CHANGED',
+          details: { added: [], removed: [ada, bo, sam] },
+          actor: sam,
+          comment: null,
+          createdAt: '2026-11-09T10:20:00.000Z',
+        },
+        {
+          id: 12,
+          type: 'ASSIGNEES_CHANGED',
+          details: { added: [bo], removed: [ada] },
+          actor: sam,
+          comment: null,
+          createdAt: '2026-11-09T10:30:00.000Z',
+        },
       ];
       await stubApiAs(requesterUser, {
         'GET /api/tickets/12': () => Response.json(ticketWith(noActions, { events })),
@@ -270,6 +300,9 @@ describe('TicketDetailPage', () => {
         'Sam Support changed the status from In progress to Waiting on requester',
         'The system changed the status from Resolved to Closed',
         'Sam Support changed the status from New to Closed (reason: Duplicate)',
+        'Sam Support assigned Ada Admin and Bo Builder',
+        'Sam Support removed Ada Admin, Bo Builder and Sam Support',
+        'Sam Support assigned Bo Builder and removed Ada Admin',
       ]);
       expect(history.getByText(/Which floor are you on\?/)).toBeTruthy();
 
@@ -505,103 +538,167 @@ describe('TicketDetailPage', () => {
   });
 
   describe('assigning', () => {
-    it('lists the Support and Admin users and assigns the chosen one', async () => {
+    const sam = { id: 3, fullName: 'Sam Support' };
+    const ada = { id: 1, fullName: 'Ada Admin' };
+
+    // The lists sent to PUT /assignees so far, oldest first.
+    function sentLists(fetchStub: Awaited<ReturnType<typeof stubApiAs>>) {
+      return callsTo(fetchStub, 'PUT', '/api/tickets/12/assignees').map(([, init]) => bodyOf(init));
+    }
+
+    // The names on the chips of the assign control.
+    function chips() {
+      const list = screen.queryByRole('list', { name: 'Assignees' });
+      return list
+        ? within(list)
+            .getAllByRole('listitem')
+            .map((item) => item.firstChild?.textContent)
+        : [];
+    }
+
+    it('adds the chosen person to the ones already assigned', async () => {
       const fetchStub = await stubApiAs(adminUser, {
-        'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
+        'GET /api/tickets/12': () => Response.json(ticketWith(staffActions, { assignees: [sam] })),
         'GET /api/users/options': assigneeOptions,
         'GET /api/categories': categories,
-        'POST /api/tickets/12/assignee': () => Response.json(ticketWith(staffActions)),
+        'PUT /api/tickets/12/assignees': () =>
+          Response.json(ticketWith(staffActions, { assignees: [sam, ada] })),
       });
       renderTicketPage();
 
-      const select = (await screen.findByLabelText('Assignee')) as HTMLSelectElement;
+      const select = (await screen.findByLabelText('Add an assignee')) as HTMLSelectElement;
       expect(callsTo(fetchStub, 'GET', '/api/users/options')[0][0]).toBe(
         '/api/users/options?role=SUPPORT&role=ADMIN',
       );
+      expect(chips()).toEqual(['Sam Support']);
+      // Only who isn't assigned yet can be added.
       expect(Array.from(select.options).map((option) => option.text)).toEqual([
-        'Unassigned',
+        'Choose a person…',
         'Ada Admin',
-        'Sam Support',
       ]);
-
-      fireEvent.change(select, { target: { value: '3' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
-
-      await waitFor(() =>
-        expect(callsTo(fetchStub, 'POST', '/api/tickets/12/assignee')).toHaveLength(1),
+      expect((screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(
+        true,
       );
-      expect(bodyOf(callsTo(fetchStub, 'POST', '/api/tickets/12/assignee')[0][1])).toEqual({
-        assigneeId: 3,
-      });
+
+      fireEvent.change(select, { target: { value: '1' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+      await waitFor(() => expect(sentLists(fetchStub)).toHaveLength(1));
+      // The complete new list, in order: the API replaces the old one with it.
+      expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [3, 1] });
     });
 
-    it('has an "Assign to me" button, and "Unassigned" removes the assignee', async () => {
+    it('has an "Assign to me" button only for somebody not assigned yet', async () => {
+      let ticket = ticketWith(staffActions, { assignees: [sam] });
       const fetchStub = await stubApiAs(adminUser, {
-        'GET /api/tickets/12': () =>
-          Response.json(ticketWith(staffActions, { assignee: { id: 3, fullName: 'Sam Support' } })),
+        'GET /api/tickets/12': () => Response.json(ticket),
         'GET /api/users/options': assigneeOptions,
         'GET /api/categories': categories,
-        'POST /api/tickets/12/assignee': () => Response.json(ticketWith(staffActions)),
+        'PUT /api/tickets/12/assignees': () => {
+          ticket = ticketWith(staffActions, { assignees: [sam, ada] });
+          return Response.json(ticket);
+        },
       });
       renderTicketPage();
 
       fireEvent.click(await screen.findByRole('button', { name: 'Assign to me' }));
-      await waitFor(() =>
-        expect(callsTo(fetchStub, 'POST', '/api/tickets/12/assignee')).toHaveLength(1),
-      );
+      await waitFor(() => expect(sentLists(fetchStub)).toHaveLength(1));
       // The admin in these tests has the user id 1.
-      expect(bodyOf(callsTo(fetchStub, 'POST', '/api/tickets/12/assignee')[0][1])).toEqual({
-        assigneeId: 1,
-      });
+      expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [3, 1] });
 
-      fireEvent.change(screen.getByLabelText('Assignee'), { target: { value: '' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
-      await waitFor(() =>
-        expect(callsTo(fetchStub, 'POST', '/api/tickets/12/assignee')).toHaveLength(2),
-      );
-      expect(bodyOf(callsTo(fetchStub, 'POST', '/api/tickets/12/assignee')[1][1])).toEqual({
-        assigneeId: null,
+      // The page loads again: Ada is assigned now, so the button is gone, and so is the
+      // dropdown (everybody is assigned).
+      await waitFor(() => expect(chips()).toEqual(['Sam Support', 'Ada Admin']));
+      expect(screen.queryByRole('button', { name: 'Assign to me' })).toBeNull();
+      expect(screen.queryByLabelText('Add an assignee')).toBeNull();
+    });
+
+    it('removes one person and keeps the others', async () => {
+      const fetchStub = await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () =>
+          Response.json(ticketWith(staffActions, { assignees: [sam, ada] })),
+        'GET /api/users/options': assigneeOptions,
+        'GET /api/categories': categories,
+        'PUT /api/tickets/12/assignees': () =>
+          Response.json(ticketWith(staffActions, { assignees: [ada] })),
       });
+      renderTicketPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove Sam Support' }));
+      await waitFor(() => expect(sentLists(fetchStub)).toHaveLength(1));
+      expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [1] });
+    });
+
+    it('can remove the last person while the ticket is new', async () => {
+      let ticket = ticketWith(staffActions, { status: 'NEW', assignees: [sam] });
+      const fetchStub = await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () => Response.json(ticket),
+        'GET /api/users/options': assigneeOptions,
+        'GET /api/categories': categories,
+        'PUT /api/tickets/12/assignees': () => {
+          ticket = ticketWith(staffActions, { status: 'NEW', assignees: [] });
+          return Response.json(ticket);
+        },
+      });
+      renderTicketPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove Sam Support' }));
+      await waitFor(() => expect(sentLists(fetchStub)).toHaveLength(1));
+      expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [] });
+      expect(await screen.findByText('Nobody is assigned yet.')).toBeTruthy();
+    });
+
+    it('does not offer to remove the last person once work has started', async () => {
+      await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () =>
+          Response.json(ticketWith(staffActions, { status: 'IN_PROGRESS', assignees: [sam] })),
+        'GET /api/users/options': assigneeOptions,
+        'GET /api/categories': categories,
+      });
+      renderTicketPage();
+
+      await screen.findByLabelText('Add an assignee');
+      expect(chips()).toEqual(['Sam Support']);
+      expect(screen.queryByRole('button', { name: 'Remove Sam Support' })).toBeNull();
+      expect(screen.getByText(/needs at least one assignee/)).toBeTruthy();
     });
 
     it('keeps showing an assignee who has been deactivated', async () => {
       await stubApiAs(adminUser, {
         'GET /api/tickets/12': () =>
           Response.json(
-            ticketWith(staffActions, {
-              status: 'IN_PROGRESS',
-              assignee: { id: 9, fullName: 'Former Support' },
-            }),
+            ticketWith(staffActions, { assignees: [{ id: 9, fullName: 'Former Support' }, sam] }),
           ),
         'GET /api/users/options': assigneeOptions,
         'GET /api/categories': categories,
       });
       renderTicketPage();
 
-      const select = (await screen.findByLabelText('Assignee')) as HTMLSelectElement;
-      expect(select.value).toBe('9');
-      expect(select.selectedOptions[0]?.text).toBe('Former Support');
+      await screen.findByLabelText('Add an assignee');
+      expect(chips()).toEqual(['Former Support', 'Sam Support']);
+      expect(screen.getByRole('button', { name: 'Remove Former Support' })).toBeTruthy();
     });
 
-    it('does not offer "Unassigned" once work has started', async () => {
+    it('shows a refused change as a message', async () => {
       await stubApiAs(adminUser, {
         'GET /api/tickets/12': () =>
-          Response.json(
-            ticketWith(staffActions, {
-              status: 'IN_PROGRESS',
-              assignee: { id: 3, fullName: 'Sam Support' },
-            }),
-          ),
+          Response.json(ticketWith(staffActions, { assignees: [sam, ada] })),
         'GET /api/users/options': assigneeOptions,
         'GET /api/categories': categories,
+        'PUT /api/tickets/12/assignees': () =>
+          apiError(
+            409,
+            'CONFLICT',
+            'A ticket that is being worked on needs at least one assignee.',
+          ),
       });
       renderTicketPage();
 
-      const select = (await screen.findByLabelText('Assignee')) as HTMLSelectElement;
-      expect(Array.from(select.options).map((option) => option.text)).toEqual([
-        'Ada Admin',
-        'Sam Support',
-      ]);
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove Ada Admin' }));
+      const form = within(screen.getByRole('form', { name: 'Assign ticket' }));
+      expect((await form.findByRole('alert')).textContent).toBe(
+        'A ticket that is being worked on needs at least one assignee.',
+      );
     });
   });
 

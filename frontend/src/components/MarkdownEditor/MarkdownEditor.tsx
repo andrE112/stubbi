@@ -3,6 +3,8 @@ import type { DragEvent, KeyboardEvent, ReactNode } from 'react';
 import { Markdown } from '../Markdown/Markdown.tsx';
 import { applyFormat } from './formatting.ts';
 import type { Format } from './formatting.ts';
+import { findMentionQuery, mentionToken, suggestPeople } from './mentions.ts';
+import type { MentionCandidate, MentionQuery } from './mentions.ts';
 import styles from './MarkdownEditor.module.scss';
 
 type MarkdownEditorProps = {
@@ -18,6 +20,8 @@ type MarkdownEditorProps = {
   onFilesDropped?: (files: File[]) => void;
   /** Shows a paperclip button in the toolbar that calls this (to open the file picker). */
   onAttachClick?: () => void;
+  /** The people who can be @-mentioned. Without them, typing "@" offers nothing. */
+  mentionCandidates?: MentionCandidate[];
 };
 
 // Small drawings for the toolbar buttons, 16×16, in the text colour (currentColor).
@@ -153,6 +157,9 @@ function shortcutFormat(event: KeyboardEvent): Format | null {
  * it while the person types. The textarea keeps its `name`, so the surrounding form still
  * sends it. To empty the editor, the form gives it a new `key`: React then builds a fresh
  * editor with `defaultValue` again.
+ *
+ * Given `mentionCandidates`, typing "@" lists those people under the text box, and picking
+ * one writes a mention of them (mentions.ts).
  */
 export function MarkdownEditor({
   id,
@@ -164,6 +171,7 @@ export function MarkdownEditor({
   error,
   onFilesDropped,
   onAttachClick,
+  mentionCandidates = [],
 }: MarkdownEditorProps) {
   const [text, setText] = useState(defaultValue);
   const [tab, setTab] = useState<'write' | 'preview'>('write');
@@ -174,6 +182,19 @@ export function MarkdownEditor({
   const pendingSelection = useRef<{ start: number; end: number } | null>(null);
   const errorId = `${id}-error`;
 
+  // The "@..." being typed, and which suggestion is highlighted (moved with the arrow keys).
+  const [mention, setMention] = useState<MentionQuery | null>(null);
+  const [highlighted, setHighlighted] = useState(0);
+  // The "@" whose suggestions were closed with Escape: they stay closed until the cursor
+  // leaves that "@word".
+  const dismissedAt = useRef<number | null>(null);
+  const suggestions = mention ? suggestPeople(mentionCandidates, mention.query) : [];
+  const suggesting = tab === 'write' && suggestions.length > 0;
+  // The person Tab or Enter would pick (the first one if the list got shorter).
+  const activePerson: MentionCandidate | undefined = suggestions[highlighted] ?? suggestions[0];
+  const listId = `${id}-mentions`;
+  const optionId = (personId: number) => `${id}-mention-${personId}`;
+
   useLayoutEffect(() => {
     const textarea = textareaRef.current;
     const selection = pendingSelection.current;
@@ -182,6 +203,33 @@ export function MarkdownEditor({
     textarea.focus();
     textarea.setSelectionRange(selection.start, selection.end);
   }, [text]);
+
+  /**
+   * Replaces the characters from `from` up to `to` with `insert`, then selects `start`
+   * up to `end` (counted in the new text). The toolbar and the mentions both use it.
+   */
+  function replaceRange(from: number, to: number, insert: string, start: number, end: number) {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
+    // execCommand('insertText') changes the text the way typing does, so the browser's
+    // own undo and redo (Ctrl+Z, Ctrl+Y) include the change. It is an old browser feature
+    // but the only one that does this; GitHub's editor uses it too. The browser then
+    // reports the new text through onChange, like any typing.
+    textarea.focus();
+    textarea.setSelectionRange(from, to);
+    const inserted =
+      typeof document.execCommand === 'function' &&
+      document.execCommand('insertText', false, insert);
+    if (inserted) {
+      textarea.setSelectionRange(start, end);
+      return;
+    }
+    // Where the browser can't (e.g. in the tests), the text is replaced directly; undo
+    // then doesn't reach this change.
+    pendingSelection.current = { start, end };
+    setText(text.slice(0, from) + insert + text.slice(to));
+  }
 
   function format(kind: Format) {
     const textarea = textareaRef.current;
@@ -203,24 +251,39 @@ export function MarkdownEditor({
     ) {
       tail += 1;
     }
+    replaceRange(
+      from,
+      text.length - tail,
+      next.text.slice(from, next.text.length - tail),
+      next.start,
+      next.end,
+    );
+  }
 
-    // execCommand('insertText') changes the text the way typing does, so the browser's
-    // own undo and redo (Ctrl+Z, Ctrl+Y) include the change. It is an old browser feature
-    // but the only one that does this; GitHub's editor uses it too. The browser then
-    // reports the new text through onChange, like any typing.
-    textarea.focus();
-    textarea.setSelectionRange(from, text.length - tail);
-    const inserted =
-      typeof document.execCommand === 'function' &&
-      document.execCommand('insertText', false, next.text.slice(from, next.text.length - tail));
-    if (inserted) {
-      textarea.setSelectionRange(next.start, next.end);
-      return;
-    }
-    // Where the browser can't (e.g. in the tests), the text is replaced directly; undo
-    // then doesn't reach this change.
-    pendingSelection.current = { start: next.start, end: next.end };
-    setText(next.text);
+  // Looks for an "@word" at the cursor again, after typing or moving the cursor. With a
+  // selection (more than just the cursor), or nobody to mention, there is none.
+  function updateMention(textarea: HTMLTextAreaElement) {
+    const { value, selectionStart, selectionEnd } = textarea;
+    let next =
+      mentionCandidates.length > 0 && selectionStart === selectionEnd
+        ? findMentionQuery(value, selectionStart)
+        : null;
+    // Closed with Escape: stays closed while the cursor is in that same "@word".
+    if (next && next.start === dismissedAt.current) next = null;
+    else dismissedAt.current = null;
+    // The same "@word" as before keeps its highlighted person; a new one starts at the top.
+    if (next?.start === mention?.start && next?.query === mention?.query) return;
+    setMention(next);
+    setHighlighted(0);
+  }
+
+  // Replaces the "@query" with the mention, plus a space to keep writing.
+  function pickMention(person: MentionCandidate) {
+    if (!mention) return;
+    const insert = `${mentionToken(person)} `;
+    const cursor = mention.start + insert.length;
+    replaceRange(mention.start, mention.start + 1 + mention.query.length, insert, cursor, cursor);
+    setMention(null);
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -230,6 +293,30 @@ export function MarkdownEditor({
       event.preventDefault();
       event.currentTarget.form?.requestSubmit();
       return;
+    }
+    // While suggestions show, the arrow keys move through them, Tab or Enter picks the
+    // highlighted person and Escape closes the list. preventDefault() stops the keys'
+    // usual effect (moving the cursor, a line break, leaving the field, closing a dialog).
+    if (suggesting) {
+      const plain = !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        // `%` wraps around: down from the last person goes back to the first.
+        setHighlighted((highlighted + step + suggestions.length) % suggestions.length);
+        return;
+      }
+      if ((event.key === 'Enter' || event.key === 'Tab') && plain) {
+        event.preventDefault();
+        if (activePerson) pickMention(activePerson);
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        dismissedAt.current = mention?.start ?? null;
+        setMention(null);
+        return;
+      }
     }
     const kind = shortcutFormat(event);
     if (kind) {
@@ -346,13 +433,46 @@ export function MarkdownEditor({
           rows={rows}
           placeholder={placeholder}
           value={text}
-          onChange={(event) => setText(event.currentTarget.value)}
+          onChange={(event) => {
+            setText(event.currentTarget.value);
+            updateMention(event.currentTarget);
+          }}
+          // The cursor moved (arrow keys, a click), and may have left the "@word".
+          onSelect={(event) => updateMention(event.currentTarget)}
+          onBlur={() => setMention(null)}
           onKeyDown={handleKeyDown}
           hidden={tab === 'preview'}
           className={styles.textarea}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
+          // Tells screen readers that typing "@" can show a list of people, whether it is
+          // showing, and which person in it is highlighted.
+          aria-autocomplete={mentionCandidates.length > 0 ? 'list' : undefined}
+          aria-expanded={mentionCandidates.length > 0 ? suggesting : undefined}
+          aria-controls={suggesting ? listId : undefined}
+          aria-activedescendant={suggesting && activePerson ? optionId(activePerson.id) : undefined}
         />
+        {suggesting && (
+          <ul id={listId} role="listbox" aria-label="Mention someone" className={styles.mentions}>
+            {suggestions.map((person) => (
+              <li
+                key={person.id}
+                id={optionId(person.id)}
+                role="option"
+                aria-selected={person === activePerson}
+                className={styles.mention}
+                // onMouseDown instead of onClick, with preventDefault(): a click would first
+                // take the focus away from the text box, and the blur close the list.
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  pickMention(person);
+                }}
+              >
+                {person.fullName}
+              </li>
+            ))}
+          </ul>
+        )}
         {tab === 'preview' && (
           <div className={styles.preview} aria-label="Preview" role="region">
             {text.trim() ? (
