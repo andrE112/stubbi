@@ -7,7 +7,7 @@ import { Dialog } from '../../../components/Dialog/Dialog.tsx';
 import { FormActions } from '../../../components/FormActions/FormActions.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
 import { Select } from '../../../components/Select/Select.tsx';
-import { TextArea } from '../../../components/TextArea/TextArea.tsx';
+import { MarkdownEditor } from '../../../components/MarkdownEditor/MarkdownEditor.tsx';
 import { CLOSE_REASON_LABELS, transitionLabel } from '../../../tickets/labels.ts';
 import type { ticketAction } from './ticketAction.ts';
 
@@ -68,7 +68,7 @@ export function StatusChangeDialog({ from, transition, onClose }: StatusChangeDi
           </Select>
         )}
 
-        <TextArea
+        <MarkdownEditor
           id="status-comment"
           name="comment"
           label={transition.commentRequired ? 'Comment' : 'Comment (optional)'}

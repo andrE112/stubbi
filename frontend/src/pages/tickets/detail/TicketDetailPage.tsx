@@ -10,6 +10,7 @@ import { requireUser } from '../../../auth/guards.ts';
 import { Button } from '../../../components/Button/Button.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
 import { TicketPriorityBadge } from '../../../components/TicketPriorityBadge/TicketPriorityBadge.tsx';
+import { Markdown } from '../../../components/Markdown/Markdown.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
 import { formatDate, formatDateTime } from '../../../tickets/format.ts';
 import { CLOSE_REASON_LABELS, transitionLabel } from '../../../tickets/labels.ts';
@@ -180,7 +181,7 @@ export function TicketDetailPage() {
 
       <section aria-labelledby="description-heading">
         <h2 id="description-heading">Description</h2>
-        <p className={styles.description}>{ticket.description}</p>
+        <Markdown text={ticket.description} className={styles.description} />
       </section>
 
       {(ticket.attachments.length > 0 || actions.canAttachToTicket) && (

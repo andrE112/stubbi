@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useActionData, useLoaderData, useNavigation, useSubmit } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
@@ -8,11 +8,11 @@ import { listCategories } from '../../../api/categories.ts';
 import { listUserOptions } from '../../../api/users.ts';
 import { requireUser } from '../../../auth/guards.ts';
 import { Button } from '../../../components/Button/Button.tsx';
-import { FileInput } from '../../../components/FileInput/FileInput.tsx';
+import { FileInput, addFiles } from '../../../components/FileInput/FileInput.tsx';
+import { MarkdownEditor } from '../../../components/MarkdownEditor/MarkdownEditor.tsx';
 import { FormActions } from '../../../components/FormActions/FormActions.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
 import { Select } from '../../../components/Select/Select.tsx';
-import { TextArea } from '../../../components/TextArea/TextArea.tsx';
 import { TextField } from '../../../components/TextField/TextField.tsx';
 import { PRIORITY_LABELS } from '../../../tickets/labels.ts';
 import type { newTicketAction } from './newTicketAction.ts';
@@ -47,6 +47,8 @@ export function NewTicketPage() {
   const navigation = useNavigation();
   const saving = navigation.state !== 'idle';
   const [files, setFiles] = useState<File[]>([]);
+  // The file picker's <input>, so the editor's paperclip button can open its dialog.
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const submit = useSubmit();
 
   // The files live in React state (see FileInput), so the form is sent from here with
@@ -94,13 +96,15 @@ export function NewTicketPage() {
           placeholder="A short summary of the problem"
           error={result?.fieldErrors.title}
         />
-        <TextArea
+        <MarkdownEditor
           id="ticket-description"
           name="description"
           label="Description"
           rows={8}
           placeholder="What happened? What did you expect?"
           error={result?.fieldErrors.description}
+          onFilesDropped={(dropped) => setFiles((chosen) => addFiles(chosen, dropped))}
+          onAttachClick={() => fileInputRef.current?.click()}
         />
         <Select
           id="ticket-category"
@@ -136,6 +140,7 @@ export function NewTicketPage() {
           files={files}
           onChange={setFiles}
           error={result?.fieldErrors.files}
+          inputRef={fileInputRef}
         />
 
         <FormActions>
