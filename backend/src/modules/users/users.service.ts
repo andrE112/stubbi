@@ -19,6 +19,7 @@ import { generateTemporaryPassword, hashPassword } from '../../lib/password.ts';
 import { isUniqueConstraintError } from '../../lib/prisma-errors.ts';
 import { escapeLikePattern } from '../../lib/search.ts';
 import { revokeAllTokensForUser } from '../../lib/tokens.ts';
+import { recordMembershipChange } from '../groups/groups.service.ts';
 import type { Prisma, User as DbUser } from '../../generated/prisma/client.ts';
 
 const EMAIL_TAKEN = 'A user with this email address already exists.';
@@ -135,7 +136,8 @@ const EDITABLE_FIELDS = ['email', 'fullName', 'role', 'isActive'] as const;
  * - the last active admin can't be demoted or deactivated.
  *
  * Changing the role or deactivating ends the user's sessions, because the old role would
- * otherwise stay valid for as long as their refresh token lives.
+ * otherwise stay valid for as long as their refresh token lives. Becoming a requester also
+ * removes the user from every group (F-20).
  */
 export async function updateUser(
   actorId: number,
@@ -172,16 +174,36 @@ export async function updateUser(
     }
   }
 
+  // Only Support and Admin users can be in groups (F-20). Someone who becomes a requester
+  // leaves all their groups and their open requests to join one are dropped. A deactivated
+  // user stays in their groups; they just can't be added to new ones.
+  const leavesGroups = roleChanges && input.role === 'REQUESTER';
+
   let updated: DbUser;
+  let leftGroupIds: number[] = [];
   try {
-    updated = await prisma.user.update({
-      where: { id },
-      data: {
-        email: input.email,
-        fullName: input.fullName,
-        role: input.role,
-        isActive: input.isActive,
-      },
+    // One transaction: the new role and the groups it no longer allows are saved together.
+    updated = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { id },
+        data: {
+          email: input.email,
+          fullName: input.fullName,
+          role: input.role,
+          isActive: input.isActive,
+        },
+      });
+      if (leavesGroups) {
+        const memberships = await tx.groupMember.findMany({
+          where: { userId: id },
+          select: { groupId: true },
+          orderBy: { groupId: 'asc' },
+        });
+        leftGroupIds = memberships.map((membership) => membership.groupId);
+        await tx.groupMember.deleteMany({ where: { userId: id } });
+        await tx.groupJoinRequest.deleteMany({ where: { userId: id } });
+      }
+      return user;
     });
   } catch (err: unknown) {
     if (isUniqueConstraintError(err)) throw new ConflictError(EMAIL_TAKEN);
@@ -209,6 +231,10 @@ export async function updateUser(
   }
   if (reactivates) {
     await recordAudit({ actorId, action: 'USER_REACTIVATED', entityType: 'User', entityId: id });
+  }
+  // Every member removed from a group is written down, whoever caused it (F-20).
+  for (const groupId of leftGroupIds) {
+    await recordMembershipChange(actorId, groupId, id, 'roleChanged');
   }
 
   return toUser(updated);

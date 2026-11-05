@@ -153,6 +153,7 @@ stubbi/
 │           ├── auth/         # auth.routes.ts, auth.service.ts, auth.test.ts
 │           ├── users/
 │           ├── categories/
+│           ├── groups/       # + groups.policy.ts (who may do what with a group)
 │           ├── tickets/      # + tickets.policy.ts, ticket-status.ts (state machine), comments
 │           ├── attachments/  # downloads (uploads arrive through tickets/)
 │           ├── notifications/
@@ -209,7 +210,7 @@ flowchart TB
     auth & users & categories & groups & tickets & attachments & sla & notifications & reports --> prisma
 ```
 
-Comments and uploads live in the `tickets` module, because every rule about them depends on the ticket (who may see it, its status); `lib/uploads.ts` holds the file handling they share. Only the download has its own `attachments` module. Solid arrows are service calls. Dotted arrows are **events** on an in-process `EventEmitter`: `tickets` emits `ticket.assigned`, `notifications` reacts. That way `tickets` doesn't need to know that notifications exist.
+Comments and uploads live in the `tickets` module, because every rule about them depends on the ticket (who may see it, its status); `lib/uploads.ts` holds the file handling they share. Only the download has its own `attachments` module. `groups` holds the group rules (`groups.policy.ts`, pure functions like the ticket rules); the tickets module reads a ticket's groups and their members straight from the database, and `users` calls `groups` to write the audit entries when someone whose role becomes Requester leaves their groups. Solid arrows are service calls. Dotted arrows are **events** on an in-process `EventEmitter`: `tickets` emits `ticket.assigned`, `notifications` reacts. That way `tickets` doesn't need to know that notifications exist.
 
 ### 5.2 Request lifecycle
 
