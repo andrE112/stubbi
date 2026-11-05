@@ -381,7 +381,7 @@ export function TicketsPage() {
           'Priority',
           'Category',
           'Requester',
-          'Assignee',
+          'Assignees',
           'Updated',
         ]}
         isEmpty={tickets.items.length === 0}
