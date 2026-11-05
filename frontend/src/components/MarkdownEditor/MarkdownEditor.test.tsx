@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { makeFile } from '../../test/ticketFixtures.ts';
 import { MarkdownEditor } from './MarkdownEditor.tsx';
 
@@ -205,6 +205,186 @@ describe('MarkdownEditor', () => {
     expect(fireEvent.drop(box, { dataTransfer: { types: ['Files'], files } })).toBe(false);
     expect(textBox().value).toBe('Long note');
     expect(screen.queryByText(/Drop files here/)).toBeNull();
+  });
+
+  describe('@-mentions', () => {
+    const people = [
+      { id: 2, fullName: 'Rita Requester' },
+      { id: 3, fullName: 'Sam Support' },
+      { id: 4, fullName: 'Bo Builder' },
+    ];
+
+    function renderWithPeople() {
+      render(<MarkdownEditor id="body" name="body" label="Comment" mentionCandidates={people} />);
+    }
+
+    // Typing: the test browser puts the cursor at the end of the new text, like typing does.
+    function type(value: string) {
+      fireEvent.change(textBox(), { target: { value } });
+    }
+
+    // The names in the suggestion list, or null when it isn't showing.
+    function suggested() {
+      const list = screen.queryByRole('listbox', { name: 'Mention someone' });
+      return list
+        ? within(list)
+            .getAllByRole('option')
+            .map((option) => option.textContent)
+        : null;
+    }
+
+    it('opens on "@" and filters by the start of any word of the name', () => {
+      renderWithPeople();
+      expect(textBox().getAttribute('aria-expanded')).toBe('false');
+
+      type('@');
+      expect(suggested()).toEqual(['Rita Requester', 'Sam Support', 'Bo Builder']);
+      expect(textBox().getAttribute('aria-expanded')).toBe('true');
+      expect(textBox().getAttribute('aria-controls')).toBe(
+        screen.getByRole('listbox', { name: 'Mention someone' }).id,
+      );
+      // The first person is highlighted, and the text box tells screen readers so.
+      const first = screen.getByRole('option', { name: 'Rita Requester' });
+      expect(first.getAttribute('aria-selected')).toBe('true');
+      expect(textBox().getAttribute('aria-activedescendant')).toBe(first.id);
+
+      type('Hi @su');
+      expect(suggested()).toEqual(['Sam Support']);
+      type('Hi @BUI');
+      expect(suggested()).toEqual(['Bo Builder']);
+      // Spaces are part of the search, so a full name works too.
+      type('Hi @Sam Su');
+      expect(suggested()).toEqual(['Sam Support']);
+      // Nobody fits: the list closes.
+      type('Hi @upport');
+      expect(suggested()).toBeNull();
+      type('Hi @Sam thanks');
+      expect(suggested()).toBeNull();
+    });
+
+    it('picks the highlighted person with the arrow keys and Tab', () => {
+      renderWithPeople();
+      type('Ask @');
+      fireEvent.keyDown(textBox(), { key: 'ArrowDown' });
+      fireEvent.keyDown(textBox(), { key: 'ArrowDown' });
+      fireEvent.keyDown(textBox(), { key: 'ArrowUp' });
+      expect(
+        screen.getByRole('option', { name: 'Sam Support' }).getAttribute('aria-selected'),
+      ).toBe('true');
+
+      fireEvent.keyDown(textBox(), { key: 'Tab' });
+
+      expect(textBox().value).toBe('Ask [@Sam Support](mention:3) ');
+      // The cursor is after the space, ready to keep writing; the list is closed.
+      expect(textBox().selectionStart).toBe(textBox().value.length);
+      expect(suggested()).toBeNull();
+    });
+
+    it('makes a line break with Enter right after a bare "@", unless a person was chosen', () => {
+      renderWithPeople();
+      type('Ask @');
+      // Not handled by the editor: the browser would make its usual line break.
+      expect(fireEvent.keyDown(textBox(), { key: 'Enter' })).toBe(true);
+      expect(textBox().value).toBe('Ask @');
+
+      fireEvent.keyDown(textBox(), { key: 'ArrowDown' });
+      expect(fireEvent.keyDown(textBox(), { key: 'Enter' })).toBe(false);
+      expect(textBox().value).toBe('Ask [@Sam Support](mention:3) ');
+    });
+
+    it('picks with Enter, or with a click that leaves the focus in the text box', () => {
+      renderWithPeople();
+      type('@bo');
+      fireEvent.keyDown(textBox(), { key: 'Enter' });
+      expect(textBox().value).toBe('[@Bo Builder](mention:4) ');
+
+      type('[@Bo Builder](mention:4) and @r');
+      // fireEvent returns false when the handler called preventDefault().
+      expect(fireEvent.mouseDown(screen.getByRole('option', { name: 'Rita Requester' }))).toBe(
+        false,
+      );
+      // The mouse button goes up again (React remembers a pressed button between tests).
+      fireEvent.mouseUp(textBox());
+      expect(textBox().value).toBe('[@Bo Builder](mention:4) and [@Rita Requester](mention:2) ');
+    });
+
+    it('inserts the mention through the browser, so Ctrl+Z can undo it', () => {
+      // The same stand-in for execCommand as in the toolbar test above.
+      const execCommand = vi.fn((_command: string, _ui: boolean, value: string) => {
+        const box = textBox();
+        box.setRangeText(value, box.selectionStart, box.selectionEnd, 'end');
+        fireEvent.change(box, { target: { value: box.value } });
+        return true;
+      });
+      Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
+      try {
+        renderWithPeople();
+        type('Hi @sa');
+        fireEvent.keyDown(textBox(), { key: 'Enter' });
+
+        // Only "@sa" was replaced.
+        expect(execCommand).toHaveBeenCalledWith('insertText', false, '[@Sam Support](mention:3) ');
+        expect(textBox().value).toBe('Hi [@Sam Support](mention:3) ');
+        expect(suggested()).toBeNull();
+      } finally {
+        // @ts-expect-error -- removes the stand-in again; jsdom has no execCommand of its own.
+        delete document.execCommand;
+      }
+    });
+
+    it('closes on Escape, when leaving the text box, and when the cursor leaves the "@word"', () => {
+      renderWithPeople();
+      textBox().focus();
+      type('@');
+      fireEvent.keyDown(textBox(), { key: 'Escape' });
+      expect(suggested()).toBeNull();
+      // Typing on in the same "@word" doesn't bring it back.
+      type('@s');
+      expect(suggested()).toBeNull();
+      // A new "@" does.
+      type('@s @');
+      expect(suggested()).toHaveLength(3);
+
+      // A real blur, outside fireEvent, so act() makes React handle it right away.
+      act(() => textBox().blur());
+      expect(suggested()).toBeNull();
+
+      textBox().focus();
+      type('Hi @sa');
+      expect(suggested()).toEqual(['Sam Support']);
+      textBox().setSelectionRange(1, 1);
+      // React notices the moved cursor when a key is let go (or the mouse button).
+      fireEvent.keyUp(textBox(), { key: 'ArrowLeft' });
+      expect(suggested()).toBeNull();
+    });
+
+    it('still sends the form with Ctrl+Enter while suggestions show', () => {
+      const onSubmit = vi.fn((event: SubmitEvent) => event.preventDefault());
+      render(
+        <form onSubmit={(event) => onSubmit(event.nativeEvent as SubmitEvent)}>
+          <MarkdownEditor id="body" name="body" label="Comment" mentionCandidates={people} />
+        </form>,
+      );
+      type('@');
+      fireEvent.keyDown(textBox(), { key: 'Enter', ctrlKey: true });
+      expect(onSubmit).toHaveBeenCalledOnce();
+      expect(textBox().value).toBe('@');
+    });
+
+    it('offers nobody without candidates, or after a letter like in an email address', () => {
+      render(<MarkdownEditor id="body" name="body" label="Comment" />);
+      type('@');
+      expect(suggested()).toBeNull();
+      expect(textBox().hasAttribute('aria-autocomplete')).toBe(false);
+      cleanup();
+
+      renderWithPeople();
+      type('mail@');
+      expect(suggested()).toBeNull();
+      // A line break counts as a space.
+      type('Hi\n@');
+      expect(suggested()).toHaveLength(3);
+    });
   });
 
   it('shows an error under the box', () => {

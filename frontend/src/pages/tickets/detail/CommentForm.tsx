@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useFetcher } from 'react-router';
+import type { Person } from '@stubbi/shared';
 import { Button } from '../../../components/Button/Button.tsx';
 import { FileInput, addFiles } from '../../../components/FileInput/FileInput.tsx';
 import { FormActions } from '../../../components/FormActions/FormActions.tsx';
@@ -16,6 +17,10 @@ type CommentFormProps = {
   canAddInternalNote: boolean;
   /** The requester answering a "Waiting on requester" ticket: their reply reopens it. */
   replyReopens: boolean;
+  /** The people who can be @-mentioned (tickets/participants.ts). */
+  participants: Person[];
+  /** The ticket's requester, who can't be mentioned in an internal note they won't see. */
+  requesterId: number;
 };
 
 /**
@@ -23,7 +28,13 @@ type CommentFormProps = {
  * Like the dialogs it posts to the page's action (ticketAction.ts, intent "comment"),
  * which sends it to the API; afterwards the page loads again and the comment appears.
  */
-export function CommentForm({ canComment, canAddInternalNote, replyReopens }: CommentFormProps) {
+export function CommentForm({
+  canComment,
+  canAddInternalNote,
+  replyReopens,
+  participants,
+  requesterId,
+}: CommentFormProps) {
   const fetcher = useFetcher<typeof ticketAction>();
   const result = fetcher.data;
   const saving = fetcher.state !== 'idle';
@@ -35,6 +46,10 @@ export function CommentForm({ canComment, canAddInternalNote, replyReopens }: Co
   // Somebody who may only write internal notes never gets to choose.
   const [internalChecked, setInternalChecked] = useState(false);
   const isInternal = canComment ? internalChecked : true;
+  // The requester can't read an internal note, so mentioning them there makes no sense.
+  const mentionCandidates = isInternal
+    ? participants.filter((person) => person.id !== requesterId)
+    : participants;
 
   // After a successful comment the form starts over, ready for the next one.
   // The text, the files and the checkbox are React state. They are set back while
@@ -92,6 +107,7 @@ export function CommentForm({ canComment, canAddInternalNote, replyReopens }: Co
           error={result?.fieldErrors.body}
           onFilesDropped={(dropped) => setFiles((chosen) => addFiles(chosen, dropped))}
           onAttachClick={() => fileInputRef.current?.click()}
+          mentionCandidates={mentionCandidates}
         />
 
         {canComment && canAddInternalNote && (

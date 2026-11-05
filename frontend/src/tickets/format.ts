@@ -1,3 +1,5 @@
+import type { Person } from '@stubbi/shared';
+
 // Dates as the API sends them are ISO strings ("2026-11-03T09:30:00.000Z").
 // These show them in the reader's own language and time zone.
 
@@ -15,4 +17,11 @@ export function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   // Number(...) drops a trailing ".0": "10 MB" instead of "10.0 MB".
   return `${Number((bytes / (1024 * 1024)).toFixed(1))} MB`;
+}
+
+/** The people working on a ticket, "Ada Admin, Sam Support", or "Unassigned" for nobody. */
+export function formatAssignees(assignees: Person[]): string {
+  return assignees.length > 0
+    ? assignees.map((person) => person.fullName).join(', ')
+    : 'Unassigned';
 }

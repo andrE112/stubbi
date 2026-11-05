@@ -86,6 +86,25 @@ describe('Markdown', () => {
     expect(page.textContent).toContain('click');
   });
 
+  it('shows a mention as a highlighted name, not as a link', () => {
+    const page = renderMarkdown('Thanks [@Sam Support](mention:3)!');
+    const chip = screen.getByText('@Sam Support');
+    expect(chip.tagName).toBe('SPAN');
+    expect(chip.className).toContain('mention');
+    expect(page.querySelectorAll('a')).toHaveLength(0);
+  });
+
+  it('only treats "mention:" with a number as a mention', () => {
+    const page = renderMarkdown(
+      '[x](mention:abc) [y](mention:3x) [z](mention:javascript:alert(1)) [@Ada](mention:1)',
+    );
+    // The broken ones are plain text: no chip, and no link either.
+    expect(page.querySelectorAll('a')).toHaveLength(0);
+    expect(screen.getByText('@Ada').tagName).toBe('SPAN');
+    expect(page.querySelectorAll('span')).toHaveLength(1);
+    expect(page.textContent).toContain('x');
+  });
+
   it('does not load images from other websites, but keeps their description', () => {
     const page = renderMarkdown('![screenshot of the error](https://tracker.example/pixel.png)');
     expect(page.querySelector('img')).toBeNull();

@@ -20,7 +20,7 @@ import { Table } from '../../../components/Table/Table.tsx';
 import { TextField } from '../../../components/TextField/TextField.tsx';
 import { TicketPriorityBadge } from '../../../components/TicketPriorityBadge/TicketPriorityBadge.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
-import { formatDate } from '../../../tickets/format.ts';
+import { formatAssignees, formatDate } from '../../../tickets/format.ts';
 import { PRIORITY_LABELS, STATUS_LABELS } from '../../../tickets/labels.ts';
 import styles from './TicketsPage.module.scss';
 
@@ -381,7 +381,7 @@ export function TicketsPage() {
           'Priority',
           'Category',
           'Requester',
-          'Assignee',
+          'Assignees',
           'Updated',
         ]}
         isEmpty={tickets.items.length === 0}
@@ -401,7 +401,7 @@ export function TicketsPage() {
             </td>
             <td>{ticket.category.name}</td>
             <td>{ticket.requester.fullName}</td>
-            <td>{ticket.assignee ? ticket.assignee.fullName : 'Unassigned'}</td>
+            <td>{formatAssignees(ticket.assignees)}</td>
             <td>{formatDate(ticket.updatedAt)}</td>
           </tr>
         ))}

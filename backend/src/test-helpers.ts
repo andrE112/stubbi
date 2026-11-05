@@ -181,7 +181,7 @@ export async function cleanUpTestData() {
       { id: { in: createdTicketIds } },
       { requesterId: { in: createdUserIds } },
       { createdById: { in: createdUserIds } },
-      { assigneeId: { in: createdUserIds } },
+      { assignees: { some: { userId: { in: createdUserIds } } } },
       { categoryId: { in: createdCategoryIds } },
     ],
   };

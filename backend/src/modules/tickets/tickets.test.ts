@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  MAX_ASSIGNEES,
   pageSchema,
   ticketDetailSchema,
   ticketListItemSchema,
@@ -97,6 +98,11 @@ function setStatus(user: TestUser, id: number, body: Record<string, unknown>) {
   return call(user, 'POST', `/api/tickets/${id}/status`, body);
 }
 
+/** Replaces the ticket's assignees with the given users. */
+function setAssignees(user: TestUser, id: number, assigneeIds: number[]) {
+  return call(user, 'PUT', `/api/tickets/${id}/assignees`, { assigneeIds });
+}
+
 /** Moves a ticket along a path of statuses, as the people the lifecycle allows. */
 async function moveTo(ticketId: number, status: TicketStatus) {
   const steps: Record<string, () => Promise<unknown>> = {
@@ -126,7 +132,7 @@ describe('access control', () => {
       ['GET', '/api/tickets/1'],
       ['PATCH', '/api/tickets/1'],
       ['POST', '/api/tickets/1/status'],
-      ['POST', '/api/tickets/1/assignee'],
+      ['PUT', '/api/tickets/1/assignees'],
       ['DELETE', '/api/tickets/1'],
       ['GET', '/api/users/options'],
     ] as const) {
@@ -165,7 +171,7 @@ describe('access control', () => {
       'NOT_FOUND',
     );
     expectApiError(
-      await call(otherRequester, 'POST', `/api/tickets/${id}/assignee`, { assigneeId: null }),
+      await call(otherRequester, 'PUT', `/api/tickets/${id}/assignees`, { assigneeIds: [] }),
       404,
       'NOT_FOUND',
     );
@@ -196,7 +202,7 @@ describe('POST /api/tickets', () => {
     expect(ticket.priority).toBe('MEDIUM');
     expect(ticket.requester).toEqual({ id: requester.id, fullName: 'Rita Requester' });
     expect(ticket.createdBy.id).toBe(requester.id);
-    expect(ticket.assignee).toBeNull();
+    expect(ticket.assignees).toEqual([]);
     expect(ticket.closedAt).toBeNull();
     expect(ticket.events).toHaveLength(1);
     expect(ticket.events[0]).toMatchObject({
@@ -326,11 +332,11 @@ describe('GET /api/tickets', () => {
     await make('urgent', otherRequester, { title: `${tag} charlie_x`, priority: 'URGENT' });
     await make('medium', requester, { title: `${tag} delta`, priority: 'MEDIUM' });
 
-    // alpha is being worked on by Support, bravo is assigned to otherSupport while NEW.
+    // alpha is being worked on by Support, who then adds otherSupport to it.
+    // bravo is assigned to otherSupport and the admin while it is still NEW.
     await setStatus(support, tickets.low!.id, { status: 'IN_PROGRESS' });
-    await call(support, 'POST', `/api/tickets/${tickets.high!.id}/assignee`, {
-      assigneeId: otherSupport.id,
-    });
+    expectTicket(await setAssignees(support, tickets.low!.id, [support.id, otherSupport.id]));
+    expectTicket(await setAssignees(support, tickets.high!.id, [otherSupport.id, admin.id]));
   });
 
   /** Lists tickets of this describe block as `user`; `query` is appended to the URL. */
@@ -361,15 +367,19 @@ describe('GET /api/tickets', () => {
     expect(titlesOf(await list(admin))).toEqual(all);
   });
 
-  it('returns list items with category, requester and assignee', async () => {
+  it('returns list items with category, requester and assignees', async () => {
     const page = await list(support, '&status=IN_PROGRESS');
     expect(page.items).toHaveLength(1);
     expect(page.items[0]).toMatchObject({
       id: tickets.low!.id,
       category: { id: listCategoryId },
       requester: { id: requester.id },
-      assignee: { id: support.id },
     });
+    // In the order they were assigned, with nothing but id and name.
+    expect(page.items[0]!.assignees).toEqual([
+      { id: support.id, fullName: 'Sam Support' },
+      { id: otherSupport.id, fullName: 'Sue Support' },
+    ]);
   });
 
   it('filters by status, priority and category (one or several values)', async () => {
@@ -388,13 +398,19 @@ describe('GET /api/tickets', () => {
     ).toBe(4);
   });
 
-  it('filters by assignee: me, none or a user', async () => {
+  it('filters by assignee: me, none or a user, among several assignees', async () => {
     expect(titlesOf(await list(support, '&assignee=me'))).toEqual(['alpha']);
-    expect(titlesOf(await list(otherSupport, '&assignee=me'))).toEqual(['Bravo 50% done']);
+    expect(titlesOf(await list(admin, '&assignee=me'))).toEqual(['Bravo 50% done']);
+    // otherSupport is one of two assignees on both tickets.
+    expect(titlesOf(await list(otherSupport, '&assignee=me'))).toEqual(['Bravo 50% done', 'alpha']);
     expect(titlesOf(await list(support, '&assignee=none'))).toEqual(['charlie_x', 'delta']);
     expect(titlesOf(await list(support, `&assignee=${otherSupport.id}`))).toEqual([
       'Bravo 50% done',
+      'alpha',
     ]);
+    expect(titlesOf(await list(support, `&assignee=${admin.id}`))).toEqual(['Bravo 50% done']);
+    // Every ticket appears once, however many assignees it has.
+    expect((await list(support)).total).toBe(4);
   });
 
   it('filters by creation day, both days included', async () => {
@@ -533,11 +549,11 @@ describe('POST /api/tickets/:id/status', () => {
     // NEW -> IN_PROGRESS: no comment needed; the person starting becomes the assignee.
     const started = expectTicket(await setStatus(support, id, { status: 'IN_PROGRESS' }));
     expect(started.status).toBe('IN_PROGRESS');
-    expect(started.assignee).toEqual({ id: support.id, fullName: 'Sam Support' });
+    expect(started.assignees).toEqual([{ id: support.id, fullName: 'Sam Support' }]);
     expect(started.events.map((event) => event.type)).toEqual([
       'CREATED',
       'STATUS_CHANGED',
-      'ASSIGNED',
+      'ASSIGNEES_CHANGED',
     ]);
     expect(started.events[1]).toMatchObject({
       details: { from: 'NEW', to: 'IN_PROGRESS', closeReason: null },
@@ -545,7 +561,8 @@ describe('POST /api/tickets/:id/status', () => {
       comment: null,
     });
     expect(started.events[2]).toMatchObject({
-      details: { from: null, to: { id: support.id, fullName: 'Sam Support' } },
+      actor: { id: support.id },
+      details: { added: [{ id: support.id, fullName: 'Sam Support' }], removed: [] },
     });
 
     // IN_PROGRESS -> WAITING_ON_REQUESTER needs a comment.
@@ -564,7 +581,7 @@ describe('POST /api/tickets/:id/status', () => {
       await setStatus(support, id, { status: 'IN_PROGRESS', comment: 'Thanks, got it.' }),
     );
     expect(again.status).toBe('IN_PROGRESS');
-    expect(again.assignee?.id).toBe(support.id);
+    expect(again.assignees.map((person) => person.id)).toEqual([support.id]);
 
     // -> RESOLVED needs a comment and sets resolvedAt.
     const resolved = expectTicket(
@@ -645,14 +662,19 @@ describe('POST /api/tickets/:id/status', () => {
     }
   });
 
-  it('does not assign the actor when starting a ticket that already has an assignee', async () => {
+  it('does not assign the actor when starting a ticket that already has assignees', async () => {
     const ticket = await createTicket(requester);
-    await call(support, 'POST', `/api/tickets/${ticket.id}/assignee`, {
-      assigneeId: otherSupport.id,
-    });
+    expectTicket(await setAssignees(support, ticket.id, [otherSupport.id, support.id]));
     const started = expectTicket(await setStatus(admin, ticket.id, { status: 'IN_PROGRESS' }));
-    expect(started.assignee?.id).toBe(otherSupport.id);
-    expect(started.events.filter((event) => event.type === 'ASSIGNED')).toHaveLength(1);
+    expect(started.assignees.map((person) => person.id).sort()).toEqual(
+      [otherSupport.id, support.id].sort(),
+    );
+    // Only the assignment made before the start; the history shows who started it.
+    expect(started.events.filter((event) => event.type === 'ASSIGNEES_CHANGED')).toHaveLength(1);
+    expect(started.events.at(-1)).toMatchObject({
+      type: 'STATUS_CHANGED',
+      actor: { id: admin.id },
+    });
   });
 
   it('answers 400 when a required comment or close reason is missing', async () => {
@@ -756,13 +778,7 @@ describe('POST /api/tickets/:id/status', () => {
       409,
       'CONFLICT',
     );
-    expectApiError(
-      await call(support, 'POST', `/api/tickets/${ticket.id}/assignee`, {
-        assigneeId: otherSupport.id,
-      }),
-      409,
-      'CONFLICT',
-    );
+    expectApiError(await setAssignees(support, ticket.id, [otherSupport.id]), 409, 'CONFLICT');
     expectApiError(
       await call(requester, 'PATCH', `/api/tickets/${ticket.id}`, { title: 'Requester too late' }),
       409,
@@ -783,88 +799,225 @@ describe('POST /api/tickets/:id/status', () => {
 
     const final = expectTicket(await call(admin, 'GET', `/api/tickets/${ticket.id}`));
     expect(final.status).toBe('IN_PROGRESS');
-    expect(final.assignee?.id).toBe(winner.id);
+    expect(final.assignees.map((person) => person.id)).toEqual([winner.id]);
     // Only the winner's changes were saved: one status change, one assignment.
     expect(final.events.map((event) => event.type)).toEqual([
       'CREATED',
       'STATUS_CHANGED',
-      'ASSIGNED',
+      'ASSIGNEES_CHANGED',
     ]);
   });
 });
 
 // ---------------------------------------------------------------------------
 
-describe('POST /api/tickets/:id/assignee', () => {
-  const assign = (user: TestUser, id: number, assigneeId: number | null) =>
-    call(user, 'POST', `/api/tickets/${id}/assignee`, { assigneeId });
+describe('PUT /api/tickets/:id/assignees', () => {
+  const sam = () => ({ id: support.id, fullName: 'Sam Support' });
+  const sue = () => ({ id: otherSupport.id, fullName: 'Sue Support' });
+  const ada = () => ({ id: admin.id, fullName: 'Ada Admin' });
 
-  it('lets Support and Admin assign and reassign a ticket', async () => {
+  /** The ids of the assignees, in the order the API returns them. */
+  const idsOf = (ticket: TicketDetail) => ticket.assignees.map((person) => person.id);
+
+  it('lets Support and Admin assign several people at once, with one history entry', async () => {
     const ticket = await createTicket(requester);
 
-    const first = expectTicket(await assign(support, ticket.id, otherSupport.id));
-    expect(first.assignee).toEqual({ id: otherSupport.id, fullName: 'Sue Support' });
-    expect(first.events.at(-1)).toMatchObject({
-      type: 'ASSIGNED',
+    const assigned = expectTicket(await setAssignees(support, ticket.id, [admin.id, support.id]));
+    // Assigned in the same request, so the user id decides the order.
+    expect(assigned.assignees).toEqual([sam(), ada()].sort((a, b) => a.id - b.id));
+    expect(assigned.events).toHaveLength(2);
+    // The entry lists the people in the order of the request.
+    expect(assigned.events.at(-1)).toMatchObject({
+      type: 'ASSIGNEES_CHANGED',
       actor: { id: support.id },
-      details: { from: null, to: { id: otherSupport.id, fullName: 'Sue Support' } },
-    });
-
-    // An admin can be assigned too, and the history keeps the previous person's name.
-    const second = expectTicket(await assign(admin, ticket.id, admin.id));
-    expect(second.events.at(-1)?.details).toEqual({
-      from: { id: otherSupport.id, fullName: 'Sue Support' },
-      to: { id: admin.id, fullName: 'Ada Admin' },
+      details: { added: [ada(), sam()], removed: [] },
     });
   });
 
-  it('treats assigning the same person again as a no-op', async () => {
+  it('adds and removes people in one entry, and keeps when the others were assigned', async () => {
     const ticket = await createTicket(requester);
-    await assign(support, ticket.id, support.id);
-    const again = expectTicket(await assign(admin, ticket.id, support.id));
-    expect(again.events.filter((event) => event.type === 'ASSIGNED')).toHaveLength(1);
+    expectTicket(await setAssignees(support, ticket.id, [support.id]));
+    const before = await prisma.ticketAssignee.findUniqueOrThrow({
+      where: { ticketId_userId: { ticketId: ticket.id, userId: support.id } },
+    });
 
-    // So is removing an assignee from a ticket that has none.
-    const unassigned = await createTicket(requester);
-    const same = expectTicket(await assign(support, unassigned.id, null));
-    expect(same.events).toHaveLength(1);
+    // Sue and Ada join; Sam stays.
+    const grown = expectTicket(
+      await setAssignees(admin, ticket.id, [otherSupport.id, support.id, admin.id]),
+    );
+    // Sam was assigned first, so he comes first; Sue and Ada joined together.
+    expect(grown.assignees[0]).toEqual(sam());
+    expect(idsOf(grown).slice(1)).toEqual([otherSupport.id, admin.id].sort((a, b) => a - b));
+    expect(grown.events.at(-1)).toMatchObject({
+      type: 'ASSIGNEES_CHANGED',
+      actor: { id: admin.id },
+      details: { added: [sue(), ada()], removed: [] },
+    });
+    const after = await prisma.ticketAssignee.findUniqueOrThrow({
+      where: { ticketId_userId: { ticketId: ticket.id, userId: support.id } },
+    });
+    expect(after.assignedAt).toEqual(before.assignedAt);
+
+    // Sam and Ada leave, Sue stays: one entry with both removals.
+    const shrunk = expectTicket(await setAssignees(support, ticket.id, [otherSupport.id]));
+    expect(shrunk.assignees).toEqual([sue()]);
+    expect(shrunk.events.at(-1)?.details).toEqual({ added: [], removed: [sam(), ada()] });
+
+    // Swapping: Sue out, Sam in.
+    const swapped = expectTicket(await setAssignees(support, ticket.id, [support.id]));
+    expect(swapped.assignees).toEqual([sam()]);
+    expect(swapped.events.at(-1)?.details).toEqual({ added: [sam()], removed: [sue()] });
+    expect(swapped.events.filter((event) => event.type === 'ASSIGNEES_CHANGED')).toHaveLength(4);
   });
 
-  it('refuses assignees who are not active Support or Admin users with 400', async () => {
+  it('treats a request that changes nothing as a no-op', async () => {
+    const ticket = await createTicket(requester);
+    expectTicket(await setAssignees(support, ticket.id, [support.id, otherSupport.id]));
+    const before = await prisma.ticket.findUniqueOrThrow({ where: { id: ticket.id } });
+
+    // The same people in another order.
+    const same = expectTicket(await setAssignees(admin, ticket.id, [otherSupport.id, support.id]));
+    expect(same.events).toHaveLength(2);
+    const after = await prisma.ticket.findUniqueOrThrow({ where: { id: ticket.id } });
+    expect(after.updatedAt).toEqual(before.updatedAt);
+
+    // Nobody to nobody.
+    const unassigned = await createTicket(requester);
+    expect(expectTicket(await setAssignees(support, unassigned.id, [])).events).toHaveLength(1);
+  });
+
+  it('allows an empty list only while the ticket is NEW', async () => {
+    const ticket = await createTicket(requester);
+    expectTicket(await setAssignees(support, ticket.id, [support.id, admin.id]));
+    const removed = expectTicket(await setAssignees(support, ticket.id, []));
+    expect(removed.assignees).toEqual([]);
+    expect(removed.events.at(-1)?.details).toEqual({
+      added: [],
+      removed: [sam(), ada()].sort((a, b) => a.id - b.id),
+    });
+
+    const started = await createStartedTicket();
+    const error = expectApiError(await setAssignees(support, started.id, []), 409, 'CONFLICT');
+    expect(error.message).toBe('A ticket that is being worked on needs at least one assignee.');
+    // Replacing the people on a ticket in progress is fine, as long as someone remains.
+    const reassigned = expectTicket(await setAssignees(support, started.id, [otherSupport.id]));
+    expect(reassigned.assignees).toEqual([sue()]);
+  });
+
+  it('refuses anyone who is not an active Support or Admin user with 400', async () => {
     const ticket = await createTicket(requester);
     const inactive = await createTestUser({ role: 'SUPPORT', isActive: false });
 
     for (const id of [requester.id, inactive.id, 2_000_000_000]) {
-      const error = expectApiError(await assign(support, ticket.id, id), 400, 'VALIDATION_ERROR');
-      expect(error.details?.[0]?.path).toBe('assigneeId');
+      // Even next to a valid person: nothing is saved.
+      const error = expectApiError(
+        await setAssignees(support, ticket.id, [support.id, id]),
+        400,
+        'VALIDATION_ERROR',
+      );
+      expect(error.details?.[0]?.path).toBe('assigneeIds');
     }
-    expectApiError(
-      await call(support, 'POST', `/api/tickets/${ticket.id}/assignee`, {}),
+    const unchanged = expectTicket(await call(support, 'GET', `/api/tickets/${ticket.id}`));
+    expect(unchanged.assignees).toEqual([]);
+    expect(unchanged.events).toHaveLength(1);
+  });
+
+  it('keeps an assignee whose account was deactivated, so others can still be added', async () => {
+    const ticket = await createTicket(requester);
+    const leaver = await createTestUser({ role: 'SUPPORT' });
+    expectTicket(await setAssignees(support, ticket.id, [leaver.id]));
+    await prisma.user.update({ where: { id: leaver.id }, data: { isActive: false } });
+
+    // The page sends the whole list, the deactivated person included.
+    const updated = expectTicket(await setAssignees(support, ticket.id, [leaver.id, support.id]));
+    expect(idsOf(updated)).toEqual([leaver.id, support.id]);
+    expect(updated.events.at(-1)).toMatchObject({
+      type: 'ASSIGNEES_CHANGED',
+      details: { added: [sam()], removed: [] },
+    });
+  });
+
+  it('refuses an assignee whose role was changed to Requester, even one already assigned', async () => {
+    const ticket = await createTicket(requester);
+    const mover = await createTestUser({ role: 'SUPPORT' });
+    expectTicket(await setAssignees(support, ticket.id, [mover.id]));
+    await prisma.user.update({ where: { id: mover.id }, data: { role: 'REQUESTER' } });
+
+    const error = expectApiError(
+      await setAssignees(support, ticket.id, [mover.id, support.id]),
       400,
       'VALIDATION_ERROR',
     );
+    expect(error.details?.[0]?.path).toBe('assigneeIds');
+    // Removing them works.
+    const updated = expectTicket(await setAssignees(support, ticket.id, [support.id]));
+    expect(idsOf(updated)).toEqual([support.id]);
   });
 
-  it('refuses requesters with 403', async () => {
+  it('validates the body: a list of unique ids', async () => {
     const ticket = await createTicket(requester);
-    expectApiError(await assign(requester, ticket.id, support.id), 403, 'FORBIDDEN');
+    const duplicate = expectApiError(
+      await setAssignees(support, ticket.id, [support.id, support.id]),
+      400,
+      'VALIDATION_ERROR',
+    );
+    expect(duplicate.details?.[0]?.path).toBe('assigneeIds');
+
+    // More than the safety bound in one request.
+    const tooMany = Array.from({ length: MAX_ASSIGNEES + 1 }, (_, index) => index + 1);
+    for (const body of [
+      {},
+      { assigneeIds: null },
+      { assigneeIds: support.id },
+      { assigneeIds: tooMany },
+    ]) {
+      expectApiError(
+        await call(support, 'PUT', `/api/tickets/${ticket.id}/assignees`, body),
+        400,
+        'VALIDATION_ERROR',
+      );
+    }
+    // The old endpoint for one assignee is gone.
+    expectApiError(
+      await call(support, 'POST', `/api/tickets/${ticket.id}/assignee`, {
+        assigneeId: support.id,
+      }),
+      404,
+      'NOT_FOUND',
+    );
   });
 
-  it('allows removing the assignee only while the ticket is NEW', async () => {
+  it('refuses requesters with 403 on their own ticket and 404 on others', async () => {
     const ticket = await createTicket(requester);
-    await assign(support, ticket.id, support.id);
-    const removed = expectTicket(await assign(support, ticket.id, null));
-    expect(removed.assignee).toBeNull();
-    expect(removed.events.at(-1)?.details).toEqual({
-      from: { id: support.id, fullName: 'Sam Support' },
-      to: null,
+    expectApiError(await setAssignees(requester, ticket.id, [support.id]), 403, 'FORBIDDEN');
+    expectApiError(await setAssignees(otherRequester, ticket.id, [support.id]), 404, 'NOT_FOUND');
+    expect(expectTicket(await call(support, 'GET', `/api/tickets/${ticket.id}`)).assignees).toEqual(
+      [],
+    );
+  });
+
+  it('answers 409 for a closed ticket', async () => {
+    const ticket = await createTicket(requester);
+    await moveTo(ticket.id, 'CLOSED');
+    for (const ids of [[otherSupport.id], [support.id], []]) {
+      expectApiError(await setAssignees(admin, ticket.id, ids), 409, 'CONFLICT');
+    }
+  });
+
+  it('still returns history entries from the time of a single assignee as stored', async () => {
+    const ticket = await createTicket(requester);
+    // Written the way the old POST /assignee endpoint did.
+    const details = { from: null, to: sam() };
+    await prisma.ticketEvent.create({
+      data: { ticketId: ticket.id, actorId: admin.id, type: 'ASSIGNED', details },
     });
 
-    const started = await createStartedTicket();
-    expectApiError(await assign(support, started.id, null), 409, 'CONFLICT');
-    // Reassigning a ticket in progress is fine.
-    const reassigned = expectTicket(await assign(support, started.id, otherSupport.id));
-    expect(reassigned.assignee?.id).toBe(otherSupport.id);
+    const found = expectTicket(await call(support, 'GET', `/api/tickets/${ticket.id}`));
+    expect(found.events.at(-1)).toMatchObject({
+      type: 'ASSIGNED',
+      actor: { id: admin.id },
+      details,
+    });
   });
 });
 

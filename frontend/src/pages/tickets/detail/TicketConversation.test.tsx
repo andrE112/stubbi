@@ -331,6 +331,102 @@ describe('sending a comment', () => {
     expect(fileNames(sent)).toEqual([]);
   });
 
+  describe('mentions', () => {
+    const sam = { id: 3, fullName: 'Sam Support' };
+    const bo = { id: 4, fullName: 'Bo Builder' };
+    const ada = { id: 1, fullName: 'Ada Admin' };
+
+    // Rita asked, Sam and Ada are assigned, Bo commented and Sam wrote a note with a
+    // status change. Ada is the one looking at the page.
+    const busyTicket = (actions: TicketActions) =>
+      ticketWith(actions, {
+        assignees: [sam, ada],
+        comments: [makeComment({ id: 1, author: bo }), makeComment({ id: 2, author: ada })],
+        events: [
+          ...makeDetail().events,
+          {
+            id: 2,
+            type: 'STATUS_CHANGED',
+            details: { from: 'IN_PROGRESS', to: 'WAITING_ON_REQUESTER', closeReason: null },
+            actor: sam,
+            comment: 'Which floor?',
+            createdAt: '2026-11-02T09:40:00.000Z',
+          },
+        ],
+      });
+
+    function suggestedFor(box: HTMLElement) {
+      fireEvent.change(box, { target: { value: '' } });
+      fireEvent.change(box, { target: { value: '@' } });
+      const list = screen.getByRole('listbox', { name: 'Mention someone' });
+      return within(list)
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+    }
+
+    it('offers the people of the ticket, without the requester in an internal note', async () => {
+      await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () => Response.json(busyTicket(staffActions)),
+      });
+      renderTicketPage();
+
+      const box = await screen.findByLabelText('Comment');
+      // Everyone once, and not Ada herself.
+      expect(suggestedFor(box)).toEqual(['Rita Requester', 'Sam Support', 'Bo Builder']);
+
+      fireEvent.click(screen.getByLabelText('Internal note — only Support and Admin can see it'));
+      expect(suggestedFor(box)).toEqual(['Sam Support', 'Bo Builder']);
+    });
+
+    it('leaves the requester out where only internal notes may be written', async () => {
+      await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () =>
+          Response.json(busyTicket({ ...noActions, canAddInternalNote: true })),
+      });
+      renderTicketPage();
+
+      const box = await screen.findByLabelText('Comment');
+      expect(suggestedFor(box)).toEqual(['Sam Support', 'Bo Builder']);
+    });
+
+    it('offers the requester in the note of a status change, which is public', async () => {
+      await stubApiAs(adminUser, {
+        'GET /api/tickets/12': () =>
+          Response.json(
+            busyTicket({
+              ...noActions,
+              transitions: [{ to: 'RESOLVED', commentRequired: true, closeReasonRequired: false }],
+            }),
+          ),
+      });
+      renderTicketPage();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Resolve' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Resolve' });
+      expect(suggestedFor(within(dialog).getByLabelText('Comment'))).toEqual([
+        'Rita Requester',
+        'Sam Support',
+        'Bo Builder',
+      ]);
+    });
+
+    it('shows a mention in a comment as a highlighted name', async () => {
+      await stubApiAs(requesterUser, {
+        'GET /api/tickets/12': () =>
+          Response.json(
+            ticketWith(noActions, {
+              comments: [makeComment({ body: 'Thanks [@Sam Support](mention:3)!' })],
+            }),
+          ),
+      });
+      renderTicketPage();
+
+      const region = await screen.findByRole('region', { name: 'Activity' });
+      expect(within(region).getByText('@Sam Support').tagName).toBe('SPAN');
+      expect(within(region).queryByRole('link')).toBeNull();
+    });
+  });
+
   it('checks the text and the files before calling the API', async () => {
     const fetchStub = await stubApiAs(requesterUser, {
       'GET /api/tickets/12': () => Response.json(ticketWith(requesterActions)),

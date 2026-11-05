@@ -43,9 +43,9 @@ model User {
   auditEntries  AuditLog[]
 
   // Tickets are linked to users in three different ways, so each link has a name.
-  requestedTickets    Ticket[]      @relation("TicketRequester")
-  createdTickets      Ticket[]      @relation("TicketCreator")
-  assignedTickets     Ticket[]      @relation("TicketAssignee")
+  requestedTickets    Ticket[]         @relation("TicketRequester")
+  createdTickets      Ticket[]         @relation("TicketCreator")
+  ticketAssignments   TicketAssignee[]
   comments            Comment[]
   ticketEvents        TicketEvent[]
   uploadedAttachments Attachment[]
@@ -138,7 +138,9 @@ enum TicketEventType {
   DETAILS_EDITED
   PRIORITY_CHANGED
   CATEGORY_CHANGED
+  /// Written before tickets could have several assignees; old histories still contain it.
   ASSIGNED
+  ASSIGNEES_CHANGED
   STATUS_CHANGED
 }
 
@@ -160,21 +162,20 @@ model Ticket {
   /// Who typed it in: the requester, or Support on their behalf.
   createdBy   User     @relation("TicketCreator", fields: [createdById], references: [id], onDelete: Restrict)
   createdById Int
-  assignee    User?    @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: Restrict)
-  assigneeId  Int?
 
   resolvedAt DateTime?
   closedAt   DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
+  /// Everyone working on the ticket (several Support/Admin users are allowed).
+  assignees   TicketAssignee[]
   events      TicketEvent[]
   comments    Comment[]
   attachments Attachment[]
 
   // Every column the ticket lists filter or sort by gets an index.
   @@index([requesterId])
-  @@index([assigneeId])
   @@index([status])
   @@index([priority])
   @@index([categoryId])
@@ -244,4 +245,18 @@ model Attachment {
 
   @@index([ticketId])
   @@index([commentId])
+}
+
+/// One Support/Admin user working on a ticket. A ticket can have several (or, while it is
+/// NEW, none). The pair (ticket, user) is the key, so nobody is assigned twice.
+model TicketAssignee {
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId   Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  userId     Int
+  assignedAt DateTime @default(now())
+
+  @@id([ticketId, userId])
+  // "Assigned to me" looks tickets up by the user.
+  @@index([userId])
 }

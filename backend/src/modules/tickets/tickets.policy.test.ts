@@ -6,7 +6,7 @@ import {
   canDelete,
   canEditPriorityAndCategory,
   canEditText,
-  canUnassign,
+  canHaveNoAssignee,
   canView,
   canAddInternalNote,
   canAttachToTicket,
@@ -79,9 +79,9 @@ describe('priority, category and assignment', () => {
   });
 
   it('allow removing the assignee only before work has started', () => {
-    expect(canUnassign(ticket('NEW'))).toBe(true);
-    expect(canUnassign(ticket('IN_PROGRESS'))).toBe(false);
-    expect(canUnassign(ticket('WAITING_ON_REQUESTER'))).toBe(false);
+    expect(canHaveNoAssignee(ticket('NEW'))).toBe(true);
+    expect(canHaveNoAssignee(ticket('IN_PROGRESS'))).toBe(false);
+    expect(canHaveNoAssignee(ticket('WAITING_ON_REQUESTER'))).toBe(false);
   });
 });
 

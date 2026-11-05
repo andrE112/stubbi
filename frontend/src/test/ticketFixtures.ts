@@ -17,7 +17,7 @@ export function makeListItem(overrides: Partial<TicketListItem> = {}): TicketLis
     priority: 'MEDIUM',
     category: { id: 1, name: 'Hardware' },
     requester: { id: 2, fullName: 'Rita Requester' },
-    assignee: null,
+    assignees: [],
     createdAt: '2026-11-02T09:00:00.000Z',
     updatedAt: '2026-11-02T10:00:00.000Z',
     ...overrides,

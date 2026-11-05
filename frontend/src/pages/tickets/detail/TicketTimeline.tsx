@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { TicketComment, TicketEvent } from '@stubbi/shared';
+import type { Person, TicketComment, TicketEvent } from '@stubbi/shared';
 import { Badge } from '../../../components/Badge/Badge.tsx';
 import { Markdown } from '../../../components/Markdown/Markdown.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
@@ -7,6 +7,13 @@ import { formatDateTime } from '../../../tickets/format.ts';
 import { CLOSE_REASON_LABELS, PRIORITY_LABELS } from '../../../tickets/labels.ts';
 import { AttachmentList } from './AttachmentList.tsx';
 import styles from './TicketTimeline.module.scss';
+
+// Names as in a sentence: "Ada Admin", "Ada Admin and Bo Builder", "Ada, Bo and Sam".
+function joinNames(people: Person[]): string {
+  const names = people.map((person) => person.fullName);
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
 
 // Turns one history entry into a sentence, e.g. "Sam Support changed the status from New
 // to In progress". `event.type` decides which fields `event.details` has (TypeScript
@@ -31,11 +38,30 @@ function describeEvent(event: TicketEvent): ReactNode {
     case 'CATEGORY_CHANGED':
       return `${actor} changed the category from ${event.details.from.name} to ${event.details.to.name}`;
 
+    // From the time a ticket had one assignee only; old histories still contain it.
     case 'ASSIGNED': {
       const { from, to } = event.details;
       if (!to) return `${actor} unassigned the ticket${from ? ` from ${from.fullName}` : ''}`;
       if (!from) return `${actor} assigned the ticket to ${to.fullName}`;
       return `${actor} reassigned the ticket from ${from.fullName} to ${to.fullName}`;
+    }
+
+    case 'ASSIGNEES_CHANGED': {
+      // The person who made the change reads as "themself" ("Sam Support assigned themself
+      // and Ada Admin"), not by name a second time.
+      const names = (people: Person[]) =>
+        joinNames(
+          people.map((person) =>
+            person.id === event.actor?.id ? { ...person, fullName: 'themself' } : person,
+          ),
+        );
+      const { added, removed } = event.details;
+      if (added.length > 0 && removed.length > 0) {
+        return `${actor} assigned ${names(added)} and removed ${names(removed)}`;
+      }
+      if (added.length > 0) return `${actor} assigned ${names(added)}`;
+      if (removed.length > 0) return `${actor} removed ${names(removed)}`;
+      return `${actor} changed the assignees`;
     }
 
     case 'STATUS_CHANGED': {
