@@ -149,7 +149,7 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 | F-06 | Create ticket | Form with title, description, category and priority (the requester suggests one, default Medium; Support may change it later). Attachments come in Step 6 | Must | 5 | Done |
 | F-07 | Ticket lists | Role-specific lists with filters, sorting, pagination, search | Must | 5 | Done |
 | F-08 | Ticket detail & editing | View and update fields within permissions | Must | 5 | Done |
-| F-09 | Assignment | Assign one or several active Support or Admin users (no limit), add or remove them. While *New* a ticket may have none; once work has started at least one stays | Must | 5 | Done |
+| F-09 | Assignment | Assign one or several active Support or Admin users (no limit; the API takes at most 100 per request as a safety bound), add or remove them. Someone whose account is deactivated while assigned may stay on the ticket. While *New* a ticket may have none; once work has started at least one stays | Must | 5 | Done |
 | F-10 | Status workflow | Lifecycle from §5 enforced in the API | Must | 5 | Done |
 | F-11 | Ticket history | Audit trail of every change | Must | 5 | Done |
 | F-12 | Comments & internal notes | Public conversation plus Support-only notes. Comments, descriptions and status-change notes are written in **Markdown**, with a formatting toolbar and a *Write / Preview* switch like on GitHub. Comments are permanent (no editing or deleting). A requester's reply on a *Waiting on Requester* ticket moves it back to *In Progress*. No plain comments on a *Resolved* ticket (the requester confirms or reopens it) and none on a *Closed* one | Must | 6 | Done |

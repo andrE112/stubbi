@@ -280,6 +280,18 @@ describe('MarkdownEditor', () => {
       expect(suggested()).toBeNull();
     });
 
+    it('makes a line break with Enter right after a bare "@", unless a person was chosen', () => {
+      renderWithPeople();
+      type('Ask @');
+      // Not handled by the editor: the browser would make its usual line break.
+      expect(fireEvent.keyDown(textBox(), { key: 'Enter' })).toBe(true);
+      expect(textBox().value).toBe('Ask @');
+
+      fireEvent.keyDown(textBox(), { key: 'ArrowDown' });
+      expect(fireEvent.keyDown(textBox(), { key: 'Enter' })).toBe(false);
+      expect(textBox().value).toBe('Ask [@Sam Support](mention:3) ');
+    });
+
     it('picks with Enter, or with a click that leaves the focus in the text box', () => {
       renderWithPeople();
       type('@bo');

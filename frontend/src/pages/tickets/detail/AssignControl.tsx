@@ -28,7 +28,9 @@ export function AssignControl({ ticket, assignableUsers, currentUserId }: Assign
   const fetcher = useFetcher<typeof ticketAction>();
   const result = fetcher.data;
   const saving = fetcher.state !== 'idle';
-  const error = result?.generalError ?? result?.fieldErrors.assigneeIds;
+  // The message about the people themselves is more helpful than the API's general
+  // "The request contains invalid fields.", so it comes first.
+  const error = result?.fieldErrors.assigneeIds ?? result?.generalError;
   // The person chosen in the dropdown, '' while nobody is.
   const [chosenId, setChosenId] = useState('');
 
