@@ -301,7 +301,7 @@ describe('TicketDetailPage', () => {
         'The system changed the status from Resolved to Closed',
         'Sam Support changed the status from New to Closed (reason: Duplicate)',
         'Sam Support assigned Ada Admin and Bo Builder',
-        'Sam Support removed Ada Admin, Bo Builder and Sam Support',
+        'Sam Support removed Ada Admin, Bo Builder and themself',
         'Sam Support assigned Bo Builder and removed Ada Admin',
       ]);
       expect(history.getByText(/Which floor are you on\?/)).toBeTruthy();
