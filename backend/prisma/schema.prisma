@@ -51,6 +51,7 @@ model User {
   comments            Comment[]
   ticketEvents        TicketEvent[]
   uploadedAttachments Attachment[]
+  ticketOutcomes      TicketOutcomeMember[]
 }
 
 /// One row per issued refresh token (ADR-006). Only the hash of the token is stored,
@@ -177,6 +178,8 @@ model Ticket {
   events      TicketEvent[]
   comments    Comment[]
   attachments Attachment[]
+  /// Who was on it when it was resolved or closed (profile statistics).
+  outcomeMembers TicketOutcomeMember[]
 
   // Every column the ticket lists filter or sort by gets an index.
   @@index([requesterId])
@@ -319,4 +322,27 @@ model TicketGroup {
 
   @@id([ticketId, groupId])
   @@index([groupId])
+}
+
+/// The two moments a ticket's people are recorded for the profile statistics (F-22).
+enum TicketOutcome {
+  RESOLVED
+  CLOSED
+}
+
+/// Who was on a ticket when it was resolved or closed: its personal assignees and the
+/// members of its groups at that moment. Groups are a live link, so without this copy
+/// joining or leaving a group would change someone's past statistics. Written in the same
+/// transaction as the status change; a ticket resolved twice keeps its first record.
+model TicketOutcomeMember {
+  ticket     Ticket        @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId   Int
+  user       User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  userId     Int
+  outcome    TicketOutcome
+  recordedAt DateTime      @default(now())
+
+  @@id([ticketId, userId, outcome])
+  // The statistics ask "which tickets did this person resolve / close?".
+  @@index([userId, outcome])
 }
