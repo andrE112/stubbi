@@ -263,7 +263,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 **Candidates** (each needs the author's go-ahead and its own spec and PR):
 
 - Knowledge base / FAQ for self-help (F-19)
-- Dark mode (F-20)
+- ~~Dark mode (F-20)~~: done early on the author's request (2026-11-07): System / Light / Dark in the header, kept in the browser
 - Canned responses for Support
 - Ticket tags; linking related tickets
 - Full-text search (PostgreSQL `tsvector`)
