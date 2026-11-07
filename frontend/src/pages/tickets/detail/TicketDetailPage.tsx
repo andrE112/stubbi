@@ -2,8 +2,15 @@ import { useState } from 'react';
 import { Link, useLoaderData, useSearchParams } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import { AUTO_CLOSE_AFTER_DAYS } from '@stubbi/shared';
-import type { Category, TicketDetail, TicketTransitionOption, UserOption } from '@stubbi/shared';
+import type {
+  Category,
+  GroupOption,
+  TicketDetail,
+  TicketTransitionOption,
+  UserOption,
+} from '@stubbi/shared';
 import { listCategories } from '../../../api/categories.ts';
+import { listGroupOptions } from '../../../api/groups.ts';
 import { getTicket } from '../../../api/tickets.ts';
 import { listUserOptions } from '../../../api/users.ts';
 import { requireUser } from '../../../auth/guards.ts';
@@ -13,7 +20,7 @@ import { TicketPriorityBadge } from '../../../components/TicketPriorityBadge/Tic
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
 import { formatAssignees, formatDate, formatDateTime } from '../../../tickets/format.ts';
 import { CLOSE_REASON_LABELS, transitionLabel } from '../../../tickets/labels.ts';
-import { ticketParticipants } from '../../../tickets/participants.ts';
+import { mentionCandidates } from '../../../tickets/mentionCandidates.ts';
 import { isPictureAttachment } from '../../../tickets/pictures.ts';
 import { AssignControl } from './AssignControl.tsx';
 import { CommentForm } from './CommentForm.tsx';
@@ -31,12 +38,15 @@ type TicketLoaderData = {
   assignableUsers: UserOption[];
   /** The active categories. Empty unless `actions.canEditPriorityAndCategory`. */
   categories: Category[];
+  /** The active groups: for everyone, since anyone may @-mention a group. */
+  groupOptions: GroupOption[];
   currentUserId: number;
 };
 
 // Every logged-in role may open this page; the API answers 404 for a ticket the person
 // may not see. The page needs the Support/Admin list and the categories only for the
 // buttons that use them, so they are fetched only when `actions` says those buttons exist.
+// The groups are needed by everyone: they can be @-mentioned (and assigned, by staff).
 export async function ticketLoader({
   request,
   params,
@@ -49,11 +59,12 @@ export async function ticketLoader({
   }
 
   const ticket = await getTicket(id);
-  const [assignableUsers, categories] = await Promise.all([
+  const [assignableUsers, categories, groupOptions] = await Promise.all([
     ticket.actions.canAssign ? listUserOptions(['SUPPORT', 'ADMIN']) : [],
     ticket.actions.canEditPriorityAndCategory ? listCategories() : [],
+    listGroupOptions(),
   ]);
-  return { ticket, assignableUsers, categories, currentUserId: user.id };
+  return { ticket, assignableUsers, categories, groupOptions, currentUserId: user.id };
 }
 
 /** The day a resolved ticket closes by itself, unless the requester reopens it first. */
@@ -71,7 +82,7 @@ type OpenDialog =
   | null;
 
 export function TicketDetailPage() {
-  const { ticket, assignableUsers, categories, currentUserId } =
+  const { ticket, assignableUsers, categories, groupOptions, currentUserId } =
     useLoaderData<typeof ticketLoader>();
   const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
   const { actions } = ticket;
@@ -83,8 +94,10 @@ export function TicketDetailPage() {
     searchParams.get('attachmentError') === '1' && ticket.attachments.length === 0;
   const autoClosesOn =
     ticket.status === 'RESOLVED' && ticket.resolvedAt ? autoCloseDate(ticket.resolvedAt) : null;
-  // Who can be @-mentioned in a comment or a status note.
-  const participants = ticketParticipants(ticket, currentUserId);
+  // Who can be @-mentioned in a comment or a status note, and in an internal note (which
+  // the requester can't read, so they are left out there).
+  const candidates = mentionCandidates(ticket, currentUserId, groupOptions, false);
+  const internalCandidates = mentionCandidates(ticket, currentUserId, groupOptions, true);
   // Every picture, in the order the page shows them: the ticket's own (with the
   // description), then each comment's. The viewer's arrows go through them in this order.
   const pictures = [
@@ -144,7 +157,7 @@ export function TicketDetailPage() {
         <dt>Created by</dt>
         <dd>{ticket.createdBy.fullName}</dd>
         <dt>Assignees</dt>
-        <dd>{formatAssignees(ticket.assignees)}</dd>
+        <dd>{formatAssignees(ticket.assignees, ticket.groups)}</dd>
         <dt>Category</dt>
         <dd>{ticket.category.name}</dd>
         <dt>Priority</dt>
@@ -183,10 +196,13 @@ export function TicketDetailPage() {
 
       {actions.canAssign && (
         <AssignControl
-          // A new list of assignees builds a fresh control, with an empty dropdown.
-          key={ticket.assignees.map((person) => person.id).join(',')}
+          // A new list of assignees or groups builds a fresh control, with empty dropdowns.
+          key={`${ticket.assignees.map((person) => person.id).join(',')}|${ticket.groups
+            .map((group) => group.id)
+            .join(',')}`}
           ticket={ticket}
           assignableUsers={assignableUsers}
+          assignableGroups={groupOptions}
           currentUserId={currentUserId}
         />
       )}
@@ -221,8 +237,8 @@ export function TicketDetailPage() {
           replyReopens={
             ticket.status === 'WAITING_ON_REQUESTER' && ticket.requester.id === currentUserId
           }
-          participants={participants}
-          requesterId={ticket.requester.id}
+          mentionCandidates={candidates}
+          internalMentionCandidates={internalCandidates}
         />
       ) : ticket.status === 'RESOLVED' ? (
         <p className={styles.notice}>
@@ -239,7 +255,7 @@ export function TicketDetailPage() {
           key={openDialog.transition.to}
           from={ticket.status}
           transition={openDialog.transition}
-          mentionCandidates={participants}
+          mentionCandidates={candidates}
           onClose={closeDialog}
         />
       )}

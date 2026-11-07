@@ -34,6 +34,22 @@ const login = makeListItem({
     { id: 1, fullName: 'Ada Admin' },
   ],
 });
+// Assigned to a whole group: its current members are shown with it.
+const vpn = makeListItem({
+  id: 14,
+  title: 'VPN drops every hour',
+  groups: [
+    {
+      id: 7,
+      name: 'Network team',
+      isActive: true,
+      members: [
+        { id: 1, fullName: 'Ada Admin' },
+        { id: 4, fullName: 'Bo Builder' },
+      ],
+    },
+  ],
+});
 
 // The page behind a memory router with the real loader, so a test follows the same
 // path as the real app: loader -> render.
@@ -52,7 +68,7 @@ function renderTicketsPage(url = '/tickets') {
 describe('TicketsPage', () => {
   it('lists the tickets with a link to each one', async () => {
     await stubApiAs(adminUser, {
-      'GET /api/tickets': () => ticketPage([printer, login]),
+      'GET /api/tickets': () => ticketPage([printer, login, vpn]),
       'GET /api/categories': categories,
     });
     renderTicketsPage();
@@ -69,8 +85,10 @@ describe('TicketsPage', () => {
     expect(table.getByText('Sam Support, Ada Admin')).toBeTruthy();
     // A ticket nobody works on yet says so.
     expect(table.getByText('Unassigned')).toBeTruthy();
+    // A group with the people in it right now.
+    expect(table.getByText('Network team (Ada Admin, Bo Builder)')).toBeTruthy();
     // One heading row plus one row per ticket.
-    expect(table.getAllByRole('row')).toHaveLength(3);
+    expect(table.getAllByRole('row')).toHaveLength(4);
   });
 
   it('shows "My tickets" and no view tabs to a requester', async () => {

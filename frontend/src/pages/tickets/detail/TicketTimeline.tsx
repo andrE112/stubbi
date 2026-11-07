@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Person, TicketComment, TicketEvent } from '@stubbi/shared';
+import type { GroupRef, Person, TicketComment, TicketEvent } from '@stubbi/shared';
 import { Badge } from '../../../components/Badge/Badge.tsx';
 import { Markdown } from '../../../components/Markdown/Markdown.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
@@ -10,8 +10,7 @@ import { TicketText } from './TicketPictures.tsx';
 import styles from './TicketTimeline.module.scss';
 
 // Names as in a sentence: "Ada Admin", "Ada Admin and Bo Builder", "Ada, Bo and Sam".
-function joinNames(people: Person[]): string {
-  const names = people.map((person) => person.fullName);
+function joinNames(names: string[]): string {
   if (names.length <= 1) return names.join('');
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
@@ -48,20 +47,24 @@ function describeEvent(event: TicketEvent): ReactNode {
     }
 
     case 'ASSIGNEES_CHANGED': {
-      // The person who made the change reads as "themself" ("Sam Support assigned themself
-      // and Ada Admin"), not by name a second time.
-      const names = (people: Person[]) =>
-        joinNames(
-          people.map((person) =>
-            person.id === event.actor?.id ? { ...person, fullName: 'themself' } : person,
-          ),
-        );
-      const { added, removed } = event.details;
-      if (added.length > 0 && removed.length > 0) {
-        return `${actor} assigned ${names(added)} and removed ${names(removed)}`;
+      // Groups first, then people: "Sam Support assigned the group Network team and Ada
+      // Admin". The person who made the change reads as "themself" ("Sam Support assigned
+      // themself and Ada Admin"), not by name a second time.
+      const names = (groups: GroupRef[], people: Person[]) =>
+        joinNames([
+          ...groups.map((group) => `the group ${group.name}`),
+          ...people.map((person) => (person.id === event.actor?.id ? 'themself' : person.fullName)),
+        ]);
+      const { added, removed, addedGroups, removedGroups } = event.details;
+      const anyAdded = added.length > 0 || addedGroups.length > 0;
+      const anyRemoved = removed.length > 0 || removedGroups.length > 0;
+      const addedNames = names(addedGroups, added);
+      const removedNames = names(removedGroups, removed);
+      if (anyAdded && anyRemoved) {
+        return `${actor} assigned ${addedNames} and removed ${removedNames}`;
       }
-      if (added.length > 0) return `${actor} assigned ${names(added)}`;
-      if (removed.length > 0) return `${actor} removed ${names(removed)}`;
+      if (anyAdded) return `${actor} assigned ${addedNames}`;
+      if (anyRemoved) return `${actor} removed ${removedNames}`;
       return `${actor} changed the assignees`;
     }
 

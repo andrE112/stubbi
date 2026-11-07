@@ -89,14 +89,20 @@ export type ChangeStatusRequest = z.infer<typeof changeStatusRequestSchema>;
 export const MAX_ASSIGNEES = 100;
 
 /**
- * `PUT /api/tickets/:id/assignees`: the complete new list of Support/Admin users working on
- * the ticket (several are allowed). An empty list is only allowed while the ticket is NEW.
+ * `PUT /api/tickets/:id/assignees`: the complete new lists of Support/Admin users and of
+ * groups working on the ticket (several of each are allowed; a group's members count as
+ * assignees for as long as they are in it). Both lists empty is only allowed while the
+ * ticket is NEW. Both lists are required, so leaving one out never removes everyone in it.
  */
 export const setAssigneesRequestSchema = z.object({
   assigneeIds: z
     .array(idSchema)
     .max(MAX_ASSIGNEES, `At most ${MAX_ASSIGNEES} people can be assigned at once.`)
     .refine((ids) => new Set(ids).size === ids.length, 'Each person can be assigned only once.'),
+  groupIds: z
+    .array(idSchema)
+    .max(MAX_ASSIGNEES, `At most ${MAX_ASSIGNEES} groups can be assigned at once.`)
+    .refine((ids) => new Set(ids).size === ids.length, 'Each group can be assigned only once.'),
 });
 export type SetAssigneesRequest = z.infer<typeof setAssigneesRequestSchema>;
 
@@ -132,7 +138,10 @@ export const ticketListQuerySchema = paginationQuerySchema.extend({
   status: oneOrMany(ticketStatusSchema),
   priority: oneOrMany(ticketPrioritySchema),
   categoryId: oneOrMany(idQuerySchema),
-  /** `me` = I am one of the assignees, `none` = nobody is assigned, a number = that user is one of them. */
+  /**
+   * `me` = I am one of the assignees (myself, or as a member of an assigned group),
+   * `none` = no person and no group is assigned, a number = that user is one of them.
+   */
   assignee: z.union([z.literal('me'), z.literal('none'), idQuerySchema]).optional(),
   /** Calendar days (YYYY-MM-DD); both days are included. */
   createdFrom: z.iso.date().optional(),
@@ -154,6 +163,23 @@ export type Person = z.infer<typeof personSchema>;
 
 const categoryRefSchema = z.object({ id: idSchema, name: z.string() });
 
+/** A group as named in a history entry: its name at the time, copied. */
+export const groupRefSchema = z.object({ id: idSchema, name: z.string() });
+export type GroupRef = z.infer<typeof groupRefSchema>;
+
+/**
+ * A group assigned to a ticket, with the people in it right now (they count as assignees).
+ * A deactivated group stays on its tickets until someone removes it.
+ */
+export const ticketGroupSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  isActive: z.boolean(),
+  /** Sorted by name. */
+  members: z.array(personSchema),
+});
+export type TicketGroup = z.infer<typeof ticketGroupSchema>;
+
 /** One row of a ticket list. */
 export const ticketListItemSchema = z.object({
   id: idSchema,
@@ -162,8 +188,10 @@ export const ticketListItemSchema = z.object({
   priority: ticketPrioritySchema,
   category: categoryRefSchema,
   requester: personSchema,
-  /** Everyone working on the ticket, in the order they were assigned. Empty = unassigned. */
+  /** The people assigned one by one, in the order they were assigned. */
   assignees: z.array(personSchema),
+  /** Whole groups assigned, in the order they were assigned. Both empty = unassigned. */
+  groups: z.array(ticketGroupSchema),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -206,7 +234,13 @@ export const ticketEventSchema = z.discriminatedUnion('type', [
   z.object({
     ...eventBase,
     type: z.literal('ASSIGNEES_CHANGED'),
-    details: z.object({ added: z.array(personSchema), removed: z.array(personSchema) }),
+    details: z.object({
+      added: z.array(personSchema),
+      removed: z.array(personSchema),
+      // Entries written before groups existed have no group lists: read them as empty.
+      addedGroups: z.array(groupRefSchema).default([]),
+      removedGroups: z.array(groupRefSchema).default([]),
+    }),
   }),
   z.object({
     ...eventBase,

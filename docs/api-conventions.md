@@ -31,7 +31,7 @@ Resources are plural nouns; nesting only shows real ownership (a comment belongs
 | Endpoint | Purpose |
 |---|---|
 | `POST /api/tickets/1042/status` | Change status per the lifecycle: `{ "status": "RESOLVED", "comment": "…" }` |
-| `PUT /api/tickets/1042/assignees` | Set who works on it: `{ "assigneeIds": [7, 9] }` |
+| `PUT /api/tickets/1042/assignees` | Set who works on it: `{ "assigneeIds": [7, 9], "groupIds": [3] }` |
 | `POST /api/auth/login`, `POST /api/auth/logout` | Start / end a session |
 
 Planned resource overview (details are defined per feature):
@@ -40,6 +40,8 @@ Planned resource overview (details are defined per feature):
 /api/auth/login | refresh | logout | me | password
 /api/users            /api/users/:id
 /api/categories       /api/categories/:id
+/api/groups           /api/groups/options   /api/groups/:id
+/api/groups/:id/members/:userId   /api/groups/:id/join-requests/:requestId/accept
 /api/tickets          /api/tickets/:id
 /api/tickets/:id/status | assignees | comments | attachments | events
 /api/attachments/:id/download
@@ -62,17 +64,28 @@ Planned resource overview (details are defined per feature):
 | `GET /api/tickets/:id` | Who may see it | The ticket with its comments, its history (`events`) and the `actions` the caller may take |
 | `PATCH /api/tickets/:id` | Depends on the field | `title` and `description`: Support/Admin, or the requester while the ticket is `NEW`. `priority` and `categoryId`: Support/Admin. Nothing can change on a `CLOSED` ticket (`409`) |
 | `POST /api/tickets/:id/status` | Per the lifecycle | `{ status, comment?, closeReason? }`. The lifecycle table decides who may make which change and when a comment or close reason is required. The comment is saved as a public comment linked to the history entry. Starting a `NEW`, unassigned ticket assigns it to the person who starts it |
-| `PUT /api/tickets/:id/assignees` | Support, Admin | `{ assigneeIds }`: the complete new list of Support or Admin users, each once, at most 100 (a safety bound, not a rule). People newly added must be active; someone already assigned whose account was deactivated may stay. Empty only while `NEW` (`409` otherwise). One history entry lists who was added and who removed |
+| `PUT /api/tickets/:id/assignees` | Support, Admin | `{ assigneeIds, groupIds }`: the complete new lists of Support or Admin users and of groups, each once, at most 100 of each (a safety bound, not a rule). Both are required. People and groups newly added must be active; one already assigned that was deactivated since may stay. Both empty only while `NEW` (`409` otherwise). One history entry lists who and which groups were added and removed. A group's members count as assignees for as long as they are in it |
 | `DELETE /api/tickets/:id` | Admin | Deletes the ticket with its comments and history, and writes a `TICKET_DELETED` audit entry |
 | `GET /api/categories` | Everyone | Active categories, sorted by name. With `?includeInactive=true`, Support and Admin also get deactivated ones (Support to filter older tickets, Admin to manage them); requesters always get only active ones |
 | `POST /api/tickets/:id/comments` | Who may comment (below) | A comment or internal note: `multipart/form-data` with `body`, `isInternal` (`"true"`/`"false"`) and 0–5 files in `files`. Answers `201` with the updated ticket |
 | `POST /api/tickets/:id/attachments` | Who may edit the description | 1–5 files in `files`, attached to the ticket itself. Answers `201` with the updated ticket |
 | `GET /api/attachments/:id/download` | Who may see the file | The file itself (not JSON), with `Content-Disposition: attachment`. `404` for a file on an internal note when the caller is a requester |
+| `GET /api/groups` | Support, Admin | Every group, sorted by name, with its members, the open join requests (only for those who may answer them), the caller's own open request and the `actions` the caller may take |
+| `GET /api/groups/options` | Everyone | Active groups as `{ id, name }`, for @-mentions and the assign picker |
+| `POST /api/groups` | Admin | `{ name }`, unique ignoring upper and lower case (`409`). Answers `201` with the group |
+| `PATCH /api/groups/:id` | Admin | `{ name?, isActive? }`. Deactivating drops the open join requests |
+| `POST /api/groups/:id/members` | Admin; members of an active group | `{ userId }`: an active Support or Admin user who isn't a member yet. An open request of theirs is answered with it |
+| `DELETE /api/groups/:id/members/:userId` | Admin; the member themselves (leaving) | Removes the member |
+| `POST /api/groups/:id/join-requests` | Support, Admin who aren't members | Asks to join an active group; one open request per person and group (`409`) |
+| `POST /api/groups/:id/join-requests/:requestId/accept` | Admin; members of the group | Makes the person a member and removes the request |
+| `DELETE /api/groups/:id/join-requests/:requestId` | Admin and members (decline); the person who asked (withdraw) | Removes the request |
 | `GET /api/users/options` | Support, Admin | Active users as `{ id, fullName, role }` for pickers; repeat `role=` to filter (e.g. assignees: `role=SUPPORT&role=ADMIN`) |
+
+**Group changes** answer with the changed group (`200`, or `201` for a new group or request), in the same shape as `GET /api/groups`, so the page can show it at once. Adding and removing members, whoever does it, is written to the audit log (`GROUP_MEMBER_ADDED`, `GROUP_MEMBER_REMOVED`), as are `GROUP_CREATED` and `GROUP_UPDATED`.
 
 **`actions` in the ticket detail.** The server works out what the caller may do — `canEditText`, `canEditPriorityAndCategory`, `canAssign`, `canDelete` and `transitions` (each with `commentRequired` and `closeReasonRequired`) — so the frontend only shows buttons that will work. The server checks the same rules again on every request.
 
-**Comments.** Support and Admin may comment on any ticket that is not closed. The requester may comment on their own ticket while it is *New*, *In Progress* or *Waiting on Requester*. On a *Resolved* ticket they confirm or reopen it instead (`409` for a plain comment). Only Support and Admin may send `isInternal: "true"` (`403` otherwise), and requesters never receive internal notes or their files. A requester's comment on a *Waiting on Requester* ticket moves it to *In Progress* in the same transaction. Comments and files can't be edited or deleted. Comment bodies, descriptions and status-change notes are stored exactly as written (Markdown text), including mentions written as `[@Sam Support](mention:7)` and pictures placed in the text as `![a.png](attachment:a.png)` (the file name, URL-encoded); the API never turns them into HTML, the frontend formats them when showing them. A placed picture refers to a file of the same comment (for the description: of the ticket itself) by its stored name, because when the text is written the file has no ID yet. The page loads pictures through the normal download endpoint with the access token.
+**Comments.** Support and Admin may comment on any ticket that is not closed. The requester may comment on their own ticket while it is *New*, *In Progress* or *Waiting on Requester*. On a *Resolved* ticket they confirm or reopen it instead (`409` for a plain comment). Only Support and Admin may send `isInternal: "true"` (`403` otherwise), and requesters never receive internal notes or their files. A requester's comment on a *Waiting on Requester* ticket moves it to *In Progress* in the same transaction. Comments and files can't be edited or deleted. Comment bodies, descriptions and status-change notes are stored exactly as written (Markdown text), including mentions written as `[@Sam Support](mention:7)`, `[@Network team](mention:group:3)`, `[@all](mention:all)`, `[@Support](mention:role:SUPPORT)` or `[@Admin](mention:role:ADMIN)` (`shared/src/mentions.ts` reads them) and pictures placed in the text as `![a.png](attachment:a.png)` (the file name, URL-encoded); the API never turns them into HTML, the frontend formats them when showing them. A placed picture refers to a file of the same comment (for the description: of the ticket itself) by its stored name, because when the text is written the file has no ID yet. The page loads pictures through the normal download endpoint with the access token.
 
 ```mermaid
 sequenceDiagram

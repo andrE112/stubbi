@@ -153,6 +153,7 @@ stubbi/
 │           ├── auth/         # auth.routes.ts, auth.service.ts, auth.test.ts
 │           ├── users/
 │           ├── categories/
+│           ├── groups/       # + groups.policy.ts (who may do what with a group)
 │           ├── tickets/      # + tickets.policy.ts, ticket-status.ts (state machine), comments
 │           ├── attachments/  # downloads (uploads arrive through tickets/)
 │           ├── notifications/
@@ -174,7 +175,7 @@ stubbi/
 └── docs/
 ```
 
-The tree shows the target layout; folders for later features appear in the step that builds them. **After Step 6** the backend contains the `health`, `auth`, `users`, `categories`, `tickets` and `attachments` modules (`tickets` holds the lifecycle table `ticket-status.ts`, the permission rules `tickets.policy.ts`, both pure functions, and the comments, internal notes and uploads; `attachments` serves downloads), `lib/` (errors, logger, password, tokens, audit, params, prisma-errors, search, uploads) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). `shared/` adds the ticket and comment schemas, `attachments.ts` (file limits and the type allow-list) and `ids.ts` (the 32-bit ID limit and the repeated-query-parameter helper). The frontend contains `api/` (client, auth, health, users, categories, tickets, attachments), `auth/` (context and route guards), `tickets/` (labels, date and file-size formatting, file checks, participants, pictures placed in a text), the components `Button`, `Badge`, `TicketStatusBadge`, `TicketPriorityBadge`, `PageLoader`, `TextField`, `TextArea`, `MarkdownEditor` (toolbar, Write/Preview, file drop), `Markdown` (safe display, attached pictures), `PictureViewer` (large picture with zoom and previous / next), `FileInput`, `PasswordField`, `FormError`, `FormActions`, `Table`, `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, tickets (list, new, detail with the *Activity* timeline, *Files* section and comment form), admin (users, categories), forbidden, not-found and error pages. A page's error is shown inside the layout, so the menu stays available.
+The tree shows the target layout; folders for later features appear in the step that builds them. **After Step 6** the backend contains the `health`, `auth`, `users`, `categories`, `tickets` and `attachments` modules (`tickets` holds the lifecycle table `ticket-status.ts`, the permission rules `tickets.policy.ts`, both pure functions, and the comments, internal notes and uploads; `attachments` serves downloads), `lib/` (errors, logger, password, tokens, audit, params, prisma-errors, search, uploads) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). `shared/` adds the ticket and comment schemas, `attachments.ts` (file limits and the type allow-list) and `ids.ts` (the 32-bit ID limit and the repeated-query-parameter helper). The frontend contains `api/` (client, auth, health, users, categories, tickets, attachments, groups), `auth/` (context and route guards), `tickets/` (labels, date and file-size formatting, file checks, participants, the @-mention suggestions with groups, `@all` and the roles, pictures placed in a text), the components `Button`, `Badge`, `TicketStatusBadge`, `TicketPriorityBadge`, `PageLoader`, `TextField`, `TextArea`, `MarkdownEditor` (toolbar, Write/Preview, file drop), `Markdown` (safe display, attached pictures), `PictureViewer` (large picture with zoom and previous / next), `FileInput`, `PasswordField`, `FormError`, `FormActions`, `Table`, `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, tickets (list, new, detail with the *Activity* timeline, *Files* section, comment form and assigning people and groups), groups (Support and Admin: members, requests to join), admin (users, categories), forbidden, not-found and error pages. A page's error is shown inside the layout, so the menu stays available.
 
 ## 5. Backend
 
@@ -187,6 +188,7 @@ flowchart TB
         auth["auth<br/>login, logout, me, password"]
         users["users<br/>accounts, roles"]
         categories["categories"]
+        groups["groups<br/>members, join requests"]
         tickets["tickets<br/>CRUD, assignment, status machine,<br/>comments, internal notes, uploads"]
         attachments["attachments<br/>download"]
         sla["sla<br/>targets, due dates"]
@@ -199,14 +201,16 @@ flowchart TB
     auth --> users
     tickets --> users
     tickets --> categories
+    tickets --> groups
+    groups --> users
     tickets --> sla
     attachments --> tickets
     reports --> tickets
     tickets -. "events" .-> notifications
-    auth & users & categories & tickets & attachments & sla & notifications & reports --> prisma
+    auth & users & categories & groups & tickets & attachments & sla & notifications & reports --> prisma
 ```
 
-Comments and uploads live in the `tickets` module, because every rule about them depends on the ticket (who may see it, its status); `lib/uploads.ts` holds the file handling they share. Only the download has its own `attachments` module. Solid arrows are service calls. Dotted arrows are **events** on an in-process `EventEmitter`: `tickets` emits `ticket.assigned`, `notifications` reacts. That way `tickets` doesn't need to know that notifications exist.
+Comments and uploads live in the `tickets` module, because every rule about them depends on the ticket (who may see it, its status); `lib/uploads.ts` holds the file handling they share. Only the download has its own `attachments` module. `groups` holds the group rules (`groups.policy.ts`, pure functions like the ticket rules); the tickets module reads a ticket's groups and their members straight from the database, and `users` calls `groups` to write the audit entries when someone whose role becomes Requester leaves their groups. Solid arrows are service calls. Dotted arrows are **events** on an in-process `EventEmitter`: `tickets` emits `ticket.assigned`, `notifications` reacts. That way `tickets` doesn't need to know that notifications exist.
 
 ### 5.2 Request lifecycle
 
@@ -365,6 +369,12 @@ erDiagram
     USER ||--o{ TICKET : "creates"
     TICKET ||--o{ TICKET_ASSIGNEE : "has"
     USER ||--o{ TICKET_ASSIGNEE : "is assigned"
+    GROUP ||--o{ GROUP_MEMBER : "has"
+    USER ||--o{ GROUP_MEMBER : "belongs to"
+    GROUP ||--o{ GROUP_JOIN_REQUEST : "receives"
+    USER ||--o{ GROUP_JOIN_REQUEST : "asks"
+    TICKET ||--o{ TICKET_GROUP : "has"
+    GROUP ||--o{ TICKET_GROUP : "is assigned"
     CATEGORY ||--o{ TICKET : "classifies"
     TICKET ||--o{ COMMENT : "has"
     USER ||--o{ COMMENT : "writes"
@@ -443,6 +453,29 @@ erDiagram
     TICKET_ASSIGNEE {
         int ticketId PK, FK
         int userId PK, FK "a Support or Admin user"
+        datetime assignedAt
+    }
+    GROUP {
+        int id PK
+        string name UK
+        boolean isActive
+        datetime createdAt
+        datetime updatedAt
+    }
+    GROUP_MEMBER {
+        int groupId PK, FK
+        int userId PK, FK "a Support or Admin user"
+        datetime addedAt
+    }
+    GROUP_JOIN_REQUEST {
+        int id PK
+        int groupId FK
+        int userId FK "only open requests are stored"
+        datetime createdAt
+    }
+    TICKET_GROUP {
+        int ticketId PK, FK
+        int groupId PK, FK "its current members count as assignees"
         datetime assignedAt
     }
     TICKET_EVENT {

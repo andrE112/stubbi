@@ -42,7 +42,10 @@ export const ticketEventTypeSchema = z.enum([
 ]);
 export type TicketEventType = z.infer<typeof ticketEventTypeSchema>;
 
-/** Actions written to the audit log when an admin changes something (F-04, F-05). */
+/**
+ * Actions written to the audit log when an admin changes something (F-04, F-05), and
+ * every change to a group's members, whoever makes it (F-21).
+ */
 export const auditActionSchema = z.enum([
   'USER_CREATED',
   'USER_UPDATED',
@@ -51,6 +54,10 @@ export const auditActionSchema = z.enum([
   'USER_PASSWORD_RESET',
   'CATEGORY_CREATED',
   'CATEGORY_UPDATED',
+  'GROUP_CREATED',
+  'GROUP_UPDATED',
+  'GROUP_MEMBER_ADDED',
+  'GROUP_MEMBER_REMOVED',
   'TICKET_DELETED',
 ]);
 export type AuditAction = z.infer<typeof auditActionSchema>;
