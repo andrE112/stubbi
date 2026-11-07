@@ -12,6 +12,7 @@ import {
 } from './pages/change-password/ChangePasswordPage.tsx';
 import { CategoriesPage, categoriesLoader } from './pages/admin/categories/CategoriesPage.tsx';
 import { categoriesAction } from './pages/admin/categories/categoriesAction.ts';
+import { skipReloadOnSort } from './lists/sorting.ts';
 import { UsersPage, usersLoader } from './pages/admin/users/UsersPage.tsx';
 import { usersAction } from './pages/admin/users/usersAction.ts';
 import { GroupsPage, groupsLoader } from './pages/groups/GroupsPage.tsx';
@@ -93,6 +94,8 @@ export const routes: RouteObject[] = [
             element: <CategoriesPage />,
             loader: categoriesLoader,
             action: categoriesAction,
+            // The categories are sorted on the page: a new sort needs no reload.
+            shouldRevalidate: skipReloadOnSort,
           },
           { path: 'profile', element: <ProfilePage />, loader: profileLoader },
           { path: 'forbidden', element: <ForbiddenPage /> },

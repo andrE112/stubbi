@@ -13,6 +13,7 @@ import {
 } from '../../../test/stubApi.ts';
 import { CategoriesPage, categoriesLoader } from './CategoriesPage.tsx';
 import { categoriesAction } from './categoriesAction.ts';
+import { skipReloadOnSort } from '../../../lists/sorting.ts';
 
 afterEach(async () => {
   cleanup();
@@ -27,6 +28,7 @@ function renderCategoriesPage() {
         element: <CategoriesPage />,
         loader: categoriesLoader,
         action: categoriesAction,
+        shouldRevalidate: skipReloadOnSort,
       },
       { path: '/forbidden', element: <p>Forbidden page</p> },
     ],
@@ -71,6 +73,37 @@ describe('CategoriesPage', () => {
     expect(callsTo(fetchStub, 'GET', '/api/categories')[0][0]).toBe(
       '/api/categories?includeInactive=true',
     );
+  });
+
+  it('sorts by name or status when a column heading is clicked, on the page itself', async () => {
+    const fetchStub = await stubApiAs(
+      adminUser,
+      fakeCategoryApi([
+        { id: 1, name: 'network', isActive: true },
+        { id: 2, name: 'Old printers', isActive: false },
+        { id: 3, name: 'Accounts', isActive: true },
+      ]),
+    );
+    renderCategoriesPage();
+    const table = await screen.findByRole('table', { name: 'Categories' });
+    const names = () =>
+      within(table)
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => row.firstElementChild?.textContent);
+
+    // By name, A to Z, ignoring upper and lower case.
+    expect(names()).toEqual(['Accounts', 'network', 'Old printers']);
+    fireEvent.click(within(table).getByRole('button', { name: 'Name' }));
+    await waitFor(() => expect(names()).toEqual(['Old printers', 'network', 'Accounts']));
+
+    fireEvent.click(within(table).getByRole('button', { name: 'Status' }));
+    await waitFor(() => expect(names()).toEqual(['network', 'Accounts', 'Old printers']));
+    expect(
+      within(table).getByRole('columnheader', { name: 'Status' }).getAttribute('aria-sort'),
+    ).toBe('ascending');
+    // Sorting happens on the page: the list was loaded only once.
+    expect(callsTo(fetchStub, 'GET', '/api/categories')).toHaveLength(1);
   });
 
   it('shows an empty state when there are no categories', async () => {

@@ -480,6 +480,55 @@ describe('GET /api/tickets', () => {
     );
   });
 
+  it('sorts by title, category name and requester name in both directions', async () => {
+    for (const sort of [
+      'title',
+      'category',
+      'requester',
+      // (assignees has its own test: unassigned tickets stay last in both directions)
+      'status',
+      'createdAt',
+      'updatedAt',
+    ]) {
+      const ids = async (order: string) =>
+        (await list(support, `&sort=${sort}&order=${order}`)).items.map((item) => item.id);
+      const ascending = await ids('asc');
+      // The id breaks ties in the same direction, so descending is exactly the reverse.
+      expect(ascending).toHaveLength(4);
+      expect(await ids('desc')).toEqual([...ascending].reverse());
+    }
+    // The titles really are in order, upper and lower case mixed as in a dictionary.
+    const byTitle = await list(support, '&sort=title&order=asc');
+    expect(byTitle.items.map((item) => item.title.replace(`${tag} `, ''))).toEqual([
+      'alpha',
+      'Bravo 50% done',
+      'charlie_x',
+      'delta',
+    ]);
+  });
+
+  it('sorts by the first assignee shown, unassigned tickets last in both directions', async () => {
+    // alpha: Sam (support) first, then otherSupport. Bravo: otherSupport first, then the
+    // admin. charlie_x and delta: nobody.
+    const names = (page: Awaited<ReturnType<typeof list>>) =>
+      page.items.map((item) => item.assignees[0]?.fullName ?? 'unassigned');
+    const ascending = await list(support, '&sort=assignees&order=asc');
+    const descending = await list(support, '&sort=assignees&order=desc');
+
+    const firstNames = names(ascending).filter((name) => name !== 'unassigned');
+    expect(firstNames).toEqual(
+      [...firstNames].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })),
+    );
+    expect(names(ascending).slice(-2)).toEqual(['unassigned', 'unassigned']);
+    expect(names(descending).slice(-2)).toEqual(['unassigned', 'unassigned']);
+    expect(names(descending).slice(0, 2)).toEqual([...firstNames].reverse());
+
+    // Pages cut the sorted list, and the total counts every match.
+    const second = await list(support, '&sort=assignees&order=asc&pageSize=3&page=2');
+    expect(second).toMatchObject({ total: 4, page: 2 });
+    expect(second.items.map((item) => item.id)).toEqual([ascending.items[3]!.id]);
+  });
+
   it('paginates and reports the total', async () => {
     const first = await list(support, '&sort=id&order=asc&pageSize=3&page=1');
     const second = await list(support, '&sort=id&order=asc&pageSize=3&page=2');

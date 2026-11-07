@@ -111,6 +111,30 @@ describe('UsersPage', () => {
     expect(callsTo(fetchStub, 'GET', '/api/users')[0][0]).toBe('/api/users');
   });
 
+  it('sorts by a column when its heading is clicked', async () => {
+    const fetchStub = await stubApiAs(adminUser, { 'GET /api/users': () => usersPage([ada]) });
+    const router = renderUsersPage('/admin/users?role=ADMIN');
+    const table = await screen.findByRole('table');
+
+    // By name, A to Z, unless asked otherwise.
+    expect(
+      within(table).getByRole('columnheader', { name: 'Name' }).getAttribute('aria-sort'),
+    ).toBe('ascending');
+
+    fireEvent.click(within(table).getByRole('button', { name: 'Email' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?role=ADMIN&sort=email'));
+    await waitFor(() =>
+      expect(callsTo(fetchStub, 'GET', '/api/users').at(-1)?.[0]).toBe(
+        '/api/users?role=ADMIN&sort=email',
+      ),
+    );
+
+    fireEvent.click(await within(table).findByRole('button', { name: 'Email' }));
+    await waitFor(() =>
+      expect(router.state.location.search).toBe('?role=ADMIN&sort=email&order=desc'),
+    );
+  });
+
   it('puts a changed filter into the URL and loads the matching list', async () => {
     const fetchStub = await stubApiAs(adminUser, { 'GET /api/users': () => usersPage([ada]) });
     const router = renderUsersPage();
