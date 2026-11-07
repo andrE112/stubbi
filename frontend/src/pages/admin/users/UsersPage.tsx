@@ -16,6 +16,7 @@ import { Table } from '../../../components/Table/Table.tsx';
 import type { TableColumn } from '../../../components/Table/Table.tsx';
 import { readSort, sortForApi, useUrlSort, writeSort } from '../../../lists/sorting.ts';
 import { TextField } from '../../../components/TextField/TextField.tsx';
+import { UserName } from '../../../components/UserName/UserName.tsx';
 import { ResetPasswordDialog } from './ResetPasswordDialog.tsx';
 import { UserFormDialog } from './UserFormDialog.tsx';
 import type { usersAction } from './usersAction.ts';
@@ -235,7 +236,9 @@ export function UsersPage() {
       >
         {users.items.map((user) => (
           <tr key={user.id}>
-            <td>{user.fullName}</td>
+            <td>
+              <UserName user={user} />
+            </td>
             <td>{user.email}</td>
             <td>{ROLE_LABELS[user.role]}</td>
             <td>

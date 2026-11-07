@@ -9,6 +9,7 @@ import {
 import { Button } from '../../../components/Button/Button.tsx';
 import { formatFileSize } from '../../../tickets/format.ts';
 import styles from './AttachmentList.module.scss';
+import { UserName } from '../../../components/UserName/UserName.tsx';
 
 type AttachmentListProps = {
   attachments: Attachment[];
@@ -90,7 +91,8 @@ export function AttachmentList({ attachments, zipName, withHeading = false }: At
               {attachment.fileName}
             </button>
             <span className={styles.meta}>
-              {`${formatFileSize(attachment.sizeBytes)}, added by ${attachment.uploadedBy.fullName}`}
+              {formatFileSize(attachment.sizeBytes)}, added by{' '}
+              <UserName user={attachment.uploadedBy} />
             </span>
           </li>
         ))}

@@ -213,7 +213,7 @@ flowchart TB
 
 The note from Step 5 is done: internal notes, and the files on them, never reach requesters, also not through the history.
 
-**Added after Step 6** (the author's requests, 2026-11-04 and 05): Markdown editor with toolbar and preview, keyboard shortcuts, coloured status badges in the history, several assignees per ticket, @-mentions, pictures shown inside the text with a picture viewer (zoom, previous / next), *Download all* as one ZIP, and groups (F-21): a *Groups* page with join requests, tickets assigned to whole groups, and @-mentions of groups, `@all`, `@Support` and `@Admin`.
+**Added after Step 6** (the author's requests, 2026-11-04 to 07): profile statistics (F-22) for every role, with names that open a person's statistics for admins; Step 8's dashboards can reuse its queries and components (`StatTile`, `ColumnChart`). Also: Markdown editor with toolbar and preview, keyboard shortcuts, coloured status badges in the history, several assignees per ticket, @-mentions, pictures shown inside the text with a picture viewer (zoom, previous / next), *Download all* as one ZIP, and groups (F-21): a *Groups* page with join requests, tickets assigned to whole groups, and @-mentions of groups, `@all`, `@Support` and `@Admin`.
 
 ---
 

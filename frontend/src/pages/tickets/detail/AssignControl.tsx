@@ -8,6 +8,8 @@ import { FormError } from '../../../components/FormError/FormError.tsx';
 import { Select } from '../../../components/Select/Select.tsx';
 import type { ticketAction } from './ticketAction.ts';
 import styles from './AssignControl.module.scss';
+import { joinNodes } from '../../../components/UserName/joinNodes.tsx';
+import { UserName } from '../../../components/UserName/UserName.tsx';
 
 type AssignControlProps = {
   ticket: TicketDetail;
@@ -86,7 +88,7 @@ export function AssignControl({
               key={person.id}
               className={keepsLast ? `${styles.chip} ${styles.fixed}` : styles.chip}
             >
-              {person.fullName}
+              <UserName user={person} />
               {!keepsLast && (
                 <button
                   type="button"
@@ -137,7 +139,9 @@ export function AssignControl({
               </div>
               <p className={styles.members}>
                 {group.members.length > 0
-                  ? group.members.map((member) => member.fullName).join(', ')
+                  ? joinNodes(
+                      group.members.map((member) => <UserName key={member.id} user={member} />),
+                    )
                   : 'No members yet'}
               </p>
             </li>

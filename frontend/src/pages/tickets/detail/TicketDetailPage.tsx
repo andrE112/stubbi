@@ -18,7 +18,9 @@ import { Button } from '../../../components/Button/Button.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
 import { TicketPriorityBadge } from '../../../components/TicketPriorityBadge/TicketPriorityBadge.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
-import { formatAssignees, formatDate, formatDateTime } from '../../../tickets/format.ts';
+import { formatDate, formatDateTime } from '../../../tickets/format.ts';
+import { AssigneeNames } from '../../../components/UserName/AssigneeNames.tsx';
+import { UserName } from '../../../components/UserName/UserName.tsx';
 import { CLOSE_REASON_LABELS, transitionLabel } from '../../../tickets/labels.ts';
 import { mentionCandidates } from '../../../tickets/mentionCandidates.ts';
 import { isPictureAttachment } from '../../../tickets/pictures.ts';
@@ -153,11 +155,17 @@ export function TicketDetailPage() {
           announce that pairing. */}
       <dl className={styles.details}>
         <dt>Requester</dt>
-        <dd>{ticket.requester.fullName}</dd>
+        <dd>
+          <UserName user={ticket.requester} />
+        </dd>
         <dt>Created by</dt>
-        <dd>{ticket.createdBy.fullName}</dd>
+        <dd>
+          <UserName user={ticket.createdBy} />
+        </dd>
         <dt>Assignees</dt>
-        <dd>{formatAssignees(ticket.assignees, ticket.groups)}</dd>
+        <dd>
+          <AssigneeNames assignees={ticket.assignees} groups={ticket.groups} />
+        </dd>
         <dt>Category</dt>
         <dd>{ticket.category.name}</dd>
         <dt>Priority</dt>

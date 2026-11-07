@@ -1,4 +1,4 @@
-// Builds the Express app: middleware + routes (docs/architecture.md §5.2, §5.3).
+// Builds the Express app: middleware + routes (docs/architecture.md Â§5.2, Â§5.3).
 // Kept separate from server.ts (which calls .listen()) so tests can create the app
 // and start it on a random port instead of the real one.
 import express, { Router } from 'express';
@@ -10,6 +10,7 @@ import { originCheck } from './middleware/origin-check.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
 import { usersRouter } from './modules/users/users.routes.ts';
+import { statsRouter } from './modules/stats/stats.routes.ts';
 import { categoriesRouter } from './modules/categories/categories.routes.ts';
 import { groupsRouter } from './modules/groups/groups.routes.ts';
 import { ticketsRouter } from './modules/tickets/tickets.routes.ts';
@@ -31,6 +32,7 @@ export function createApp() {
   apiRouter.use('/auth', originCheck);
   apiRouter.use(authRouter);
   apiRouter.use(usersRouter);
+  apiRouter.use(statsRouter);
   apiRouter.use(categoriesRouter);
   apiRouter.use(groupsRouter);
   apiRouter.use(ticketsRouter);
