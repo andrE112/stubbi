@@ -2,6 +2,7 @@ import { NavLink, Outlet, useLoaderData, useNavigate } from 'react-router';
 import type { rootLoader } from '../router.tsx';
 import { logout } from '../api/auth.ts';
 import { AuthProvider, useAuth } from '../auth/AuthContext.tsx';
+import { AppIcon } from '../components/AppIcon/AppIcon.tsx';
 import { Button } from '../components/Button/Button.tsx';
 import { ThemeSwitch } from '../components/ThemeSwitch/ThemeSwitch.tsx';
 import styles from './AppLayout.module.scss';
@@ -50,7 +51,10 @@ function AppShell() {
       </a>
 
       <header className={styles.header}>
-        <span className={styles.brand}>Stubbi</span>
+        <span className={styles.brand}>
+          <AppIcon />
+          Stubbi
+        </span>
         <nav aria-label="Main" className={styles.nav}>
           <NavLink to="/" end className={linkClassName}>
             Home

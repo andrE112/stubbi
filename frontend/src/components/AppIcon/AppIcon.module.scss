@@ -1,0 +1,27 @@
+// Sized with the text next to it (em), so it grows and shrinks with the name.
+.icon {
+  display: block;
+  width: 1.6em;
+  height: 1.2em;
+  flex-shrink: 0;
+}
+
+.ticket {
+  fill: var(--color-primary);
+}
+
+// The details are drawn in the header's background colour, so they look cut out of the
+// ticket, in both themes.
+.detail {
+  fill: none;
+  stroke: var(--color-surface);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.perforation {
+  fill: none;
+  stroke: var(--color-surface);
+  stroke-width: 1.2;
+  stroke-dasharray: 1 1.4;
+}
