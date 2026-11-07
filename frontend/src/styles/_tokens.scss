@@ -1,8 +1,17 @@
 // Design tokens as CSS custom properties, not SCSS variables.
-// They stay available at runtime (visible in dev tools, could power a dark
-// theme later), unlike SCSS variables which only exist at build time.
+// They stay available at runtime (visible in dev tools, and they are what switches
+// the theme: see "Dark mode" at the end), unlike SCSS variables which only exist at
+// build time.
+//
+// Components use the named colours (--color-text, --color-surface, ...), which change
+// with the theme. The grey scale --color-neutral-* stays the same in both themes: use it
+// directly only for something meant to look the same in both, like the picture viewer.
 :root {
-  // Neutral palette (grayscale, light theme).
+  // Tells the browser which theme the page is in, so its own parts (scroll bars, the
+  // date picker, a select's list) match. Dark mode sets it to `dark`.
+  color-scheme: light;
+
+  // Neutral palette (grayscale).
   --color-neutral-0: #ffffff;
   --color-neutral-50: #f7f7f8;
   --color-neutral-100: #eceef0;
@@ -35,9 +44,22 @@
   // Text and surfaces.
   --color-text: var(--color-neutral-900);
   --color-text-muted: var(--color-neutral-500);
+  // Between the two: text on a subtle surface, e.g. a grey badge.
+  --color-text-subtle: var(--color-neutral-700);
+  // Cards, the header, tables, inputs.
   --color-surface: var(--color-neutral-0);
+  // The page behind the cards.
   --color-surface-muted: var(--color-neutral-50);
+  // A small grey area on a surface: code, a chip, a button's hover.
+  --color-surface-subtle: var(--color-neutral-100);
+  // A hover on a subtle area.
+  --color-surface-strong: var(--color-neutral-200);
   --color-border: var(--color-neutral-200);
+  // A border that should stand out, e.g. on hover.
+  --color-border-strong: var(--color-neutral-400);
+  // Something that should stand out strongly, e.g. a closed ticket's badge.
+  --color-emphasis: var(--color-neutral-700);
+  --color-on-emphasis: var(--color-neutral-0);
   // The dimmed layer behind a modal dialog.
   --color-overlay: rgb(0 0 0 / 40%);
   // Behind the picture viewer: darker, so the picture stands out, but the page still shows.
@@ -74,4 +96,66 @@
   // Elevation.
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 8%);
   --shadow-md: 0 4px 12px rgb(0 0 0 / 12%);
+}
+
+// ---------------------------------------------------------------------------
+// Dark mode (F-20)
+//
+// The same named colours with dark values. Everything else (spacing, fonts, the grey
+// scale) stays. Every text colour keeps at least 4.5:1 contrast on the surfaces it is
+// used on (WCAG AA), like the light theme. The status colours turn around: light text
+// on a dark tint.
+//
+// Which theme shows (frontend/src/theme/theme.ts sets `data-theme` on <html>):
+//   - no data-theme ("System", the default): whatever the computer is set to,
+//   - data-theme="dark" or "light": the person's choice in the header, which wins.
+// A Sass mixin (a named block of rules) holds the dark values, so they are written once
+// and used in both places below.
+// ---------------------------------------------------------------------------
+@mixin dark-colors {
+  color-scheme: dark;
+
+  --color-primary: #6ea8fe;
+  --color-primary-hover: #9ec5fe;
+  // A light blue needs dark text on it.
+  --color-on-primary: var(--color-neutral-900);
+
+  --color-success: #6fdd8b;
+  --color-success-bg: #1b3a26;
+  --color-warning: #e3b341;
+  --color-warning-bg: #3b2e10;
+  --color-danger: #ff8a80;
+  --color-danger-bg: #4a1f1b;
+  --color-info: #79b8ff;
+  --color-info-bg: #16314f;
+
+  --color-text: var(--color-neutral-100);
+  --color-text-muted: #9aa1aa;
+  --color-text-subtle: var(--color-neutral-200);
+  --color-surface: #1e2228;
+  --color-surface-muted: var(--color-neutral-900);
+  --color-surface-subtle: #2f343b;
+  --color-surface-strong: #454b54;
+  --color-border: #3d434b;
+  --color-border-strong: var(--color-neutral-400);
+  --color-emphasis: var(--color-neutral-300);
+  --color-on-emphasis: var(--color-neutral-900);
+  // A dark page needs a darker dimming to set a dialog apart.
+  --color-overlay: rgb(0 0 0 / 60%);
+  --color-overlay-strong: rgb(0 0 0 / 80%);
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 50%);
+}
+
+// Chosen in the header: Dark.
+:root[data-theme='dark'] {
+  @include dark-colors;
+}
+
+// "System": dark when the computer is set to dark, unless Light was chosen.
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    @include dark-colors;
+  }
 }

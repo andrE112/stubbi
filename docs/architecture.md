@@ -355,10 +355,37 @@ frontend/src/
 Rules:
 
 - **Component styles** go in a `*.module.scss` next to the component. Vite turns class names into unique ones, so styles never leak between components.
-- **Colours, spacing, font sizes and radii are CSS custom properties** (`var(--color-primary)`), defined in `_tokens.scss`. They work at runtime (e.g. a dark theme later) and show up in browser dev tools. SCSS variables are only for build-time values, such as breakpoints in media queries.
+- **Colours, spacing, font sizes and radii are CSS custom properties** (`var(--color-primary)`), defined in `_tokens.scss`. They work at runtime (they are what switches the theme, see *Dark mode* below) and show up in browser dev tools. SCSS variables are only for build-time values, such as breakpoints in media queries.
+- **Use the named colours** (`--color-text`, `--color-surface`, `--color-surface-subtle`, `--color-border`, …), not the grey scale `--color-neutral-*`: only the named ones change with the theme. The grey scale is for something meant to look the same in both themes (the picture viewer).
 - **Use the Sass module system:** `@use` and `@forward`, never `@import`. `@import` is deprecated and will be removed from Sass.
 - **Keep nesting to at most three levels**, so selectors stay readable.
 - **No inline styles** in components, except for values computed at runtime (e.g. a chart bar's width).
+
+### Dark mode
+
+The app has a light and a dark theme (F-20). Both use the same named colour tokens; `_tokens.scss` gives them light values on `:root` and dark values in a Sass mixin (`dark-colors`). Which set applies depends on the `data-theme` attribute on `<html>`:
+
+| `data-theme` | When | Shows |
+|---|---|---|
+| (none) | *System theme*, the default | Dark if the computer is set to dark (`@media (prefers-color-scheme: dark)`), otherwise light |
+| `light` | *Light theme* chosen | Light, whatever the computer is set to |
+| `dark` | *Dark theme* chosen | Dark |
+
+```mermaid
+flowchart LR
+    start["Page load<br/>(main.tsx)"] --> load["loadTheme():<br/>localStorage 'stubbi-theme'"]
+    switch["Theme choice<br/>in the header"] --> save["saveTheme()"] & apply
+    load --> apply["applyTheme():<br/>set or remove data-theme on &lt;html&gt;"]
+    apply --> css["_tokens.scss picks<br/>the light or dark values"]
+    system["Computer's light/dark setting"] -. "only without data-theme" .-> css
+```
+
+- `frontend/src/theme/theme.ts` reads, saves and applies the choice. It is kept in the browser's `localStorage`, not in the account, so it works on the login page too. If storage is blocked, the theme simply follows the system.
+- `main.tsx` applies the saved theme before React draws anything, so the page doesn't flash in the other theme first.
+- The `ThemeSwitch` component (in the header, for everyone) is a small `<select>`: System, Light, Dark.
+- `color-scheme: light | dark` tells the browser too, so its own parts (scroll bars, date pickers, select lists) match.
+- The dark values keep at least 4.5:1 contrast for all text (WCAG AA), like the light ones.
+- **A new component needs nothing extra for dark mode,** as long as it uses the named colour tokens. A new colour gets a light value on `:root` and a dark one in `dark-colors`.
 
 ### Sortable tables
 

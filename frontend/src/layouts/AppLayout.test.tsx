@@ -91,6 +91,15 @@ describe('AppLayout navigation', () => {
     expect(nav.queryByRole('link', { name: 'Profile' })).toBeNull();
   });
 
+  it('offers the theme switch to everyone, also before logging in', async () => {
+    await renderLayout(null);
+    expect(screen.getByRole('combobox', { name: 'Theme' })).toBeTruthy();
+    cleanup();
+
+    await renderLayout(admin);
+    expect(screen.getByRole('combobox', { name: 'Theme' })).toBeTruthy();
+  });
+
   it('keeps the skip link, the user display and Log out', async () => {
     await renderLayout(admin);
 
