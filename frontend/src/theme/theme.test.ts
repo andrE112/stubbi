@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyTheme, loadTheme, saveTheme } from './theme.ts';
+import { applyTheme, loadTheme, saveTheme, shownTheme } from './theme.ts';
 
 afterEach(() => {
   localStorage.clear();
@@ -36,6 +36,17 @@ describe('the theme', () => {
     });
     expect(loadTheme()).toBe('system');
     expect(() => saveTheme('dark')).not.toThrow();
+  });
+
+  it('knows which theme is on screen: the choice, or else what the computer is set to', () => {
+    expect(shownTheme('dark')).toBe('dark');
+    expect(shownTheme('light')).toBe('light');
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    expect(shownTheme('system')).toBe('dark');
+    expect(shownTheme('light')).toBe('light');
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    expect(shownTheme('system')).toBe('light');
+    vi.unstubAllGlobals();
   });
 
   it('puts the choice on <html> for the CSS, and nothing for System', () => {
