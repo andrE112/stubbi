@@ -555,6 +555,32 @@ export async function updateTicket(
 // Status
 // ---------------------------------------------------------------------------
 
+/**
+ * Records who is on the ticket at this moment (its personal assignees and the current
+ * members of its groups) as having resolved or closed it, for the profile statistics
+ * (F-22). Groups are a live link, so this copy keeps someone's past numbers from changing
+ * when they join or leave a group later. A ticket resolved a second time, after being
+ * reopened, keeps its first record (`skipDuplicates`).
+ */
+async function recordOutcomeMembers(
+  tx: Prisma.TransactionClient,
+  ticketId: number,
+  outcome: 'RESOLVED' | 'CLOSED',
+  at: Date,
+): Promise<void> {
+  const people = await tx.ticketAssignee.findMany({ where: { ticketId }, select: { userId: true } });
+  const groupMembers = await tx.groupMember.findMany({
+    where: { group: { tickets: { some: { ticketId } } } },
+    select: { userId: true },
+  });
+  // A Set drops someone who is both assigned personally and in a group.
+  const userIds = new Set([...people, ...groupMembers].map((row) => row.userId));
+  await tx.ticketOutcomeMember.createMany({
+    data: [...userIds].map((userId) => ({ ticketId, userId, outcome, recordedAt: at })),
+    skipDuplicates: true,
+  });
+}
+
 export async function changeStatus(
   actor: Actor,
   id: number,
@@ -595,6 +621,11 @@ export async function changeStatus(
     // and gets a 409, instead of silently repeating or undoing the first one's change.
     const { count } = await tx.ticket.updateMany({ where: { id, status: ticket.status }, data });
     if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
+
+    // Who is on the ticket right now gets the credit for resolving or closing it.
+    if (input.status === 'RESOLVED' || input.status === 'CLOSED') {
+      await recordOutcomeMembers(tx, id, input.status, now);
+    }
 
     // The note that came with the change is a public comment by this person.
     const comment = input.comment
@@ -920,6 +951,7 @@ export async function closeStaleResolvedTickets(now = new Date()): Promise<numbe
       });
       if (count === 0) return false;
 
+      await recordOutcomeMembers(tx, id, 'CLOSED', now);
       await addEvent(tx, id, null, 'STATUS_CHANGED', {
         from: 'RESOLVED',
         to: 'CLOSED',
