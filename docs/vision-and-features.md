@@ -6,6 +6,8 @@
 
 Support requests usually arrive through scattered channels such as email, chat or a quick word in the hallway. Requests get lost, nobody knows who owns them, and requesters can't see progress.
 
+**The name** comes from *stub*: the part of a ticket or a postal receipt you tear off along the perforation and keep as proof that something was handed in. The app icon next to the name in the header shows such a ticket with its stub (a dashed tear line between two notches, a postmark on the stub).
+
 **Stubbi** is a web-based ticket management system for **one organisation**. Every request becomes a **ticket** with an owner, status, priority, deadline and full history. Each user role gets exactly the access it needs to create, assign, track and resolve tickets.
 
 > *Thesis abstract:* The thesis covers the design and development of a web-based ticket management system for organizing, tracking and resolving user support requests. The system supports creating, assigning, tracking and resolving tickets, and different user roles have appropriate levels of access and functionality.
