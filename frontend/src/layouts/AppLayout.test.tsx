@@ -100,6 +100,12 @@ describe('AppLayout navigation', () => {
     expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeTruthy();
   });
 
+  it('shows the app icon next to the name, hidden from screen readers', async () => {
+    await renderLayout(null);
+    const brand = screen.getByText('Stubbi');
+    expect(brand.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('keeps the skip link, the user display and Log out', async () => {
     await renderLayout(admin);
 
