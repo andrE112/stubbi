@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defineSort, sortQueryFields } from './sorting.ts';
 import { emailSchema } from './auth.ts';
 import { roleSchema } from './enums.ts';
 
@@ -73,11 +74,14 @@ export const userOptionSchema = z.object({
 export type UserOption = z.infer<typeof userOptionSchema>;
 
 /**
- * The columns the user list may be sorted by. `name` is the full name, `status` puts
- * active accounts first when ascending.
+ * The columns the user list may be sorted by (shared/src/sorting.ts). `name` is the full
+ * name, `status` puts active accounts first when ascending. By name, A to Z, by default.
  */
-export const USER_SORT_FIELDS = ['name', 'email', 'role', 'status', 'createdAt'] as const;
-export type UserSortField = (typeof USER_SORT_FIELDS)[number];
+export const USER_SORT = defineSort(['name', 'email', 'role', 'status', 'createdAt'], {
+  sort: 'name',
+  order: 'asc',
+});
+export type UserSortField = (typeof USER_SORT.fields)[number];
 
 /** Filters and order for the user list: `?q=ada&role=ADMIN&isActive=true&sort=email&order=desc`. */
 export const userListQuerySchema = z.object({
@@ -87,7 +91,6 @@ export const userListQuerySchema = z.object({
     .enum(['true', 'false'])
     .optional()
     .transform((value) => (value === undefined ? undefined : value === 'true')),
-  sort: z.enum(USER_SORT_FIELDS).default('name'),
-  order: z.enum(['asc', 'desc']).default('asc'),
+  ...sortQueryFields(USER_SORT),
 });
 export type UserListQuery = z.infer<typeof userListQuerySchema>;

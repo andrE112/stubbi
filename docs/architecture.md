@@ -360,6 +360,35 @@ Rules:
 - **Keep nesting to at most three levels**, so selectors stay readable.
 - **No inline styles** in components, except for values computed at runtime (e.g. a chart bar's width).
 
+### Sortable tables
+
+Every table sorts the same way: click a column heading to sort by it, click it again to turn the order around. The sort lives in the address (`?sort=email&order=desc`) like the filters, so a reload, the back button and a shared link keep it. Three small pieces make this reusable:
+
+| Piece | Where | What it does |
+|---|---|---|
+| `defineSort(fields, defaults)` | `shared/src/sorting.ts` | Describes one list's sortable columns and its default sort, e.g. `TICKET_SORT`, `USER_SORT`, `CATEGORY_SORT`. `sortQueryFields()` turns it into the API's `sort` and `order` query fields (anything else: `400`) |
+| `Table` with `{ label, sortKey }` columns | `frontend/src/components/Table` | Draws a sortable heading as a button with an arrow and `aria-sort`; `nextSort()` decides the next sort |
+| `useUrlSort`, `readSort`, `sortForApi`, `sortRows`, `skipReloadOnSort` | `frontend/src/lists/sorting.ts` | Read and write the sort in the address, send it to the API, or sort a list that is already loaded whole |
+
+```mermaid
+flowchart LR
+    click["Click on a heading"] --> hook["useUrlSort:<br/>nextSort, write ?sort=&order="]
+    hook --> url["Address changes"]
+    url --> server{"Long list?"}
+    server -- "yes: paginated" --> loader["Loader: readSort + sortForApi"] --> api["API: sortQueryFields,<br/>ORDER BY …, id"]
+    server -- "no: loaded whole" --> rows["Page: sortRows<br/>(route: skipReloadOnSort)"]
+```
+
+**Making another table sortable:**
+
+1. In `shared/`, describe its columns: `export const THING_SORT = defineSort(['name', 'createdAt'], { sort: 'name', order: 'asc' })`.
+2. Give the table's columns a `sortKey` from those fields, and pass `const { sort, onSort } = useUrlSort(THING_SORT)` to `<Table sort={sort} onSort={onSort}>`.
+3. Then either:
+   - **sorted by the API** (long, paginated lists): add `...sortQueryFields(THING_SORT)` to the list's query schema, map each field to a Prisma `orderBy` in the service (the id as tie-breaker), and send `...sortForApi(readSort(params, THING_SORT), THING_SORT)` from the loader; or
+   - **sorted on the page** (short lists the API sends whole): `sortRows(rows, sort, { name: (row) => row.name, … })`, and `shouldRevalidate: skipReloadOnSort` on the route, so a new sort doesn't load the list again.
+
+Sorted by the API today: tickets and users. Sorted on the page: categories. The ticket list's *Assignees* column is the one sort the database can't do (it sorts by the first of several related names), so the tickets service sorts the matching ids itself and then loads only the requested page (`listByAssignees`).
+
 ## 7. Domain model
 
 ```mermaid

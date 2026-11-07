@@ -129,7 +129,7 @@ Ticket list parameters (Step 5):
 
 | Parameter | Values |
 |---|---|
-| `sort` | `id`, `title`, `status`, `priority`, `category` (its name), `requester` (their full name), `createdAt` (default, with `order=desc`), `updatedAt`. The ticket number breaks ties |
+| `sort` | `id`, `title`, `status`, `priority`, `category` (its name), `requester` (their full name), `assignees` (the first name in the Assignees column: the first person assigned, else the first group; unassigned tickets last in both directions), `createdAt` (default, with `order=desc`), `updatedAt`. The ticket number breaks ties |
 | `status`, `priority`, `categoryId` | Repeatable |
 | `assignee` | `me` (I am one of the assignees), `none` (nobody assigned) or a user ID (that user is one of them) |
 | `createdFrom`, `createdTo` | Dates (`2026-11-03`), both inclusive, whole days in UTC |

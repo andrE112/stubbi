@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defineSort } from './sorting.ts';
 
 // Request and response shapes for /api/categories, what a ticket can be about (F-05).
 
@@ -34,3 +35,9 @@ export const updateCategoryRequestSchema = z
     message: 'Change at least one field.',
   });
 export type UpdateCategoryRequest = z.infer<typeof updateCategoryRequestSchema>;
+
+/**
+ * The columns the admin's category table sorts by. The list is short and loaded whole,
+ * so the page sorts it itself (sortRows in the frontend); the API keeps its own order.
+ */
+export const CATEGORY_SORT = defineSort(['name', 'status'], { sort: 'name', order: 'asc' });

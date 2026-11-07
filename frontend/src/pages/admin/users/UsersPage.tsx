@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useFetcher, useLoaderData, useSearchParams } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
-import { ROLES, USER_SORT_FIELDS, roleSchema } from '@stubbi/shared';
-import type { Page, Role, User, UserSortField } from '@stubbi/shared';
+import { ROLES, USER_SORT, roleSchema } from '@stubbi/shared';
+import type { Page, Role, User } from '@stubbi/shared';
 import { listUsers } from '../../../api/users.ts';
 import { requireRole, requireUser } from '../../../auth/guards.ts';
 import { ROLE_LABELS } from '../../../auth/roles.ts';
@@ -12,8 +12,9 @@ import { Button } from '../../../components/Button/Button.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
 import { Pagination } from '../../../components/Pagination/Pagination.tsx';
 import { Select } from '../../../components/Select/Select.tsx';
-import { Table, nextSort } from '../../../components/Table/Table.tsx';
-import type { SortOrder, TableColumn } from '../../../components/Table/Table.tsx';
+import { Table } from '../../../components/Table/Table.tsx';
+import type { TableColumn } from '../../../components/Table/Table.tsx';
+import { readSort, sortForApi, useUrlSort, writeSort } from '../../../lists/sorting.ts';
 import { TextField } from '../../../components/TextField/TextField.tsx';
 import { ResetPasswordDialog } from './ResetPasswordDialog.tsx';
 import { UserFormDialog } from './UserFormDialog.tsx';
@@ -28,20 +29,14 @@ type Filters = {
   q: string;
   role: Role | '';
   isActive: 'true' | 'false' | '';
-  sort: UserSortField;
-  order: SortOrder;
   page: number;
 };
 
-// What the filter form is holding: the filters, without the page and the sort (the sort
-// is chosen by clicking a column heading).
-type Draft = Omit<Filters, 'page' | 'sort' | 'order'>;
+// What the filter form is holding: the same as the filters, minus the page.
+// (The sort is chosen by clicking a column heading: lists/sorting.ts.)
+type Draft = Omit<Filters, 'page'>;
 
-// What the API does when `sort` and `order` are left out: by name, A to Z.
-const DEFAULT_SORT: UserSortField = 'name';
-const DEFAULT_ORDER: SortOrder = 'asc';
-
-// The table's columns; all but "Actions" sort the list when their heading is clicked.
+// The table's columns; all but "Actions" sort the list (a field of USER_SORT).
 const COLUMNS: TableColumn[] = [
   { label: 'Name', sortKey: 'name' },
   { label: 'Email', sortKey: 'email' },
@@ -50,22 +45,6 @@ const COLUMNS: TableColumn[] = [
   { label: 'Created', sortKey: 'createdAt' },
   { label: 'Actions' },
 ];
-
-function toSort(value: string | null): UserSortField {
-  return USER_SORT_FIELDS.find((field) => field === value) ?? DEFAULT_SORT;
-}
-
-function toOrder(value: string | null): SortOrder {
-  return value === 'asc' || value === 'desc' ? value : DEFAULT_ORDER;
-}
-
-// Puts the sort into the address, leaving out what the API does anyway.
-function setSortParams(params: URLSearchParams, sort: UserSortField, order: SortOrder) {
-  if (sort !== DEFAULT_SORT) params.set('sort', sort);
-  else params.delete('sort');
-  if (order !== DEFAULT_ORDER) params.set('order', order);
-  else params.delete('order');
-}
 
 // Values that make no sense (an unknown role, a page like "abc") are turned into "no
 // filter" instead of causing an error: anyone can type anything into the address bar.
@@ -85,8 +64,6 @@ function readFilters(params: URLSearchParams): Filters {
     q: params.get('q')?.trim() ?? '',
     role: toRole(params.get('role')),
     isActive: toIsActive(params.get('isActive')),
-    sort: toSort(params.get('sort')),
-    order: toOrder(params.get('order')),
     page: Number.isInteger(page) && page > 0 ? page : 1,
   };
 }
@@ -104,14 +81,13 @@ export async function usersLoader({ request }: LoaderFunctionArgs): Promise<User
   const user = await requireUser(request);
   requireRole(user, ['ADMIN']);
 
-  const filters = readFilters(new URL(request.url).searchParams);
+  const params = new URL(request.url).searchParams;
+  const filters = readFilters(params);
   const users = await listUsers({
     q: filters.q || undefined,
     role: filters.role || undefined,
     isActive: filters.isActive === '' ? undefined : filters.isActive === 'true',
-    // Left out when they are what the API does anyway (by name, A to Z).
-    sort: filters.sort === DEFAULT_SORT ? undefined : filters.sort,
-    order: filters.order === DEFAULT_ORDER ? undefined : filters.order,
+    ...sortForApi(readSort(params, USER_SORT), USER_SORT),
     page: filters.page,
   });
   return { users, filters };
@@ -129,6 +105,8 @@ function formatDate(isoDate: string): string {
 export function UsersPage() {
   const { users, filters } = useLoaderData<typeof usersLoader>();
   const [searchParams, setSearchParams] = useSearchParams();
+  // The column the list is sorted by, and what a click on a heading does (lists/sorting.ts).
+  const { sort, onSort } = useUrlSort(USER_SORT);
   const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
 
   // What the person has typed into the filter form but not applied yet.
@@ -164,23 +142,14 @@ export function UsersPage() {
     if (draft.q.trim()) next.set('q', draft.q.trim());
     if (draft.role) next.set('role', draft.role);
     if (draft.isActive) next.set('isActive', draft.isActive);
-    setSortParams(next, filters.sort, filters.order);
+    writeSort(next, sort, USER_SORT);
     setSearchParams(next);
   }
 
   function clearFilters() {
     // The sort is not a filter, so it stays.
     const next = new URLSearchParams();
-    setSortParams(next, filters.sort, filters.order);
-    setSearchParams(next);
-  }
-
-  // A click on a column heading: sort by it, or turn the direction around (see Table.tsx).
-  function sortBy(key: string) {
-    const sort = nextSort({ key: filters.sort, order: filters.order }, key);
-    const next = new URLSearchParams(searchParams);
-    next.delete('page');
-    setSortParams(next, toSort(sort.key), sort.order);
+    writeSort(next, sort, USER_SORT);
     setSearchParams(next);
   }
 
@@ -259,8 +228,8 @@ export function UsersPage() {
       <Table
         caption="Users"
         columns={COLUMNS}
-        sort={{ key: filters.sort, order: filters.order }}
-        onSort={sortBy}
+        sort={sort}
+        onSort={onSort}
         isEmpty={users.items.length === 0}
         emptyMessage={hasFilters ? 'No users match these filters.' : 'There are no users yet.'}
       >

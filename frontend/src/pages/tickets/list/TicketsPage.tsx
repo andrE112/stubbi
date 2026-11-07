@@ -6,25 +6,19 @@ import {
   MAX_ID,
   TICKET_PRIORITIES,
   TICKET_SEARCH_MAX_LENGTH,
-  TICKET_SORT_FIELDS,
+  TICKET_SORT,
   TICKET_STATUSES,
 } from '@stubbi/shared';
-import type {
-  Category,
-  Page,
-  TicketListItem,
-  TicketPriority,
-  TicketSortField,
-  TicketStatus,
-} from '@stubbi/shared';
+import type { Category, Page, TicketListItem, TicketPriority, TicketStatus } from '@stubbi/shared';
 import { listCategories } from '../../../api/categories.ts';
 import { listTickets } from '../../../api/tickets.ts';
 import { requireUser } from '../../../auth/guards.ts';
 import { Button } from '../../../components/Button/Button.tsx';
 import { Pagination } from '../../../components/Pagination/Pagination.tsx';
 import { Select } from '../../../components/Select/Select.tsx';
-import { Table, nextSort } from '../../../components/Table/Table.tsx';
-import type { SortOrder, TableColumn } from '../../../components/Table/Table.tsx';
+import { Table } from '../../../components/Table/Table.tsx';
+import type { TableColumn } from '../../../components/Table/Table.tsx';
+import { readSort, sortForApi, useUrlSort, writeSort } from '../../../lists/sorting.ts';
 import { TextField } from '../../../components/TextField/TextField.tsx';
 import { TicketPriorityBadge } from '../../../components/TicketPriorityBadge/TicketPriorityBadge.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
@@ -48,21 +42,15 @@ type Filters = {
   categoryId: string;
   createdFrom: string;
   createdTo: string;
-  sort: TicketSortField;
-  order: SortOrder;
   page: number;
 };
 
-// What the filter form is holding: the same as the filters, minus the tab, the page and
-// the sort (the sort is chosen by clicking a column heading, not in the form).
-type Draft = Omit<Filters, 'assignee' | 'page' | 'sort' | 'order'>;
+// What the filter form is holding: the same as the filters, minus the tab and the page.
+// (The sort is chosen by clicking a column heading: lists/sorting.ts.)
+type Draft = Omit<Filters, 'assignee' | 'page'>;
 
-// These are what the API uses when `sort` and `order` are left out.
-const DEFAULT_SORT: TicketSortField = 'createdAt';
-const DEFAULT_ORDER: SortOrder = 'desc';
-
-// The table's columns. Those with a `sortKey` sort the list when their heading is clicked;
-// the assignees can be several people and groups, so that column has no clear order.
+// The table's columns. Those with a `sortKey` (a field of TICKET_SORT) sort the list when
+// their heading is clicked. Assignees sorts by the first name in the cell.
 const COLUMNS: TableColumn[] = [
   { label: '#', sortKey: 'id' },
   { label: 'Title', sortKey: 'title' },
@@ -70,7 +58,7 @@ const COLUMNS: TableColumn[] = [
   { label: 'Priority', sortKey: 'priority' },
   { label: 'Category', sortKey: 'category' },
   { label: 'Requester', sortKey: 'requester' },
-  { label: 'Assignees' },
+  { label: 'Assignees', sortKey: 'assignees' },
   { label: 'Created', sortKey: 'createdAt' },
   { label: 'Updated', sortKey: 'updatedAt' },
 ];
@@ -107,14 +95,6 @@ function toDay(value: string | null): string {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value) ? value : '';
 }
 
-function toSort(value: string | null): TicketSortField {
-  return TICKET_SORT_FIELDS.find((field) => field === value) ?? DEFAULT_SORT;
-}
-
-function toOrder(value: string | null): SortOrder {
-  return value === 'asc' || value === 'desc' ? value : DEFAULT_ORDER;
-}
-
 function readFilters(params: URLSearchParams, isStaff: boolean): Filters {
   const page = Number(params.get('page'));
 
@@ -128,8 +108,6 @@ function readFilters(params: URLSearchParams, isStaff: boolean): Filters {
     categoryId: toCategoryId(params.get('categoryId')),
     createdFrom: toDay(params.get('createdFrom')),
     createdTo: toDay(params.get('createdTo')),
-    sort: toSort(params.get('sort')),
-    order: toOrder(params.get('order')),
     page: Number.isInteger(page) && page > 0 ? page : 1,
   };
 }
@@ -170,7 +148,8 @@ export async function ticketsLoader({ request }: LoaderFunctionArgs): Promise<Ti
   const user = await requireUser(request);
   const isStaff = user.role !== 'REQUESTER';
 
-  const filters = readFilters(new URL(request.url).searchParams, isStaff);
+  const params = new URL(request.url).searchParams;
+  const filters = readFilters(params, isStaff);
   const [tickets, categories] = await Promise.all([
     listTickets({
       assignee: filters.assignee || undefined,
@@ -180,8 +159,7 @@ export async function ticketsLoader({ request }: LoaderFunctionArgs): Promise<Ti
       categoryId: filters.categoryId ? Number(filters.categoryId) : undefined,
       createdFrom: filters.createdFrom || undefined,
       createdTo: filters.createdTo || undefined,
-      sort: filters.sort,
-      order: filters.order,
+      ...sortForApi(readSort(params, TICKET_SORT), TICKET_SORT),
       page: filters.page,
     }),
     // Staff may filter by a deactivated category too: older tickets keep their category.
@@ -190,17 +168,11 @@ export async function ticketsLoader({ request }: LoaderFunctionArgs): Promise<Ti
   return { tickets, categories, filters, isStaff };
 }
 
-// Puts the sort into the address, leaving out what the API does anyway (newest first).
-function setSortParams(params: URLSearchParams, sort: TicketSortField, order: SortOrder) {
-  if (sort !== DEFAULT_SORT) params.set('sort', sort);
-  else params.delete('sort');
-  if (order !== DEFAULT_ORDER) params.set('order', order);
-  else params.delete('order');
-}
-
 export function TicketsPage() {
   const { tickets, categories, filters, isStaff } = useLoaderData<typeof ticketsLoader>();
   const [searchParams, setSearchParams] = useSearchParams();
+  // The column the list is sorted by, and what a click on a heading does (lists/sorting.ts).
+  const { sort, onSort } = useUrlSort(TICKET_SORT);
 
   // What the person has typed into the filter form but not applied yet.
   const [draft, setDraft] = useState(toDraft(filters));
@@ -234,7 +206,7 @@ export function TicketsPage() {
     if (draft.categoryId) next.set('categoryId', draft.categoryId);
     if (draft.createdFrom) next.set('createdFrom', draft.createdFrom);
     if (draft.createdTo) next.set('createdTo', draft.createdTo);
-    setSortParams(next, filters.sort, filters.order);
+    writeSort(next, sort, TICKET_SORT);
     setSearchParams(next);
   }
 
@@ -242,17 +214,7 @@ export function TicketsPage() {
     // Clearing the filters keeps the view tab and the sort: they are other kinds of choice.
     const next = new URLSearchParams();
     if (filters.assignee) next.set('assignee', filters.assignee);
-    setSortParams(next, filters.sort, filters.order);
-    setSearchParams(next);
-  }
-
-  // A click on a column heading: sort by it, or turn the direction around if the list is
-  // sorted by it already. The other filters stay; the list starts again on page 1.
-  function sortBy(key: string) {
-    const sort = nextSort({ key: filters.sort, order: filters.order }, key);
-    const next = new URLSearchParams(searchParams);
-    next.delete('page');
-    setSortParams(next, toSort(sort.key), sort.order);
+    writeSort(next, sort, TICKET_SORT);
     setSearchParams(next);
   }
 
@@ -383,8 +345,8 @@ export function TicketsPage() {
       <Table
         caption={heading}
         columns={COLUMNS}
-        sort={{ key: filters.sort, order: filters.order }}
-        onSort={sortBy}
+        sort={sort}
+        onSort={onSort}
         isEmpty={tickets.items.length === 0}
         emptyMessage={emptyMessage}
       >
