@@ -131,8 +131,21 @@ export const AUTO_CLOSE_AFTER_DAYS = 7;
 /** The longest search text the ticket list accepts. */
 export const TICKET_SEARCH_MAX_LENGTH = 100;
 
-/** The columns a ticket list may be sorted by; anything else is refused with 400. */
-export const TICKET_SORT_FIELDS = ['id', 'createdAt', 'updatedAt', 'priority', 'status'] as const;
+/**
+ * The columns a ticket list may be sorted by; anything else is refused with 400.
+ * `category` sorts by the category's name, `requester` by the requester's full name.
+ */
+export const TICKET_SORT_FIELDS = [
+  'id',
+  'title',
+  'status',
+  'priority',
+  'category',
+  'requester',
+  'createdAt',
+  'updatedAt',
+] as const;
+export type TicketSortField = (typeof TICKET_SORT_FIELDS)[number];
 
 export const ticketListQuerySchema = paginationQuerySchema.extend({
   status: oneOrMany(ticketStatusSchema),

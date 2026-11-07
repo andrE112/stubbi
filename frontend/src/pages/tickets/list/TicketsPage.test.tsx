@@ -134,15 +134,14 @@ describe('TicketsPage', () => {
       'GET /api/tickets': () => ticketPage([printer]),
       'GET /api/categories': categories,
     });
-    const router = renderTicketsPage('/tickets?assignee=me');
+    // Sorted by priority already: applying the filters keeps the sort.
+    const router = renderTicketsPage('/tickets?assignee=me&sort=priority&order=asc');
 
     fireEvent.change(await screen.findByLabelText('Search'), { target: { value: 'printer' } });
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'NEW' } });
     fireEvent.change(screen.getByLabelText('Priority'), { target: { value: 'HIGH' } });
     fireEvent.change(screen.getByLabelText('Category'), { target: { value: '2' } });
     fireEvent.change(screen.getByLabelText('Created from'), { target: { value: '2026-11-01' } });
-    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'priority' } });
-    fireEvent.change(screen.getByLabelText('Order'), { target: { value: 'asc' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
 
     // The view tab stays; everything else is added.
@@ -161,6 +160,46 @@ describe('TicketsPage', () => {
       expect(url).toContain('sort=priority');
       expect(url).toContain('order=asc');
     });
+  });
+
+  it('sorts by a column when its heading is clicked, and turns the order around on a second click', async () => {
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    const router = renderTicketsPage('/tickets?status=NEW&page=2');
+    const table = await screen.findByRole('table');
+    const heading = (name: string) => within(table).getByRole('columnheader', { name });
+
+    // Newest first unless asked otherwise: the Created column shows it.
+    expect(heading('Created').getAttribute('aria-sort')).toBe('descending');
+    expect(heading('Title').getAttribute('aria-sort')).toBe('none');
+    // Several people and groups have no clear order, so Assignees can't sort.
+    expect(within(heading('Assignees')).queryByRole('button')).toBeNull();
+
+    fireEvent.click(within(heading('Title')).getByRole('button'));
+    // The filters stay, the page starts again at 1.
+    await waitFor(() =>
+      expect(router.state.location.search).toBe('?status=NEW&sort=title&order=asc'),
+    );
+    await waitFor(() => expect(heading('Title').getAttribute('aria-sort')).toBe('ascending'));
+
+    fireEvent.click(within(heading('Title')).getByRole('button'));
+    await waitFor(() =>
+      // Descending is what the API does anyway, so the address leaves the order out.
+      expect(router.state.location.search).toBe('?status=NEW&sort=title'),
+    );
+    await waitFor(() =>
+      expect(String(callsTo(fetchStub, 'GET', '/api/tickets').at(-1)?.[0])).toContain(
+        'sort=title&order=desc',
+      ),
+    );
+
+    // Back to the default: newest first, which the address leaves out.
+    fireEvent.click(
+      within(await screen.findByRole('columnheader', { name: 'Created' })).getByRole('button'),
+    );
+    await waitFor(() => expect(router.state.location.search).toBe('?status=NEW&order=asc'));
   });
 
   it('reads the filters and the page from the URL', async () => {

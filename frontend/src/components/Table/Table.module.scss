@@ -34,6 +34,44 @@
   }
 }
 
+// A heading that sorts: looks like the other headings, with a small arrow after it.
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-primary);
+  }
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+}
+
+// The arrow of a column the list isn't sorted by is faint, so the sorted one stands out.
+.arrow {
+  font-size: 0.75em;
+  color: var(--color-text-muted);
+  opacity: 0.6;
+}
+
+.active {
+  color: var(--color-primary);
+
+  .arrow {
+    color: inherit;
+    opacity: 1;
+  }
+}
+
 // The caption is for screen readers; sighted users get the page heading instead.
 .caption {
   @include mixins.visually-hidden;

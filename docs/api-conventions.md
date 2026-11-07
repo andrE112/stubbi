@@ -129,11 +129,13 @@ Ticket list parameters (Step 5):
 
 | Parameter | Values |
 |---|---|
-| `sort` | `id`, `createdAt` (default), `updatedAt`, `priority`, `status` |
+| `sort` | `id`, `title`, `status`, `priority`, `category` (its name), `requester` (their full name), `createdAt` (default, with `order=desc`), `updatedAt`. The ticket number breaks ties |
 | `status`, `priority`, `categoryId` | Repeatable |
 | `assignee` | `me` (I am one of the assignees), `none` (nobody assigned) or a user ID (that user is one of them) |
 | `createdFrom`, `createdTo` | Dates (`2026-11-03`), both inclusive, whole days in UTC |
 | `q` | Up to 100 characters. Matches the title; `42` or `#42` also matches ticket #42 |
+
+User list parameters (admins): `q`, `role`, `isActive`, and `sort` = `name` (default), `email`, `role`, `status` (ascending puts active accounts first) or `createdAt`, with `order` (default `asc`). The user ID breaks ties.
 
 List response shape:
 
