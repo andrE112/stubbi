@@ -32,9 +32,9 @@
   color: var(--color-info);
 }
 
-// Strong grey (dark grey with white text in the light theme): for something finished,
-// e.g. a closed ticket.
-.dark {
+// Strong grey: dark grey with white text in the light theme, light grey with dark text in
+// the dark theme. For something finished, e.g. a closed ticket.
+.strong {
   background: var(--color-emphasis);
   color: var(--color-on-emphasis);
 }
