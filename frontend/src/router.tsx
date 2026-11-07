@@ -26,6 +26,7 @@ import { ForbiddenPage } from './pages/forbidden/ForbiddenPage.tsx';
 import { LoginPage, loginAction, loginLoader } from './pages/login/LoginPage.tsx';
 import { NotFoundPage } from './pages/not-found/NotFoundPage.tsx';
 import { ProfilePage, profileLoader } from './pages/profile/ProfilePage.tsx';
+import { UserProfilePage, userProfileLoader } from './pages/users/UserProfilePage.tsx';
 import { ErrorPage } from './pages/error/ErrorPage.tsx';
 import { PageLoader } from './components/PageLoader/PageLoader.tsx';
 
@@ -98,6 +99,8 @@ export const routes: RouteObject[] = [
             shouldRevalidate: skipReloadOnSort,
           },
           { path: 'profile', element: <ProfilePage />, loader: profileLoader },
+          // Admin only: another person's profile and statistics, opened from their name.
+          { path: 'users/:id', element: <UserProfilePage />, loader: userProfileLoader },
           { path: 'forbidden', element: <ForbiddenPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

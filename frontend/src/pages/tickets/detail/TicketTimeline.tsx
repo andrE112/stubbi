@@ -3,47 +3,79 @@ import type { GroupRef, Person, TicketComment, TicketEvent } from '@stubbi/share
 import { Badge } from '../../../components/Badge/Badge.tsx';
 import { Markdown } from '../../../components/Markdown/Markdown.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
+import { joinNodes } from '../../../components/UserName/joinNodes.tsx';
+import { UserName } from '../../../components/UserName/UserName.tsx';
 import { formatDateTime } from '../../../tickets/format.ts';
 import { CLOSE_REASON_LABELS, PRIORITY_LABELS } from '../../../tickets/labels.ts';
 import { AttachmentList } from './AttachmentList.tsx';
 import { TicketText } from './TicketPictures.tsx';
 import styles from './TicketTimeline.module.scss';
 
-// Names as in a sentence: "Ada Admin", "Ada Admin and Bo Builder", "Ada, Bo and Sam".
-function joinNames(names: string[]): string {
-  if (names.length <= 1) return names.join('');
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-}
-
 // Turns one history entry into a sentence, e.g. "Sam Support changed the status from New
 // to In progress". `event.type` decides which fields `event.details` has (TypeScript
-// follows along inside each `case`). Most sentences are plain text; a status change shows
-// both statuses as the same coloured badges as next to the ticket's title, which is why
-// this returns a ReactNode (anything React can show: text or elements).
+// follows along inside each `case`). It returns a ReactNode (anything React can show: text
+// or elements): the people are UserName elements, which an admin can click (F-22), and a
+// status change shows both statuses as the same coloured badges as next to the title.
+// <>...</> is a "fragment": it groups text and elements without adding an element.
 function describeEvent(event: TicketEvent): ReactNode {
   // The system makes some changes itself (closing a resolved ticket after 7 days):
   // then there is no actor.
-  const actor = event.actor?.fullName ?? 'The system';
+  const actor = event.actor ? <UserName user={event.actor} /> : 'The system';
 
   switch (event.type) {
     case 'CREATED':
-      return `${actor} created the ticket`;
+      return <>{actor} created the ticket</>;
 
     case 'DETAILS_EDITED':
-      return `${actor} edited the ${event.details.fields.join(' and ')}`;
+      return (
+        <>
+          {actor} edited the {event.details.fields.join(' and ')}
+        </>
+      );
 
     case 'PRIORITY_CHANGED':
-      return `${actor} changed the priority from ${PRIORITY_LABELS[event.details.from]} to ${PRIORITY_LABELS[event.details.to]}`;
+      return (
+        <>
+          {actor} changed the priority from {PRIORITY_LABELS[event.details.from]} to{' '}
+          {PRIORITY_LABELS[event.details.to]}
+        </>
+      );
 
     case 'CATEGORY_CHANGED':
-      return `${actor} changed the category from ${event.details.from.name} to ${event.details.to.name}`;
+      return (
+        <>
+          {actor} changed the category from {event.details.from.name} to {event.details.to.name}
+        </>
+      );
 
     // From the time a ticket had one assignee only; old histories still contain it.
     case 'ASSIGNED': {
       const { from, to } = event.details;
-      if (!to) return `${actor} unassigned the ticket${from ? ` from ${from.fullName}` : ''}`;
-      if (!from) return `${actor} assigned the ticket to ${to.fullName}`;
-      return `${actor} reassigned the ticket from ${from.fullName} to ${to.fullName}`;
+      if (!to) {
+        return (
+          <>
+            {actor} unassigned the ticket
+            {from && (
+              <>
+                {' from '}
+                <UserName user={from} />
+              </>
+            )}
+          </>
+        );
+      }
+      if (!from) {
+        return (
+          <>
+            {actor} assigned the ticket to <UserName user={to} />
+          </>
+        );
+      }
+      return (
+        <>
+          {actor} reassigned the ticket from <UserName user={from} /> to <UserName user={to} />
+        </>
+      );
     }
 
     case 'ASSIGNEES_CHANGED': {
@@ -51,26 +83,47 @@ function describeEvent(event: TicketEvent): ReactNode {
       // Admin". The person who made the change reads as "themself" ("Sam Support assigned
       // themself and Ada Admin"), not by name a second time.
       const names = (groups: GroupRef[], people: Person[]) =>
-        joinNames([
-          ...groups.map((group) => `the group ${group.name}`),
-          ...people.map((person) => (person.id === event.actor?.id ? 'themself' : person.fullName)),
-        ]);
+        joinNodes(
+          [
+            ...groups.map((group) => `the group ${group.name}`),
+            ...people.map((person) =>
+              person.id === event.actor?.id ? 'themself' : <UserName user={person} />,
+            ),
+          ],
+          ', ',
+          ' and ',
+        );
       const { added, removed, addedGroups, removedGroups } = event.details;
       const anyAdded = added.length > 0 || addedGroups.length > 0;
       const anyRemoved = removed.length > 0 || removedGroups.length > 0;
       const addedNames = names(addedGroups, added);
       const removedNames = names(removedGroups, removed);
       if (anyAdded && anyRemoved) {
-        return `${actor} assigned ${addedNames} and removed ${removedNames}`;
+        return (
+          <>
+            {actor} assigned {addedNames} and removed {removedNames}
+          </>
+        );
       }
-      if (anyAdded) return `${actor} assigned ${addedNames}`;
-      if (anyRemoved) return `${actor} removed ${removedNames}`;
-      return `${actor} changed the assignees`;
+      if (anyAdded) {
+        return (
+          <>
+            {actor} assigned {addedNames}
+          </>
+        );
+      }
+      if (anyRemoved) {
+        return (
+          <>
+            {actor} removed {removedNames}
+          </>
+        );
+      }
+      return <>{actor} changed the assignees</>;
     }
 
     case 'STATUS_CHANGED': {
       const { from, to, closeReason } = event.details;
-      // <>...</> is a "fragment": it groups text and elements without adding an element.
       return (
         <>
           {actor} changed the status from <TicketStatusBadge status={from} /> to{' '}
@@ -129,7 +182,7 @@ function CommentItem({ comment, ticketId }: { comment: TicketComment; ticketId: 
   return (
     <li className={className}>
       <div className={styles.commentHeader}>
-        <span className={styles.author}>{comment.author.fullName}</span>
+        <UserName user={comment.author} className={styles.author} />
         <time className={styles.time} dateTime={comment.createdAt}>
           {formatDateTime(comment.createdAt)}
         </time>

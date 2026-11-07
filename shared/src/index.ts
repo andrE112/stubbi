@@ -10,5 +10,6 @@ export * from './ids.ts';
 export * from './mentions.ts';
 export * from './pagination.ts';
 export * from './sorting.ts';
+export * from './stats.ts';
 export * from './tickets.ts';
 export * from './users.ts';

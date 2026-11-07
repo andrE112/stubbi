@@ -22,7 +22,9 @@ import { readSort, sortForApi, useUrlSort, writeSort } from '../../../lists/sort
 import { TextField } from '../../../components/TextField/TextField.tsx';
 import { TicketPriorityBadge } from '../../../components/TicketPriorityBadge/TicketPriorityBadge.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
-import { formatAssignees, formatDate } from '../../../tickets/format.ts';
+import { formatDate } from '../../../tickets/format.ts';
+import { AssigneeNames } from '../../../components/UserName/AssigneeNames.tsx';
+import { UserName } from '../../../components/UserName/UserName.tsx';
 import { PRIORITY_LABELS, STATUS_LABELS } from '../../../tickets/labels.ts';
 import styles from './TicketsPage.module.scss';
 
@@ -363,8 +365,12 @@ export function TicketsPage() {
               <TicketPriorityBadge priority={ticket.priority} />
             </td>
             <td>{ticket.category.name}</td>
-            <td>{ticket.requester.fullName}</td>
-            <td>{formatAssignees(ticket.assignees, ticket.groups)}</td>
+            <td>
+              <UserName user={ticket.requester} />
+            </td>
+            <td>
+              <AssigneeNames assignees={ticket.assignees} groups={ticket.groups} />
+            </td>
             <td>{formatDate(ticket.createdAt)}</td>
             <td>{formatDate(ticket.updatedAt)}</td>
           </tr>

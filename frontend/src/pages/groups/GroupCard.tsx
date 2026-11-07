@@ -10,6 +10,7 @@ import { formatDate } from '../../tickets/format.ts';
 import type { groupsAction } from './groupsAction.ts';
 import { RenameGroupDialog } from './RenameGroupDialog.tsx';
 import styles from './GroupCard.module.scss';
+import { UserName } from '../../components/UserName/UserName.tsx';
 
 type GroupCardProps = {
   group: Group;
@@ -84,7 +85,7 @@ export function GroupCard({ group, staff, currentUserId }: GroupCardProps) {
             return (
               <li key={member.id} className={styles.row}>
                 <span>
-                  {member.fullName}
+                  <UserName user={member} />
                   {isMe && <span className={styles.muted}> (you)</span>}
                 </span>
                 {isMe && actions.canLeave && (
@@ -129,7 +130,7 @@ export function GroupCard({ group, staff, currentUserId }: GroupCardProps) {
             {group.joinRequests.map((joinRequest) => (
               <li key={joinRequest.id} className={styles.row}>
                 <span>
-                  {joinRequest.user.fullName}
+                  <UserName user={joinRequest.user} />
                   <span className={styles.muted}>
                     {' '}
                     · asked on {formatDate(joinRequest.createdAt)}
