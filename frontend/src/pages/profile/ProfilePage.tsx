@@ -1,17 +1,20 @@
 import { Link, useLoaderData } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
-import type { PublicUser } from '@stubbi/shared';
+import { getUserStats } from '../../api/stats.ts';
 import { requireUser } from '../../auth/guards.ts';
 import { ROLE_LABELS } from '../../auth/roles.ts';
+import { UserStatsView } from './UserStats.tsx';
 import styles from './ProfilePage.module.scss';
 
-// Every role may open its own profile, so the guard only checks for a login.
-export async function profileLoader({ request }: LoaderFunctionArgs): Promise<PublicUser> {
-  return requireUser(request);
+// Every role may open its own profile, so the guard only checks for a login. The page
+// shows the account and the person's statistics (F-22).
+export async function profileLoader({ request }: LoaderFunctionArgs) {
+  const user = await requireUser(request);
+  return { user, stats: await getUserStats(user.id) };
 }
 
 export function ProfilePage() {
-  const user = useLoaderData<typeof profileLoader>();
+  const { user, stats } = useLoaderData<typeof profileLoader>();
 
   return (
     <div className={styles.page}>
@@ -31,6 +34,8 @@ export function ProfilePage() {
       <p>
         <Link to="/change-password">Change your password</Link>
       </p>
+
+      <UserStatsView stats={stats} own />
     </div>
   );
 }

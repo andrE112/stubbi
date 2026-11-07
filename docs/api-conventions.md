@@ -38,7 +38,7 @@ Planned resource overview (details are defined per feature):
 
 ```text
 /api/auth/login | refresh | logout | me | password
-/api/users            /api/users/:id
+/api/users            /api/users/:id        /api/users/:id/stats
 /api/categories       /api/categories/:id
 /api/groups           /api/groups/options   /api/groups/:id
 /api/groups/:id/members/:userId   /api/groups/:id/join-requests/:requestId/accept
@@ -79,6 +79,7 @@ Planned resource overview (details are defined per feature):
 | `POST /api/groups/:id/join-requests` | Support, Admin who aren't members | Asks to join an active group; one open request per person and group (`409`) |
 | `POST /api/groups/:id/join-requests/:requestId/accept` | Admin; members of the group | Makes the person a member and removes the request |
 | `DELETE /api/groups/:id/join-requests/:requestId` | Admin and members (decline); the person who asked (withdraw) | Removes the request |
+| `GET /api/users/:id/stats` | The person themselves; Admin for anyone | Profile statistics (F-22). `kind: "staff"` for Support and Admin accounts: `active` (by status, `oldestCreatedAt`), `resolved` (`total`, `reopened`), `closed` (by outcome), `speed` (`firstReplyHours`, `resolutionHours`, `null` when there is nothing to average), `activity` (`publicReplies`, `internalNotes`, `closedPerWeek`: 12 weeks from Monday, UTC, oldest first). `kind: "requester"`: `open` (by status) and `outcomes` (`raised`, `closed` by outcome, `reopened`). Schemas in `shared/src/stats.ts`. `403` for anyone else's |
 | `GET /api/users/options` | Support, Admin | Active users as `{ id, fullName, role }` for pickers; repeat `role=` to filter (e.g. assignees: `role=SUPPORT&role=ADMIN`) |
 
 **Group changes** answer with the changed group (`200`, or `201` for a new group or request), in the same shape as `GET /api/groups`, so the page can show it at once. Adding and removing members, whoever does it, is written to the audit log (`GROUP_MEMBER_ADDED`, `GROUP_MEMBER_REMOVED`), as are `GROUP_CREATED` and `GROUP_UPDATED`.

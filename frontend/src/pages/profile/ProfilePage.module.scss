@@ -1,11 +1,13 @@
 @use '../../styles/breakpoints';
 
+// Wide enough for the statistics' tiles side by side; the account card stays narrow.
 .page {
-  max-width: 480px;
+  max-width: 960px;
 }
 
 .details {
   display: grid;
+  max-width: 480px;
   gap: var(--space-1) var(--space-4);
   margin: 0 0 var(--space-4);
   padding: var(--space-4);

@@ -136,9 +136,10 @@ describe('the activity timeline', () => {
     expect(within(entries[1] as HTMLElement).queryByText('Internal note')).toBeNull();
     const note = within(entries[3] as HTMLElement);
     expect(note.getByText('Internal note')).toBeTruthy();
-    expect(note.getByText('Sam Support')).toBeTruthy();
+    // The author, and the person who added the file.
+    expect(note.getAllByText('Sam Support')).toHaveLength(2);
     expect(note.getByRole('button', { name: 'Download order.pdf' })).toBeTruthy();
-    expect(note.getByText('2 KB, added by Sam Support')).toBeTruthy();
+    expect(note.getByText('2 KB, added by').textContent).toBe('2 KB, added by Sam Support');
   });
 });
 
@@ -567,7 +568,7 @@ describe('the files on the ticket', () => {
     renderTicketPage();
 
     const files = within(await screen.findByRole('region', { name: 'Files' }));
-    expect(files.getByText('2 KB, added by Rita Requester')).toBeTruthy();
+    expect(files.getByText('2 KB, added by').textContent).toBe('2 KB, added by Rita Requester');
     fireEvent.click(files.getByRole('button', { name: 'Download report.pdf' }));
 
     expect((await files.findByRole('alert')).textContent).toBe('Attachment not found.');

@@ -1,0 +1,52 @@
+.stats {
+  h3 {
+    margin: var(--space-5) 0 var(--space-3);
+    font-size: var(--font-size-md);
+  }
+}
+
+// The stat tiles side by side, as many as fit (at least 13rem each), wrapping on a phone.
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.note {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+// "Waiting on you" when something is waiting: the warning colours, so it stands out.
+.attention > * {
+  height: 100%;
+  border-color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+
+.breakdown {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+
+  & + & {
+    border-top: 1px solid var(--color-border);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: var(--font-weight-medium);
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -82,11 +82,13 @@ describe('TicketsPage', () => {
     expect(table.getByText('Urgent')).toBeTruthy();
     expect(table.getByText('Software')).toBeTruthy();
     // Everyone working on a ticket, in the order they were assigned.
-    expect(table.getByText('Sam Support, Ada Admin')).toBeTruthy();
+    // (Each name is its own element, so the whole cell's text is compared.)
+    const cells = table.getAllByRole('cell').map((cell) => cell.textContent);
+    expect(cells).toContain('Sam Support, Ada Admin');
     // A ticket nobody works on yet says so.
     expect(table.getByText('Unassigned')).toBeTruthy();
     // A group with the people in it right now.
-    expect(table.getByText('Network team (Ada Admin, Bo Builder)')).toBeTruthy();
+    expect(cells).toContain('Network team (Ada Admin, Bo Builder)');
     // One heading row plus one row per ticket.
     expect(table.getAllByRole('row')).toHaveLength(4);
   });
