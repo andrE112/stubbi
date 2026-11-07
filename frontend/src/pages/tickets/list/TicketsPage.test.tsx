@@ -101,9 +101,7 @@ describe('TicketsPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'My tickets' })).toBeTruthy();
     expect(screen.queryByRole('navigation', { name: 'Ticket views' })).toBeNull();
-    expect(callsTo(fetchStub, 'GET', '/api/tickets')[0][0]).toBe(
-      '/api/tickets?sort=createdAt&order=desc',
-    );
+    expect(callsTo(fetchStub, 'GET', '/api/tickets')[0][0]).toBe('/api/tickets');
   });
 
   it('offers the view tabs to staff and puts the chosen one into the URL', async () => {
@@ -174,8 +172,8 @@ describe('TicketsPage', () => {
     // Newest first unless asked otherwise: the Created column shows it.
     expect(heading('Created').getAttribute('aria-sort')).toBe('descending');
     expect(heading('Title').getAttribute('aria-sort')).toBe('none');
-    // Several people and groups have no clear order, so Assignees can't sort.
-    expect(within(heading('Assignees')).queryByRole('button')).toBeNull();
+    // Every column sorts, the assignees too (by the first name shown).
+    expect(heading('Assignees').getAttribute('aria-sort')).toBe('none');
 
     fireEvent.click(within(heading('Title')).getByRole('button'));
     // The filters stay, the page starts again at 1.
@@ -190,8 +188,9 @@ describe('TicketsPage', () => {
       expect(router.state.location.search).toBe('?status=NEW&sort=title'),
     );
     await waitFor(() =>
-      expect(String(callsTo(fetchStub, 'GET', '/api/tickets').at(-1)?.[0])).toContain(
-        'sort=title&order=desc',
+      expect(String(callsTo(fetchStub, 'GET', '/api/tickets').at(-1)?.[0])).toBe(
+        // Descending is the API's default order, so only the column is sent.
+        '/api/tickets?status=NEW&sort=title',
       ),
     );
 
@@ -226,9 +225,7 @@ describe('TicketsPage', () => {
     );
 
     await screen.findByText('Printer on floor 2 is jammed');
-    expect(callsTo(fetchStub, 'GET', '/api/tickets')[0][0]).toBe(
-      '/api/tickets?sort=createdAt&order=desc',
-    );
+    expect(callsTo(fetchStub, 'GET', '/api/tickets')[0][0]).toBe('/api/tickets');
   });
 
   it('keeps a search or category from the URL within what the API accepts', async () => {
@@ -240,7 +237,7 @@ describe('TicketsPage', () => {
 
     await screen.findByText('Printer on floor 2 is jammed');
     expect(callsTo(fetchStub, 'GET', '/api/tickets')[0][0]).toBe(
-      `/api/tickets?q=${'a'.repeat(100)}&sort=createdAt&order=desc`,
+      `/api/tickets?q=${'a'.repeat(100)}`,
     );
   });
 
