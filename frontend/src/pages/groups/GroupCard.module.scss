@@ -1,0 +1,93 @@
+// One group on the Groups page, as a card like the forms on the admin pages.
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+// The name, the "Inactive" badge and the admin's buttons in one line.
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.name {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+// Pushed to the right end of the line.
+.headerActions {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.subheading {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// A member or a request: the name on the left, its buttons on the right.
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.addForm {
+  margin: 0;
+}
+
+.addRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+// Lines the button up with the dropdown next to it, which has a margin below.
+.addButton {
+  margin-bottom: var(--space-4);
+}
+
+// "Ask to join", or "Request sent" with "Withdraw".
+.footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}

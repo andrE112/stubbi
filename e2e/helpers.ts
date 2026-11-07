@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 // Helpers shared by the end-to-end tests: the demo accounts, logging in and out, a fresh
-// requester per test, and changing a ticket's status through its dialog.
+// requester (or Support user) per test, and changing a ticket's status through its dialog.
 //
 // Tests never change the demo accounts (admin@, support@, requester@stubbi.local), so
 // they keep working for the author after a test run. Whatever a test changes belongs to
@@ -12,12 +12,13 @@ export const SUPPORT = { email: 'support@stubbi.local', password: 'Stubbi!Demo1'
 const NEW_PASSWORD = 'E2e!Requester1';
 
 /**
- * Creates a requester through the API, as an admin would. The account still has its
- * temporary password, so the first login asks for a new one.
+ * Creates a user through the API, as an admin would: a requester unless another role is
+ * given. The account still has its temporary password, so the first login asks for a new one.
  */
 export async function createUserWithTemporaryPassword(
   request: APIRequestContext,
   fullName: string,
+  role: 'REQUESTER' | 'SUPPORT' = 'REQUESTER',
 ) {
   const email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1000)}@stubbi.local`;
 
@@ -26,7 +27,7 @@ export async function createUserWithTemporaryPassword(
   const { accessToken } = (await adminLogin.json()) as { accessToken: string };
 
   const created = await request.post('/api/users', {
-    data: { email, fullName, role: 'REQUESTER' },
+    data: { email, fullName, role },
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   expect(created.status()).toBe(201);
@@ -39,8 +40,25 @@ export async function createUserWithTemporaryPassword(
  * start straight away. (The forced first-login change has its own tests in auth.spec.ts
  * and admin.spec.ts.)
  */
-export async function createRequester(request: APIRequestContext, fullName: string) {
-  const { email, temporaryPassword } = await createUserWithTemporaryPassword(request, fullName);
+export function createRequester(request: APIRequestContext, fullName: string) {
+  return createReadyUser(request, fullName, 'REQUESTER');
+}
+
+/** Like createRequester(), but a Support user: for tests that need staff of their own. */
+export function createSupport(request: APIRequestContext, fullName: string) {
+  return createReadyUser(request, fullName, 'SUPPORT');
+}
+
+async function createReadyUser(
+  request: APIRequestContext,
+  fullName: string,
+  role: 'REQUESTER' | 'SUPPORT',
+) {
+  const { email, temporaryPassword } = await createUserWithTemporaryPassword(
+    request,
+    fullName,
+    role,
+  );
 
   const userLogin = await request.post('/api/auth/login', {
     data: { email, password: temporaryPassword },

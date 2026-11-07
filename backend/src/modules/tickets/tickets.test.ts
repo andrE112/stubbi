@@ -98,9 +98,9 @@ function setStatus(user: TestUser, id: number, body: Record<string, unknown>) {
   return call(user, 'POST', `/api/tickets/${id}/status`, body);
 }
 
-/** Replaces the ticket's assignees with the given users. */
-function setAssignees(user: TestUser, id: number, assigneeIds: number[]) {
-  return call(user, 'PUT', `/api/tickets/${id}/assignees`, { assigneeIds });
+/** Replaces the ticket's assignees with the given users (and groups, none by default). */
+function setAssignees(user: TestUser, id: number, assigneeIds: number[], groupIds: number[] = []) {
+  return call(user, 'PUT', `/api/tickets/${id}/assignees`, { assigneeIds, groupIds });
 }
 
 /** Moves a ticket along a path of statuses, as the people the lifecycle allows. */
@@ -171,7 +171,10 @@ describe('access control', () => {
       'NOT_FOUND',
     );
     expectApiError(
-      await call(otherRequester, 'PUT', `/api/tickets/${id}/assignees`, { assigneeIds: [] }),
+      await call(otherRequester, 'PUT', `/api/tickets/${id}/assignees`, {
+        assigneeIds: [],
+        groupIds: [],
+      }),
       404,
       'NOT_FOUND',
     );
@@ -861,12 +864,22 @@ describe('PUT /api/tickets/:id/assignees', () => {
     // Sam and Ada leave, Sue stays: one entry with both removals.
     const shrunk = expectTicket(await setAssignees(support, ticket.id, [otherSupport.id]));
     expect(shrunk.assignees).toEqual([sue()]);
-    expect(shrunk.events.at(-1)?.details).toEqual({ added: [], removed: [sam(), ada()] });
+    expect(shrunk.events.at(-1)?.details).toEqual({
+      added: [],
+      removed: [sam(), ada()],
+      addedGroups: [],
+      removedGroups: [],
+    });
 
     // Swapping: Sue out, Sam in.
     const swapped = expectTicket(await setAssignees(support, ticket.id, [support.id]));
     expect(swapped.assignees).toEqual([sam()]);
-    expect(swapped.events.at(-1)?.details).toEqual({ added: [sam()], removed: [sue()] });
+    expect(swapped.events.at(-1)?.details).toEqual({
+      added: [sam()],
+      removed: [sue()],
+      addedGroups: [],
+      removedGroups: [],
+    });
     expect(swapped.events.filter((event) => event.type === 'ASSIGNEES_CHANGED')).toHaveLength(4);
   });
 
@@ -894,6 +907,8 @@ describe('PUT /api/tickets/:id/assignees', () => {
     expect(removed.events.at(-1)?.details).toEqual({
       added: [],
       removed: [sam(), ada()].sort((a, b) => a.id - b.id),
+      addedGroups: [],
+      removedGroups: [],
     });
 
     const started = await createStartedTicket();
@@ -967,9 +982,13 @@ describe('PUT /api/tickets/:id/assignees', () => {
     const tooMany = Array.from({ length: MAX_ASSIGNEES + 1 }, (_, index) => index + 1);
     for (const body of [
       {},
-      { assigneeIds: null },
-      { assigneeIds: support.id },
-      { assigneeIds: tooMany },
+      { assigneeIds: null, groupIds: [] },
+      { assigneeIds: support.id, groupIds: [] },
+      { assigneeIds: tooMany, groupIds: [] },
+      // groupIds is required too, so leaving it out never removes every group.
+      { assigneeIds: [support.id] },
+      { assigneeIds: [support.id], groupIds: null },
+      { assigneeIds: [support.id], groupIds: tooMany },
     ]) {
       expectApiError(
         await call(support, 'PUT', `/api/tickets/${ticket.id}/assignees`, body),

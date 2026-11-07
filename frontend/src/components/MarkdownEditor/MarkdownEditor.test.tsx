@@ -208,11 +208,12 @@ describe('MarkdownEditor', () => {
   });
 
   describe('@-mentions', () => {
-    const people = [
-      { id: 2, fullName: 'Rita Requester' },
-      { id: 3, fullName: 'Sam Support' },
-      { id: 4, fullName: 'Bo Builder' },
-    ];
+    const person = (id: number, name: string) => ({
+      key: `person-${id}`,
+      name,
+      address: `mention:${id}`,
+    });
+    const people = [person(2, 'Rita Requester'), person(3, 'Sam Support'), person(4, 'Bo Builder')];
 
     function renderWithPeople() {
       render(<MarkdownEditor id="body" name="body" label="Comment" mentionCandidates={people} />);
@@ -384,6 +385,46 @@ describe('MarkdownEditor', () => {
       // A line break counts as a space.
       type('Hi\n@');
       expect(suggested()).toHaveLength(3);
+    });
+
+    it('shows what a group or @all is after its name, and writes its address', () => {
+      render(
+        <MarkdownEditor
+          id="body"
+          name="body"
+          label="Comment"
+          mentionCandidates={[
+            ...people,
+            { key: 'all', name: 'all', address: 'mention:all', detail: 'Everyone on this ticket' },
+            {
+              key: 'group-7',
+              name: 'Network team',
+              address: 'mention:group:7',
+              detail: 'Group',
+            },
+          ]}
+        />,
+      );
+      type('@');
+      expect(suggested()).toEqual([
+        'Rita Requester',
+        'Sam Support',
+        'Bo Builder',
+        'all Everyone on this ticket',
+        'Network team Group',
+      ]);
+      // The detail is smaller, muted text of its own.
+      const group = screen.getByRole('option', { name: 'Network team Group' });
+      expect(within(group).getByText('Group').className).toContain('mentionDetail');
+      // Each option has an id of its own, made from the candidate's key.
+      expect(group.id).toBe('body-mention-group-7');
+
+      // Only the name is searched: "gr" doesn't find the group by its detail.
+      type('@gr');
+      expect(suggested()).toBeNull();
+      type('@net');
+      fireEvent.keyDown(textBox(), { key: 'Tab' });
+      expect(textBox().value).toBe('[@Network team](mention:group:7) ');
     });
   });
 

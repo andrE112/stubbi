@@ -5,7 +5,7 @@ import { isPictureFile, pictureToken } from '../../tickets/pictures.ts';
 import { Markdown } from '../Markdown/Markdown.tsx';
 import { applyFormat } from './formatting.ts';
 import type { Format } from './formatting.ts';
-import { findMentionQuery, mentionToken, suggestPeople } from './mentions.ts';
+import { findMentionQuery, mentionToken, safeIdPart, suggestMentions } from './mentions.ts';
 import type { MentionCandidate, MentionQuery } from './mentions.ts';
 import styles from './MarkdownEditor.module.scss';
 
@@ -22,7 +22,10 @@ type MarkdownEditorProps = {
   onFilesDropped?: (files: File[]) => void;
   /** Shows a paperclip button in the toolbar that calls this (to open the file picker). */
   onAttachClick?: () => void;
-  /** The people who can be @-mentioned. Without them, typing "@" offers nothing. */
+  /**
+   * Who can be @-mentioned (people, groups, @all, ...). Without them, typing "@" offers
+   * nothing.
+   */
   mentionCandidates?: MentionCandidate[];
   /**
    * The files chosen to be sent with this text. A picture added to them is placed into
@@ -188,8 +191,8 @@ function shortcutFormat(event: KeyboardEvent): Format | null {
  * sends it. To empty the editor, the form gives it a new `key`: React then builds a fresh
  * editor with `defaultValue` again.
  *
- * Given `mentionCandidates`, typing "@" lists those people under the text box, and picking
- * one writes a mention of them (mentions.ts).
+ * Given `mentionCandidates`, typing "@" lists them under the text box (people, groups,
+ * @all, ...), and picking one writes a mention of it (mentions.ts).
  */
 export function MarkdownEditor({
   id,
@@ -223,12 +226,13 @@ export function MarkdownEditor({
   // The "@" whose suggestions were closed with Escape: they stay closed until the cursor
   // leaves that "@word".
   const dismissedAt = useRef<number | null>(null);
-  const suggestions = mention ? suggestPeople(mentionCandidates, mention.query) : [];
+  const suggestions = mention ? suggestMentions(mentionCandidates, mention.query) : [];
   const suggesting = tab === 'write' && suggestions.length > 0;
-  // The person Tab or Enter would pick (the first one if the list got shorter).
-  const activePerson: MentionCandidate | undefined = suggestions[highlighted] ?? suggestions[0];
+  // The candidate Tab or Enter would pick (the first one if the list got shorter).
+  const activeCandidate: MentionCandidate | undefined = suggestions[highlighted] ?? suggestions[0];
   const listId = `${id}-mentions`;
-  const optionId = (personId: number) => `${id}-mention-${personId}`;
+  // An element's id may not contain every character a key might, hence safeIdPart().
+  const optionId = (candidate: MentionCandidate) => `${id}-mention-${safeIdPart(candidate.key)}`;
 
   useLayoutEffect(() => {
     const textarea = textareaRef.current;
@@ -317,9 +321,9 @@ export function MarkdownEditor({
   }
 
   // Replaces the "@query" with the mention, plus a space to keep writing.
-  function pickMention(person: MentionCandidate) {
+  function pickMention(candidate: MentionCandidate) {
     if (!mention) return;
-    const insert = `${mentionToken(person)} `;
+    const insert = `${mentionToken(candidate)} `;
     const cursor = mention.start + insert.length;
     replaceRange(mention.start, mention.start + 1 + mention.query.length, insert, cursor, cursor);
     setMention(null);
@@ -391,7 +395,7 @@ export function MarkdownEditor({
       const enterPicks = event.key === 'Enter' && (mention?.query !== '' || moved);
       if ((enterPicks || event.key === 'Tab') && plain) {
         event.preventDefault();
-        if (activePerson) pickMention(activePerson);
+        if (activeCandidate) pickMention(activeCandidate);
         return;
       }
       if (event.key === 'Escape') {
@@ -533,25 +537,34 @@ export function MarkdownEditor({
           aria-autocomplete={mentionCandidates.length > 0 ? 'list' : undefined}
           aria-expanded={mentionCandidates.length > 0 ? suggesting : undefined}
           aria-controls={suggesting ? listId : undefined}
-          aria-activedescendant={suggesting && activePerson ? optionId(activePerson.id) : undefined}
+          aria-activedescendant={
+            suggesting && activeCandidate ? optionId(activeCandidate) : undefined
+          }
         />
         {suggesting && (
           <ul id={listId} role="listbox" aria-label="Mention someone" className={styles.mentions}>
-            {suggestions.map((person) => (
+            {suggestions.map((candidate) => (
               <li
-                key={person.id}
-                id={optionId(person.id)}
+                key={candidate.key}
+                id={optionId(candidate)}
                 role="option"
-                aria-selected={person === activePerson}
+                aria-selected={candidate === activeCandidate}
                 className={styles.mention}
                 // onMouseDown instead of onClick, with preventDefault(): a click would first
                 // take the focus away from the text box, and the blur close the list.
                 onMouseDown={(event) => {
                   event.preventDefault();
-                  pickMention(person);
+                  pickMention(candidate);
                 }}
               >
-                {person.fullName}
+                {candidate.name}
+                {/* The space keeps name and detail apart for screen readers too. */}
+                {candidate.detail && (
+                  <>
+                    {' '}
+                    <span className={styles.mentionDetail}>{candidate.detail}</span>
+                  </>
+                )}
               </li>
             ))}
           </ul>

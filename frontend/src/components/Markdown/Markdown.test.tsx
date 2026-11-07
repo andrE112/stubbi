@@ -94,6 +94,28 @@ describe('Markdown', () => {
     expect(page.querySelectorAll('a')).toHaveLength(0);
   });
 
+  it('shows every kind of mention as a highlighted name: person, group, @all, role', () => {
+    const page = renderMarkdown(
+      '[@Sam Support](mention:3) [@Network team](mention:group:7) [@all](mention:all) ' +
+        '[@Support](mention:role:SUPPORT) [@Admin](mention:role:ADMIN)',
+    );
+    for (const name of ['@Sam Support', '@Network team', '@all', '@Support', '@Admin']) {
+      const chip = screen.getByText(name);
+      expect(chip.tagName).toBe('SPAN');
+      expect(chip.className).toContain('mention');
+    }
+    expect(page.querySelectorAll('a')).toHaveLength(0);
+  });
+
+  it('treats malformed group and role addresses as no mention', () => {
+    const page = renderMarkdown(
+      '[a](mention:group:x) [b](mention:role:REQUESTER) [c](mention:everyone) [d](mention:group:)',
+    );
+    expect(page.querySelectorAll('a')).toHaveLength(0);
+    expect(page.querySelectorAll('span')).toHaveLength(0);
+    expect(page.textContent).toContain('a b c d');
+  });
+
   it('only treats "mention:" with a number as a mention', () => {
     const page = renderMarkdown(
       '[x](mention:abc) [y](mention:3x) [z](mention:javascript:alert(1)) [@Ada](mention:1)',

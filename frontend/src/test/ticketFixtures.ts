@@ -1,10 +1,13 @@
 import type {
   Attachment,
+  PublicUser,
   TicketActions,
   TicketComment,
   TicketDetail,
   TicketListItem,
 } from '@stubbi/shared';
+import { stubApiAs } from './stubApi.ts';
+import type { StubbedEndpoints } from './stubApi.ts';
 
 // Ready-made tickets for the ticket page tests, in the shape the API answers with.
 
@@ -18,6 +21,7 @@ export function makeListItem(overrides: Partial<TicketListItem> = {}): TicketLis
     category: { id: 1, name: 'Hardware' },
     requester: { id: 2, fullName: 'Rita Requester' },
     assignees: [],
+    groups: [],
     createdAt: '2026-11-02T09:00:00.000Z',
     updatedAt: '2026-11-02T10:00:00.000Z',
     ...overrides,
@@ -100,4 +104,13 @@ export function makeFile(name: string, size = 1000): File {
 
 export function ticketPage(items: TicketListItem[], total = items.length) {
   return Response.json({ items, page: 1, pageSize: 20, total });
+}
+
+/**
+ * stubApiAs() for the ticket page: its loader also asks every person for the active
+ * groups (they can be @-mentioned), so GET /api/groups/options answers with none unless
+ * the test lists it itself.
+ */
+export function stubTicketApiAs(user: PublicUser, endpoints: StubbedEndpoints) {
+  return stubApiAs(user, { 'GET /api/groups/options': () => Response.json([]), ...endpoints });
 }

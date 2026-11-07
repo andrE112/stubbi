@@ -14,6 +14,8 @@ import { CategoriesPage, categoriesLoader } from './pages/admin/categories/Categ
 import { categoriesAction } from './pages/admin/categories/categoriesAction.ts';
 import { UsersPage, usersLoader } from './pages/admin/users/UsersPage.tsx';
 import { usersAction } from './pages/admin/users/usersAction.ts';
+import { GroupsPage, groupsLoader } from './pages/groups/GroupsPage.tsx';
+import { groupsAction } from './pages/groups/groupsAction.ts';
 import { TicketsPage, ticketsLoader } from './pages/tickets/list/TicketsPage.tsx';
 import { NewTicketPage, newTicketLoader } from './pages/tickets/new/NewTicketPage.tsx';
 import { newTicketAction } from './pages/tickets/new/newTicketAction.ts';
@@ -82,6 +84,8 @@ export const routes: RouteObject[] = [
             loader: ticketLoader,
             action: ticketAction,
           },
+          // Support and Admin: the loader sends requesters to /forbidden.
+          { path: 'groups', element: <GroupsPage />, loader: groupsLoader, action: groupsAction },
           // Admin only: the loaders send everybody else to /forbidden.
           { path: 'admin/users', element: <UsersPage />, loader: usersLoader, action: usersAction },
           {

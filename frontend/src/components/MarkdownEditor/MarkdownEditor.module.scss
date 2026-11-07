@@ -160,10 +160,22 @@
     background: var(--color-neutral-100);
   }
 
-  // The highlighted person: the one Tab or Enter picks.
+  // The highlighted suggestion: the one Tab or Enter picks.
   &[aria-selected='true'] {
     color: var(--color-on-primary);
     background: var(--color-primary);
+  }
+}
+
+// What a suggestion is, after its name: "Group", "Everyone on this ticket".
+.mentionDetail {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+
+  // On the highlighted suggestion's blue, the muted grey would be hard to read.
+  .mention[aria-selected='true'] & {
+    color: inherit;
+    opacity: 0.85;
   }
 }
 

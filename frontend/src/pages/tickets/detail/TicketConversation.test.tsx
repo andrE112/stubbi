@@ -8,7 +8,6 @@ import {
   callsTo,
   requesterUser,
   resetApiStub,
-  stubApiAs,
 } from '../../../test/stubApi.ts';
 import {
   makeAttachment,
@@ -16,6 +15,7 @@ import {
   makeDetail,
   makeFile,
   noActions,
+  stubTicketApiAs,
 } from '../../../test/ticketFixtures.ts';
 import { TicketDetailPage, ticketLoader } from './TicketDetailPage.tsx';
 import { ticketAction } from './ticketAction.ts';
@@ -76,7 +76,7 @@ function choose(label: string, files: File[]) {
 describe('the activity timeline', () => {
   it('puts comments and history entries in one list by time, oldest first', async () => {
     const sam = { id: 3, fullName: 'Sam Support' };
-    await stubApiAs(adminUser, {
+    await stubTicketApiAs(adminUser, {
       'GET /api/tickets/12': () =>
         Response.json(
           ticketWith(noActions, {
@@ -144,7 +144,7 @@ describe('the activity timeline', () => {
 
 describe('the comment form', () => {
   it('is there for the requester, without the internal-note checkbox', async () => {
-    await stubApiAs(requesterUser, {
+    await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () => Response.json(ticketWith(requesterActions)),
     });
     renderTicketPage();
@@ -158,7 +158,7 @@ describe('the comment form', () => {
   });
 
   it('tells the requester that answering reopens a ticket waiting for them', async () => {
-    await stubApiAs(requesterUser, {
+    await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () =>
         Response.json(ticketWith(requesterActions, { status: 'WAITING_ON_REQUESTER' })),
     });
@@ -170,7 +170,7 @@ describe('the comment form', () => {
   });
 
   it('is missing when the API allows no comment', async () => {
-    await stubApiAs(requesterUser, {
+    await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () => Response.json(ticketWith(noActions)),
     });
     renderTicketPage();
@@ -181,7 +181,7 @@ describe('the comment form', () => {
   });
 
   it('explains a resolved ticket and the day it closes by itself', async () => {
-    await stubApiAs(requesterUser, {
+    await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () =>
         Response.json(
           ticketWith(
@@ -212,7 +212,7 @@ describe('the comment form', () => {
   });
 
   it('says that a closed ticket is closed', async () => {
-    await stubApiAs(requesterUser, {
+    await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () => Response.json(ticketWith(noActions, { status: 'CLOSED' })),
     });
     renderTicketPage();
@@ -224,7 +224,7 @@ describe('the comment form', () => {
 describe('sending a comment', () => {
   it('sends the text and the files as a form, then empties the form', async () => {
     let ticket = ticketWith(requesterActions);
-    const fetchStub = await stubApiAs(requesterUser, {
+    const fetchStub = await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () => Response.json(ticket),
       'POST /api/tickets/12/comments': () => {
         ticket = ticketWith(requesterActions, {
@@ -264,7 +264,7 @@ describe('sending a comment', () => {
   });
 
   it('sends files dropped onto the comment box, together with the formatted text', async () => {
-    const fetchStub = await stubApiAs(requesterUser, {
+    const fetchStub = await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () => Response.json(ticketWith(requesterActions)),
       'POST /api/tickets/12/comments': () =>
         Response.json(ticketWith(requesterActions), { status: 201 }),
@@ -296,7 +296,7 @@ describe('sending a comment', () => {
   });
 
   it('shows comments with their Markdown formatting', async () => {
-    await stubApiAs(requesterUser, {
+    await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () =>
         Response.json(
           ticketWith(requesterActions, {
@@ -312,7 +312,7 @@ describe('sending a comment', () => {
   });
 
   it('lets Support send an internal note', async () => {
-    const fetchStub = await stubApiAs(adminUser, {
+    const fetchStub = await stubTicketApiAs(adminUser, {
       'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
       'POST /api/tickets/12/comments': () =>
         Response.json(ticketWith(staffActions), { status: 201 }),
@@ -366,33 +366,78 @@ describe('sending a comment', () => {
         .map((option) => option.textContent);
     }
 
+    // What is always offered after the people: everyone, and everyone with a role.
+    const everyone = [
+      'all Everyone on this ticket',
+      'Support Support on this ticket',
+      'Admin Admins on this ticket',
+    ];
+
     it('offers the people of the ticket, without the requester in an internal note', async () => {
-      await stubApiAs(adminUser, {
+      await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () => Response.json(busyTicket(staffActions)),
+        'GET /api/groups/options': () => Response.json([{ id: 7, name: 'Network team' }]),
       });
       renderTicketPage();
 
       const box = await screen.findByLabelText('Comment');
-      // Everyone once, and not Ada herself.
-      expect(suggestedFor(box)).toEqual(['Rita Requester', 'Sam Support', 'Bo Builder']);
+      // Everyone once, and not Ada herself; then @all, the roles and the groups.
+      expect(suggestedFor(box)).toEqual([
+        'Rita Requester',
+        'Sam Support',
+        'Bo Builder',
+        ...everyone,
+        'Network team Group',
+      ]);
 
       fireEvent.click(screen.getByLabelText('Internal note — only Support and Admin can see it'));
-      expect(suggestedFor(box)).toEqual(['Sam Support', 'Bo Builder']);
+      expect(suggestedFor(box)).toEqual([
+        'Sam Support',
+        'Bo Builder',
+        ...everyone,
+        'Network team Group',
+      ]);
+    });
+
+    it('offers the members of assigned groups, and groups to a requester too', async () => {
+      await stubTicketApiAs(requesterUser, {
+        'GET /api/tickets/12': () =>
+          Response.json(
+            ticketWith(requesterActions, {
+              groups: [{ id: 7, name: 'Network team', isActive: true, members: [bo, sam] }],
+            }),
+          ),
+        'GET /api/groups/options': () => Response.json([{ id: 7, name: 'Network team' }]),
+      });
+      renderTicketPage();
+
+      const box = await screen.findByLabelText('Comment');
+      expect(suggestedFor(box)).toEqual([
+        'Bo Builder',
+        'Sam Support',
+        ...everyone,
+        'Network team Group',
+      ]);
+
+      // Picking the group writes a mention of the group, by its id.
+      fireEvent.change(box, { target: { value: '@net' } });
+      fireEvent.keyDown(box, { key: 'Tab' });
+      expect((box as HTMLTextAreaElement).value).toBe('[@Network team](mention:group:7) ');
     });
 
     it('leaves the requester out where only internal notes may be written', async () => {
-      await stubApiAs(adminUser, {
+      await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () =>
           Response.json(busyTicket({ ...noActions, canAddInternalNote: true })),
       });
       renderTicketPage();
 
       const box = await screen.findByLabelText('Comment');
-      expect(suggestedFor(box)).toEqual(['Sam Support', 'Bo Builder']);
+      expect(suggestedFor(box)).toEqual(['Sam Support', 'Bo Builder', ...everyone]);
     });
 
     it('offers the requester in the note of a status change, which is public', async () => {
-      await stubApiAs(adminUser, {
+      await stubTicketApiAs(adminUser, {
         'GET /api/tickets/12': () =>
           Response.json(
             busyTicket({
@@ -409,11 +454,12 @@ describe('sending a comment', () => {
         'Rita Requester',
         'Sam Support',
         'Bo Builder',
+        ...everyone,
       ]);
     });
 
     it('shows a mention in a comment as a highlighted name', async () => {
-      await stubApiAs(requesterUser, {
+      await stubTicketApiAs(requesterUser, {
         'GET /api/tickets/12': () =>
           Response.json(
             ticketWith(noActions, {
@@ -427,10 +473,32 @@ describe('sending a comment', () => {
       expect(within(region).getByText('@Sam Support').tagName).toBe('SPAN');
       expect(within(region).queryByRole('link')).toBeNull();
     });
+
+    it('shows a mention of a group, @all or a role as a highlighted name too', async () => {
+      await stubTicketApiAs(requesterUser, {
+        'GET /api/tickets/12': () =>
+          Response.json(
+            ticketWith(noActions, {
+              comments: [
+                makeComment({
+                  body: 'Hi [@Network team](mention:group:7), [@all](mention:all) and [@Admin](mention:role:ADMIN)',
+                }),
+              ],
+            }),
+          ),
+      });
+      renderTicketPage();
+
+      const region = within(await screen.findByRole('region', { name: 'Activity' }));
+      for (const name of ['@Network team', '@all', '@Admin']) {
+        expect(region.getByText(name).tagName).toBe('SPAN');
+      }
+      expect(region.queryByRole('link')).toBeNull();
+    });
   });
 
   it('checks the text and the files before calling the API', async () => {
-    const fetchStub = await stubApiAs(requesterUser, {
+    const fetchStub = await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () => Response.json(ticketWith(requesterActions)),
     });
     renderTicketPage();
@@ -445,7 +513,7 @@ describe('sending a comment', () => {
   });
 
   it('shows a file the API refused as too large next to the file picker', async () => {
-    await stubApiAs(requesterUser, {
+    await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () => Response.json(ticketWith(requesterActions)),
       'POST /api/tickets/12/comments': () =>
         apiError(413, 'PAYLOAD_TOO_LARGE', 'A file is larger than 10 MB.'),
@@ -467,7 +535,7 @@ describe('sending a comment', () => {
   });
 
   it('shows a refused comment as a message in the form', async () => {
-    await stubApiAs(requesterUser, {
+    await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () => Response.json(ticketWith(requesterActions)),
       'POST /api/tickets/12/comments': () =>
         apiError(409, 'CONFLICT', 'This ticket is closed. It can no longer be commented on.'),
@@ -485,7 +553,7 @@ describe('sending a comment', () => {
 
 describe('the files on the ticket', () => {
   it('lists the files, and a failed download says why', async () => {
-    const fetchStub = await stubApiAs(requesterUser, {
+    const fetchStub = await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () =>
         Response.json(
           ticketWith(noActions, {
@@ -507,7 +575,7 @@ describe('the files on the ticket', () => {
   });
 
   it('is left out when there are no files and none may be added', async () => {
-    await stubApiAs(requesterUser, {
+    await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () => Response.json(ticketWith(noActions)),
     });
     renderTicketPage();
@@ -518,7 +586,7 @@ describe('the files on the ticket', () => {
 
   it('uploads files to the ticket when allowed', async () => {
     let ticket = ticketWith(staffActions);
-    const fetchStub = await stubApiAs(adminUser, {
+    const fetchStub = await stubTicketApiAs(adminUser, {
       'GET /api/tickets/12': () => Response.json(ticket),
       'POST /api/tickets/12/attachments': () => {
         ticket = ticketWith(staffActions, {
@@ -540,7 +608,7 @@ describe('the files on the ticket', () => {
   });
 
   it('asks for a file before uploading', async () => {
-    const fetchStub = await stubApiAs(adminUser, {
+    const fetchStub = await stubTicketApiAs(adminUser, {
       'GET /api/tickets/12': () => Response.json(ticketWith(staffActions)),
     });
     renderTicketPage();
@@ -553,7 +621,7 @@ describe('the files on the ticket', () => {
   });
 
   it('says when the files of a new ticket could not be attached', async () => {
-    await stubApiAs(requesterUser, {
+    await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () => Response.json(ticketWith(noActions)),
     });
     renderTicketPage('/tickets/12?attachmentError=1');
@@ -591,7 +659,7 @@ describe('pictures', () => {
       (blob) => `blob:${(blob as Blob).size}-${Math.random()}`,
     );
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
-    const fetchStub = await stubApiAs(requesterUser, {
+    const fetchStub = await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/12': () => Response.json(ticketWithPictures()),
       'GET /api/attachments/21/download': () => new Response('png'),
       'GET /api/attachments/22/download': () => new Response('png'),
@@ -661,7 +729,7 @@ describe('downloading all files', () => {
   it("sets a comment's files apart and offers them as one ZIP from two files on", async () => {
     const log = (id: number, fileName: string) =>
       makeAttachment({ id, fileName, mimeType: 'text/plain' });
-    const fetchStub = await stubApiAs(requesterUser, {
+    const fetchStub = await stubTicketApiAs(requesterUser, {
       'GET /api/tickets/24': () =>
         Response.json(
           makeDetail({

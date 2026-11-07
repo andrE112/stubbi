@@ -213,7 +213,7 @@ flowchart TB
 
 The note from Step 5 is done: internal notes, and the files on them, never reach requesters, also not through the history.
 
-**Added after Step 6** (the author's requests, 2026-11-04 and 05): Markdown editor with toolbar and preview, keyboard shortcuts, coloured status badges in the history, several assignees per ticket, @-mentions, pictures shown inside the text with a picture viewer (zoom, previous / next), and *Download all* as one ZIP.
+**Added after Step 6** (the author's requests, 2026-11-04 and 05): Markdown editor with toolbar and preview, keyboard shortcuts, coloured status badges in the history, several assignees per ticket, @-mentions, pictures shown inside the text with a picture viewer (zoom, previous / next), *Download all* as one ZIP, and groups (F-21): a *Groups* page with join requests, tickets assigned to whole groups, and @-mentions of groups, `@all`, `@Support` and `@Admin`.
 
 ---
 
@@ -226,6 +226,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [ ] Email notifications via `nodemailer` to Mailpit (added to both Compose files) for: ticket created, assigned, new reply, status changed, resolved (F-15)
 - [ ] Notification preferences per user (email on/off)
 - [ ] Notifications triggered by events, so ticket and comment modules stay decoupled
+- [ ] Notify the people behind a group mention (its current members), `@all` (every participant) and `@Support` / `@Admin` (every participant with that role); read the targets with `parseMentionAddress` from `shared/src/mentions.ts`, never from the name in the text. Notify the members of a group when a ticket is assigned to it
 - [ ] Notify people @-mentioned in a comment. Mentions are stored as `[@Name](mention:ID)`: notify by the ID, only if that person is a participant who may read the comment (no requester for an internal note), and don't trust the name in the text
 
 **Agents & skills:** `/code-review`; `/run` to watch live updates across two browser sessions.

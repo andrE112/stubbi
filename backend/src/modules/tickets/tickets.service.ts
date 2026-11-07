@@ -11,6 +11,7 @@ import { AUTO_CLOSE_AFTER_DAYS, MAX_ID } from '@stubbi/shared';
 import type {
   Attachment,
   ChangeStatusRequest,
+  GroupRef,
   CreateCommentRequest,
   CreateTicketRequest,
   Page,
@@ -61,11 +62,33 @@ const assigneesInclude = {
   select: { user: personFields },
 } satisfies Prisma.Ticket$assigneesArgs;
 
+// The groups in the order they were assigned (the group id decides between groups assigned
+// together), each with the people in it right now, sorted by name. The link is "live": who
+// counts as working on the ticket through a group is read from the group every time.
+const groupsInclude = {
+  orderBy: [{ assignedAt: 'asc' }, { groupId: 'asc' }],
+  select: {
+    group: {
+      select: {
+        id: true,
+        name: true,
+        isActive: true,
+        members: {
+          orderBy: [{ user: { fullName: 'asc' } }, { userId: 'asc' }],
+          select: { user: personFields },
+        },
+      },
+    },
+  },
+} satisfies Prisma.Ticket$groupsArgs;
+
 const listInclude = {
   category: { select: { id: true, name: true } },
   requester: personFields,
   // Each row of the TicketAssignee table links the ticket to one person.
   assignees: assigneesInclude,
+  // Each row of the TicketGroup table links the ticket to one whole group.
+  groups: groupsInclude,
 } satisfies Prisma.TicketInclude;
 
 // Files, oldest first, with the person who uploaded each one.
@@ -109,6 +132,12 @@ function toListItem(ticket: ListRow): TicketListItem {
     category: ticket.category,
     requester: ticket.requester,
     assignees: ticket.assignees.map((row) => row.user),
+    groups: ticket.groups.map(({ group }) => ({
+      id: group.id,
+      name: group.name,
+      isActive: group.isActive,
+      members: group.members.map((member) => member.user),
+    })),
     // Dates travel as ISO 8601 strings (docs/api-conventions.md §1).
     createdAt: ticket.createdAt.toISOString(),
     updatedAt: ticket.updatedAt.toISOString(),
@@ -121,10 +150,16 @@ function toEvent(event: EventRow, actor: Actor): TicketEvent {
   const comment = event.comment?.isInternal && !canSeeInternal(actor) ? null : event.comment;
   // `details` is stored as free-form JSON, but this file is the only place that writes it,
   // always in the shape the shared schema describes, so the cast is safe.
+  // One exception: assignment entries written before groups existed have no group lists.
+  // They get empty ones here, so every ASSIGNEES_CHANGED entry has the same shape.
+  const details =
+    event.type === 'ASSIGNEES_CHANGED'
+      ? { addedGroups: [], removedGroups: [], ...(event.details as Prisma.JsonObject) }
+      : event.details;
   return {
     id: event.id,
     type: event.type,
-    details: event.details,
+    details,
     createdAt: event.createdAt.toISOString(),
     actor: event.actor,
     comment: comment?.body ?? null,
@@ -248,11 +283,20 @@ export async function listTickets(
   // The access rule for lists: requesters see their own tickets and nothing else.
   if (!isStaff(actor.role)) conditions.push({ requesterId: actor.userId });
 
-  // A ticket can have several assignees: `some` means "this person is one of them",
-  // `none: {}` means "the ticket has no assignee rows at all".
-  if (assignee === 'me') conditions.push({ assignees: { some: { userId: actor.userId } } });
-  else if (assignee === 'none') conditions.push({ assignees: { none: {} } });
-  else if (assignee !== undefined) conditions.push({ assignees: { some: { userId: assignee } } });
+  // A ticket can have several assignees and groups: `some` means "at least one row matches",
+  // `none: {}` means "there are no such rows at all". Someone works on a ticket when they are
+  // assigned themselves OR are a member of one of its groups.
+  if (assignee === 'none') {
+    conditions.push({ assignees: { none: {} }, groups: { none: {} } });
+  } else if (assignee !== undefined) {
+    const userId = assignee === 'me' ? actor.userId : assignee;
+    conditions.push({
+      OR: [
+        { assignees: { some: { userId } } },
+        { groups: { some: { group: { members: { some: { userId } } } } } },
+      ],
+    });
+  }
 
   // "Whole days, both included": from the start of the first day up to (not including) the
   // start of the day after the last one. Days are counted in UTC.
@@ -486,19 +530,25 @@ export async function changeStatus(
       comment?.id,
     );
 
-    // Starting work on a ticket nobody is responsible for makes the person starting it
-    // responsible. The assignees are counted only now: the update above has locked the
-    // ticket's row until this transaction ends, and setAssignees locks it the same way
-    // before it changes anyone, so nobody can be removed between the count and the start.
+    // Starting work on a ticket nobody is responsible for (no person and no group) makes
+    // the person starting it responsible. Both are counted only now: the update above has
+    // locked the ticket's row until this transaction ends, and setAssignees locks it the same
+    // way before it changes anything, so nobody can be removed between the count and the start.
     if (ticket.status === 'NEW' && input.status === 'IN_PROGRESS') {
-      const assigned = await tx.ticketAssignee.count({ where: { ticketId: id } });
-      if (assigned === 0) {
+      const people = await tx.ticketAssignee.count({ where: { ticketId: id } });
+      const groups = await tx.ticketGroup.count({ where: { ticketId: id } });
+      if (people === 0 && groups === 0) {
         await tx.ticketAssignee.create({ data: { ticketId: id, userId: actor.userId } });
         const me = await tx.user.findUniqueOrThrow({
           where: { id: actor.userId },
           ...personFields,
         });
-        await addEvent(tx, id, actor.userId, 'ASSIGNEES_CHANGED', { added: [me], removed: [] });
+        await addEvent(tx, id, actor.userId, 'ASSIGNEES_CHANGED', {
+          added: [me],
+          removed: [],
+          addedGroups: [],
+          removedGroups: [],
+        });
       }
     }
   });
@@ -510,11 +560,17 @@ export async function changeStatus(
 // Assignees
 // ---------------------------------------------------------------------------
 
+/** Do two lists of ids hold the same ids, in any order? (Each id is in a list only once.) */
+function sameIds(a: number[], b: number[]): boolean {
+  return a.length === b.length && a.every((id) => b.includes(id));
+}
+
 /**
- * Replaces the list of people working on the ticket with `input.assigneeIds` (the whole
- * new list, not just the changes). Everyone on it must be a Support or Admin user, and
- * everyone newly added must also be active (someone already assigned whose account was
- * deactivated since may stay). One history entry records who was added and who was removed.
+ * Replaces the people and the groups working on the ticket with `input.assigneeIds` and
+ * `input.groupIds` (the whole new lists, not just the changes). Everyone on the list must be
+ * a Support or Admin user; everyone and every group newly added must also be active (a person
+ * or group already assigned that was deactivated since may stay). One history entry records
+ * who and which groups were added and removed.
  */
 export async function setAssignees(
   actor: Actor,
@@ -526,23 +582,35 @@ export async function setAssignees(
   if (!isStaff(actor.role)) throw new ForbiddenError('Only Support and Admin can assign tickets.');
   if (!canAssign(ticket, actor)) throw new ConflictError(TICKET_CLOSED);
 
-  const wantedIds = input.assigneeIds;
+  const { assigneeIds: wantedIds, groupIds: wantedGroupIds } = input;
   // Only a ticket nobody has started working on may be left without anyone responsible.
-  if (wantedIds.length === 0 && !canHaveNoAssignee(ticket)) {
+  if (wantedIds.length === 0 && wantedGroupIds.length === 0 && !canHaveNoAssignee(ticket)) {
     throw new ConflictError('A ticket that is being worked on needs at least one assignee.');
   }
 
-  // Two independent look-ups, run at the same time (Promise.all waits for both): who is
-  // assigned now, with their names for the history entry, and everyone in the request.
-  const [currentRows, users] = await Promise.all([
+  // Four independent look-ups, run at the same time (Promise.all waits for all of them): who
+  // and which groups are assigned now, with their names for the history entry, and every
+  // person and group in the request.
+  const [currentRows, users, currentGroupRows, groups] = await Promise.all([
     prisma.ticketAssignee.findMany({ where: { ticketId: id }, ...assigneesInclude }),
     prisma.user.findMany({
       where: { id: { in: wantedIds } },
       select: { id: true, fullName: true, role: true, isActive: true },
     }),
+    prisma.ticketGroup.findMany({
+      where: { ticketId: id },
+      orderBy: groupsInclude.orderBy,
+      select: { group: { select: { id: true, name: true } } },
+    }),
+    prisma.group.findMany({
+      where: { id: { in: wantedGroupIds } },
+      select: { id: true, name: true, isActive: true },
+    }),
   ]);
   const current = currentRows.map((row) => row.user);
   const currentIds = current.map((person) => person.id);
+  const currentGroups = currentGroupRows.map((row) => row.group);
+  const currentGroupIds = currentGroups.map((group) => group.id);
 
   // Check each person, in the order of the request. Everyone must be a Support or Admin
   // user. Only people being newly added must also be active: someone already assigned
@@ -560,13 +628,29 @@ export async function setAssignees(
     wanted.push({ id: user.id, fullName: user.fullName });
   }
 
-  // The difference between the two lists. Someone on both stays assigned, with the time
-  // they were first assigned.
+  // The same for the groups: they must exist, and newly added ones must be active.
+  const wantedGroups: GroupRef[] = [];
+  for (const groupId of wantedGroupIds) {
+    const group = groups.find((candidate) => candidate.id === groupId);
+    const alreadyAssigned = currentGroupIds.includes(groupId);
+    if (!group || (!alreadyAssigned && !group.isActive)) {
+      throw new ValidationError('The request contains invalid fields.', [
+        { path: 'groupIds', message: 'Choose active groups only.' },
+      ]);
+    }
+    wantedGroups.push({ id: group.id, name: group.name });
+  }
+
+  // The differences between the old and new lists. Someone (or a group) on both stays
+  // assigned, with the time they were first assigned.
   const added = wanted.filter((person) => !currentIds.includes(person.id));
   const removed = current.filter((person) => !wantedIds.includes(person.id));
+  const addedGroups = wantedGroups.filter((group) => !currentGroupIds.includes(group.id));
+  const removedGroups = currentGroups.filter((group) => !wantedGroupIds.includes(group.id));
 
-  // The same people as before (in any order) changes nothing.
-  if (added.length === 0 && removed.length === 0) return loadDetail(id, actor);
+  // The same people and groups as before (in any order) changes nothing.
+  const changes = added.length + removed.length + addedGroups.length + removedGroups.length;
+  if (changes === 0) return loadDetail(id, actor);
 
   await prisma.$transaction(async (tx) => {
     // The conditional update, as in changeStatus: it refuses if the ticket was started or
@@ -578,15 +662,25 @@ export async function setAssignees(
     });
     if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
 
-    // Did someone change the assignees just before the lock? Then `added` and `removed`
-    // were worked out from an old list, so refuse rather than save a wrong history entry.
+    // Did someone change the people or groups just before the lock? Then the differences
+    // were worked out from old lists, so refuse rather than save a wrong history entry.
     const nowAssigned = await tx.ticketAssignee.findMany({
       where: { ticketId: id },
       select: { userId: true },
     });
+    const nowGroups = await tx.ticketGroup.findMany({
+      where: { ticketId: id },
+      select: { groupId: true },
+    });
     const unchanged =
-      nowAssigned.length === currentIds.length &&
-      nowAssigned.every((row) => currentIds.includes(row.userId));
+      sameIds(
+        nowAssigned.map((row) => row.userId),
+        currentIds,
+      ) &&
+      sameIds(
+        nowGroups.map((row) => row.groupId),
+        currentGroupIds,
+      );
     if (!unchanged) throw new ConflictError(CHANGED_MEANWHILE);
 
     await tx.ticketAssignee.deleteMany({
@@ -595,7 +689,19 @@ export async function setAssignees(
     await tx.ticketAssignee.createMany({
       data: added.map((person) => ({ ticketId: id, userId: person.id })),
     });
-    await addEvent(tx, id, actor.userId, 'ASSIGNEES_CHANGED', { added, removed });
+    await tx.ticketGroup.deleteMany({
+      where: { ticketId: id, groupId: { in: removedGroups.map((group) => group.id) } },
+    });
+    await tx.ticketGroup.createMany({
+      data: addedGroups.map((group) => ({ ticketId: id, groupId: group.id })),
+    });
+    // Group names are copied, like people's names, so a renamed group keeps its old name here.
+    await addEvent(tx, id, actor.userId, 'ASSIGNEES_CHANGED', {
+      added,
+      removed,
+      addedGroups,
+      removedGroups,
+    });
   });
 
   return loadDetail(id, actor);

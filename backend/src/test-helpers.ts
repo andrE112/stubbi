@@ -2,8 +2,8 @@
 // start the real app on a random port, create test users with ready-made access tokens,
 // and send requests. Only test files import this; the running server never does.
 //
-// Every user and category a test creates is remembered here, and `cleanUpTestData()`
-// deletes them again at the end of the test file, so repeated runs pass.
+// Every user, category, group and ticket a test creates is remembered here, and
+// `cleanUpTestData()` deletes them again at the end of the test file, so repeated runs pass.
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { expect } from 'vitest';
@@ -23,6 +23,7 @@ const defaultPasswordHash = hashPassword(DEFAULT_PASSWORD);
 const createdUserIds: number[] = [];
 const createdCategoryIds: number[] = [];
 const createdTicketIds: number[] = [];
+const createdGroupIds: number[] = [];
 
 export type TestResponse = {
   status: number;
@@ -156,6 +157,30 @@ export function trackTicket(id: number) {
   createdTicketIds.push(id);
 }
 
+/** Remember a group created through the API, so the cleanup removes it too. */
+export function trackGroup(id: number) {
+  createdGroupIds.push(id);
+}
+
+/**
+ * Inserts a group straight into the database, with the given members. Its name is unique
+ * (a random UUID) unless one is given.
+ */
+export async function createTestGroup(
+  options: { isActive?: boolean; name?: string; memberIds?: number[] } = {},
+) {
+  const group = await prisma.group.create({
+    data: {
+      name: options.name ?? `Test group ${randomUUID()}`,
+      isActive: options.isActive ?? true,
+      // A "nested create": the GroupMember rows are written together with the group.
+      members: { create: (options.memberIds ?? []).map((userId) => ({ userId })) },
+    },
+  });
+  createdGroupIds.push(group.id);
+  return group;
+}
+
 /** Inserts a category straight into the database. */
 export async function createTestCategory(options: { isActive?: boolean; name?: string } = {}) {
   const category = await prisma.category.create({
@@ -173,6 +198,7 @@ export async function cleanUpTestData() {
         { entityType: 'User', entityId: { in: createdUserIds } },
         { entityType: 'Category', entityId: { in: createdCategoryIds } },
         { entityType: 'Ticket', entityId: { in: createdTicketIds } },
+        { entityType: 'Group', entityId: { in: createdGroupIds } },
       ],
     },
   });
@@ -183,6 +209,7 @@ export async function cleanUpTestData() {
       { createdById: { in: createdUserIds } },
       { assignees: { some: { userId: { in: createdUserIds } } } },
       { categoryId: { in: createdCategoryIds } },
+      { groups: { some: { groupId: { in: createdGroupIds } } } },
     ],
   };
   // The uploaded files of those tickets, noted before their rows are gone.
@@ -194,7 +221,10 @@ export async function cleanUpTestData() {
   // them (onDelete: Restrict). A ticket's comments, history and attachments go with it.
   await prisma.ticket.deleteMany({ where: testTickets });
   await deleteStoredFiles(files.map((file) => file.storageKey));
-  // Deleting a user also deletes their refresh tokens (onDelete: Cascade in the schema).
+  // A group can't be deleted while a ticket is assigned to it; those tickets are gone now.
+  // Its members and join requests go with it (onDelete: Cascade).
+  await prisma.group.deleteMany({ where: { id: { in: createdGroupIds } } });
+  // Deleting a user also deletes their refresh tokens, group memberships and join requests.
   await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
   await prisma.category.deleteMany({ where: { id: { in: createdCategoryIds } } });
   await prisma.$disconnect();
