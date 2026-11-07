@@ -10,7 +10,10 @@ import styles from './ProfilePage.module.scss';
 // shows the account and the person's statistics (F-22).
 export async function profileLoader({ request }: LoaderFunctionArgs) {
   const user = await requireUser(request);
-  return { user, stats: await getUserStats(user.id) };
+  // If the numbers can't be loaded, the rest of the page (and "Change your password")
+  // still works: the statistics are left out with a short note instead.
+  const stats = await getUserStats(user.id).catch(() => null);
+  return { user, stats };
 }
 
 export function ProfilePage() {
@@ -35,7 +38,11 @@ export function ProfilePage() {
         <Link to="/change-password">Change your password</Link>
       </p>
 
-      <UserStatsView stats={stats} own />
+      {stats ? (
+        <UserStatsView stats={stats} own />
+      ) : (
+        <p role="status">Your statistics could not be loaded. Reload the page to try again.</p>
+      )}
     </div>
   );
 }

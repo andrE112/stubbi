@@ -22,12 +22,11 @@ export function formatFileSize(bytes: number): string {
  * days on). Used for the averages in the profile statistics.
  */
 export function formatHours(hours: number): string {
-  if (hours < 1) return 'under 1 hour';
-  if (hours < 48) {
-    const rounded = Number(hours.toFixed(1));
-    return `${rounded} ${rounded === 1 ? 'hour' : 'hours'}`;
-  }
-  return `${Number((hours / 24).toFixed(1))} days`;
+  // Rounded first, then the unit is chosen, so 47.96 hours reads "2 days", not "48 hours".
+  const rounded = Number(hours.toFixed(1));
+  if (rounded < 1) return 'under 1 hour';
+  if (rounded < 48) return `${rounded} ${rounded === 1 ? 'hour' : 'hours'}`;
+  return `${Number((rounded / 24).toFixed(1))} days`;
 }
 
 /** How long ago something started, in whole days: "today", "1 day", "12 days". */

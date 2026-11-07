@@ -7,6 +7,7 @@ describe('formatHours', () => {
     expect(formatHours(1)).toBe('1 hour');
     expect(formatHours(5.46)).toBe('5.5 hours');
     expect(formatHours(47.9)).toBe('47.9 hours');
+    expect(formatHours(47.96)).toBe('2 days');
     expect(formatHours(48)).toBe('2 days');
     expect(formatHours(77)).toBe('3.2 days');
   });

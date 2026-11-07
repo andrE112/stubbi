@@ -21,6 +21,7 @@ import type {
 } from '@stubbi/shared';
 import { prisma } from '../../db.ts';
 import { ForbiddenError, NotFoundError } from '../../lib/errors.ts';
+import { assignedTo } from '../tickets/tickets.service.ts';
 import type { CloseReason, Prisma } from '../../generated/prisma/client.ts';
 
 type Viewer = { userId: number; role: Role };
@@ -54,36 +55,35 @@ export async function getUserStats(
 async function staffStats(user: StatsUser, now: Date): Promise<StaffStats> {
   const userId = user.id;
 
-  // Open tickets they are on now: the same rule as "Assigned to me" in the ticket list.
-  const assignedToThem: Prisma.TicketWhereInput = {
-    OR: [
-      { assignees: { some: { userId } } },
-      { groups: { some: { group: { members: { some: { userId } } } } } },
-    ],
-  };
-  const active = await prisma.ticket.findMany({
-    where: {
-      AND: [assignedToThem, { status: { in: ['NEW', 'IN_PROGRESS', 'WAITING_ON_REQUESTER'] } }],
-    },
-    select: { id: true, status: true, createdAt: true },
-  });
-
-  // Resolved and closed while they were on the ticket (recorded at that moment).
-  const resolved = await prisma.ticketOutcomeMember.findMany({
-    where: { userId, outcome: 'RESOLVED' },
-    select: { ticketId: true, recordedAt: true, ticket: { select: { createdAt: true } } },
-  });
-  const closed = await prisma.ticketOutcomeMember.findMany({
-    where: { userId, outcome: 'CLOSED' },
-    select: { recordedAt: true, ticket: { select: { id: true, closeReason: true } } },
-  });
-
-  // What they wrote themselves: public replies (status notes included) and internal notes.
-  const written = await prisma.comment.groupBy({
-    by: ['isInternal'],
-    where: { authorId: userId },
-    _count: { _all: true },
-  });
+  // Four queries that don't depend on each other, so they run at the same time
+  // (Promise.all waits for all of them):
+  const [active, resolved, closed, written] = await Promise.all([
+    // Open tickets they are on now: the same rule as "Assigned to me" in the ticket list.
+    prisma.ticket.findMany({
+      where: {
+        AND: [
+          assignedTo(userId),
+          { status: { in: ['NEW', 'IN_PROGRESS', 'WAITING_ON_REQUESTER'] } },
+        ],
+      },
+      select: { id: true, status: true, createdAt: true },
+    }),
+    // Resolved and closed while they were on the ticket (recorded at that moment).
+    prisma.ticketOutcomeMember.findMany({
+      where: { userId, outcome: 'RESOLVED' },
+      select: { ticketId: true, recordedAt: true, ticket: { select: { createdAt: true } } },
+    }),
+    prisma.ticketOutcomeMember.findMany({
+      where: { userId, outcome: 'CLOSED' },
+      select: { recordedAt: true, ticket: { select: { id: true, closeReason: true } } },
+    }),
+    // What they wrote themselves: public replies (status notes included) and internal notes.
+    prisma.comment.groupBy({
+      by: ['isInternal'],
+      where: { authorId: userId },
+      _count: { _all: true },
+    }),
+  ]);
   const writtenCount = (isInternal: boolean) =>
     written.find((row) => row.isInternal === isInternal)?._count._all ?? 0;
 

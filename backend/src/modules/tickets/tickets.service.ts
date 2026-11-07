@@ -290,13 +290,7 @@ export async function listTickets(
   if (assignee === 'none') {
     conditions.push({ assignees: { none: {} }, groups: { none: {} } });
   } else if (assignee !== undefined) {
-    const userId = assignee === 'me' ? actor.userId : assignee;
-    conditions.push({
-      OR: [
-        { assignees: { some: { userId } } },
-        { groups: { some: { group: { members: { some: { userId } } } } } },
-      ],
-    });
+    conditions.push(assignedTo(assignee === 'me' ? actor.userId : assignee));
   }
 
   // "Whole days, both included": from the start of the first day up to (not including) the
@@ -549,6 +543,20 @@ export async function updateTicket(
   });
 
   return loadDetail(id, actor);
+}
+
+/**
+ * The tickets someone works on: assigned to them personally, or to a group they are a
+ * member of now. The ticket list's "Assigned to me" and the profile statistics both use it,
+ * so the two always count the same tickets.
+ */
+export function assignedTo(userId: number): Prisma.TicketWhereInput {
+  return {
+    OR: [
+      { assignees: { some: { userId } } },
+      { groups: { some: { group: { members: { some: { userId } } } } } },
+    ],
+  };
 }
 
 // ---------------------------------------------------------------------------
