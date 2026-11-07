@@ -96,6 +96,20 @@ describe('ProfilePage', () => {
   });
 });
 
+describe('ProfilePage when the statistics fail', () => {
+  it('still shows the account and the password link, with a note instead of the numbers', async () => {
+    await stubApiAs(requesterUser, {
+      'GET /api/users/2/stats': () =>
+        Response.json({ error: { code: 'INTERNAL', message: 'Boom.' } }, { status: 500 }),
+    });
+    renderAt('/profile');
+
+    expect(await screen.findByText('Rita Requester')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Change your password' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toMatch(/could not be loaded/);
+  });
+});
+
 describe('UserProfilePage (admins)', () => {
   it("shows another person's account and staff numbers", async () => {
     await stubApiAs(adminUser, { 'GET /api/users/3/stats': () => Response.json(samStats) });
@@ -114,8 +128,9 @@ describe('UserProfilePage (admins)', () => {
     expect(tile('Average time to the first reply')).toBe('5.5 hours');
     expect(tile('Average time to resolve')).toBe('3.2 days');
     expect(tile('Internal notes written')).toBe('7');
-    // Not their own profile: no link to the admin's own ticket list.
-    expect(screen.queryByRole('link', { name: 'Show them' })).toBeNull();
+    expect(screen.getByText(/1 new · 2 in progress · 1 waiting on requester/)).toBeTruthy();
+    // Not their own profile: no links into the admin's own ticket list.
+    expect(screen.queryByRole('link', { name: '2 in progress' })).toBeNull();
 
     // The weekly chart, with every number also in its table.
     const chart = screen.getByRole('figure', { name: 'Tickets closed per week, last 12 weeks' });

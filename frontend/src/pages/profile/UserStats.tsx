@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import type { CloseBreakdown, RequesterStats, StaffStats, UserStats } from '@stubbi/shared';
 import { ColumnChart } from '../../components/ColumnChart/ColumnChart.tsx';
 import { StatTile } from '../../components/StatTile/StatTile.tsx';
+import { joinNodes } from '../../components/UserName/joinNodes.tsx';
 import { formatAge, formatHours } from '../../tickets/format.ts';
 import styles from './UserStats.module.scss';
 
@@ -32,6 +33,13 @@ export function UserStatsView({ stats, own }: UserStatsViewProps) {
 // Support and Admin
 // ---------------------------------------------------------------------------
 
+// The statuses of an active ticket, as the "Active tickets" tile names them.
+const ACTIVE_STATUSES = [
+  ['NEW', 'new'],
+  ['IN_PROGRESS', 'in progress'],
+  ['WAITING_ON_REQUESTER', 'waiting on requester'],
+] as const;
+
 function StaffStatsView({ stats, own }: { stats: StaffStats; own: boolean }) {
   const { active, resolved, closed, speed, activity } = stats;
 
@@ -42,18 +50,20 @@ function StaffStatsView({ stats, own }: { stats: StaffStats; own: boolean }) {
         <StatTile
           label="Active tickets"
           value={active.total}
-          hint={
-            <>
-              {active.NEW} new · {active.IN_PROGRESS} in progress · {active.WAITING_ON_REQUESTER}{' '}
-              waiting on requester
-              {own && active.total > 0 && (
-                <>
-                  {' · '}
-                  <Link to="/tickets?assignee=me">Show them</Link>
-                </>
-              )}
-            </>
-          }
+          hint={joinNodes(
+            ACTIVE_STATUSES.map(([status, text]) => {
+              const label = `${active[status]} ${text}`;
+              // On one's own profile each part opens exactly those tickets in the list.
+              return own && active[status] > 0 ? (
+                <Link key={status} to={`/tickets?assignee=me&status=${status}`}>
+                  {label}
+                </Link>
+              ) : (
+                label
+              );
+            }),
+            ' · ',
+          )}
         />
         <StatTile
           label="Oldest active ticket"
