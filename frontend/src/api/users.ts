@@ -12,6 +12,7 @@ import type {
   UpdateUserRequest,
   User,
   UserOption,
+  UserSortField,
 } from '@stubbi/shared';
 import { apiFetch } from './client.ts';
 
@@ -27,6 +28,8 @@ export type UserFilters = {
   q?: string;
   role?: Role;
   isActive?: boolean;
+  sort?: UserSortField;
+  order?: 'asc' | 'desc';
   page?: number;
 };
 
@@ -37,6 +40,8 @@ export function listUsers(filters: UserFilters = {}): Promise<Page<User>> {
   if (filters.q) params.set('q', filters.q);
   if (filters.role) params.set('role', filters.role);
   if (filters.isActive !== undefined) params.set('isActive', String(filters.isActive));
+  if (filters.sort) params.set('sort', filters.sort);
+  if (filters.order) params.set('order', filters.order);
   // Page 1 is what the API assumes when `page` is missing, so it is left out.
   if (filters.page && filters.page > 1) params.set('page', String(filters.page));
 

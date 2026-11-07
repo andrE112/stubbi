@@ -180,6 +180,43 @@ describe('GET /api/users', () => {
     expect(JSON.stringify(page)).not.toContain('argon2');
   });
 
+  it('sorts by email, role and status in both directions', async () => {
+    // The emails start with the first names, so they sort the same way.
+    expect((await list(`q=${tag}&sort=email&order=desc`)).names).toEqual([
+      'Erin',
+      'Dave',
+      'Carol',
+      'Bob',
+      'Alice',
+    ]);
+    // Roles in their declared order (Requester, Support, Admin); the id breaks ties, and the
+    // people were created in the order Erin, Alice, Dave, Bob, Carol.
+    expect((await list(`q=${tag}&sort=role&order=asc`)).names).toEqual([
+      'Erin',
+      'Alice',
+      'Bob',
+      'Carol',
+      'Dave',
+    ]);
+    // Ascending status: active accounts first.
+    expect((await list(`q=${tag}&sort=status&order=asc`)).names).toEqual([
+      'Alice',
+      'Dave',
+      'Bob',
+      'Erin',
+      'Carol',
+    ]);
+    expect((await list(`q=${tag}&sort=name&order=desc`)).names).toEqual([
+      'Erin',
+      'Dave',
+      'Carol',
+      'Bob',
+      'Alice',
+    ]);
+    const unknown = await app.request('GET', '/api/users?sort=password', { token: admin.token });
+    expect(unknown.status).toBe(400);
+  });
+
   it('paginates with page and pageSize', async () => {
     const first = await list(`q=${tag}&pageSize=2&page=1`);
     expect(first.names).toEqual(['Alice', 'Bob']);

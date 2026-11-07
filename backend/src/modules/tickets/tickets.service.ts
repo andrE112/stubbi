@@ -22,6 +22,7 @@ import type {
   TicketEvent,
   TicketListItem,
   TicketListQuery,
+  TicketSortField,
   UpdateTicketRequest,
 } from '@stubbi/shared';
 import { prisma } from '../../db.ts';
@@ -318,11 +319,13 @@ export async function listTickets(
   }
 
   const where: Prisma.TicketWhereInput = { AND: conditions };
+  if (query.sort === 'assignees') return listByAssignees(where, query.order, page, pageSize);
+
   // The id breaks ties, so tickets with the same value never jump between pages.
   const orderBy: Prisma.TicketOrderByWithRelationInput[] =
     query.sort === 'id'
       ? [{ id: query.order }]
-      : [{ [query.sort]: query.order }, { id: query.order }];
+      : [ticketOrder(query.sort, query.order), { id: query.order }];
 
   const [total, tickets] = await Promise.all([
     prisma.ticket.count({ where }),
@@ -336,6 +339,85 @@ export async function listTickets(
   ]);
 
   return { items: tickets.map(toListItem), page, pageSize, total };
+}
+
+/**
+ * How Prisma sorts by one list column. Most are columns of the ticket itself; the
+ * category and the requester are sorted by their names, through the relation.
+ */
+function ticketOrder(
+  sort: Exclude<TicketSortField, 'assignees'>,
+  order: 'asc' | 'desc',
+): Prisma.TicketOrderByWithRelationInput {
+  switch (sort) {
+    case 'category':
+      return { category: { name: order } };
+    case 'requester':
+      return { requester: { fullName: order } };
+    default:
+      return { [sort]: order };
+  }
+}
+
+// Compares names like a dictionary ("alpha" before "Bravo", "Team 2" before "Team 10"),
+// as the database does for the other text columns.
+const nameCollator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+
+/**
+ * The list sorted by its Assignees column: by the first name shown there (the first person
+ * assigned, or else the first group), with unassigned tickets at the end in both directions.
+ *
+ * The database can't sort by "the first of several related rows", so this one sort happens
+ * here: every matching ticket is read with just that first name, the list is sorted, and only
+ * the requested page is then loaded in full. That is fine for the few thousand tickets of a
+ * help desk; a much bigger one would do this sort in an SQL query instead.
+ */
+async function listByAssignees(
+  where: Prisma.TicketWhereInput,
+  order: 'asc' | 'desc',
+  page: number,
+  pageSize: number,
+): Promise<Page<TicketListItem>> {
+  const rows = await prisma.ticket.findMany({
+    where,
+    select: {
+      id: true,
+      assignees: {
+        orderBy: assigneesInclude.orderBy,
+        take: 1,
+        select: { user: { select: { fullName: true } } },
+      },
+      groups: {
+        orderBy: groupsInclude.orderBy,
+        take: 1,
+        select: { group: { select: { name: true } } },
+      },
+    },
+  });
+
+  const firstName = (row: (typeof rows)[number]) =>
+    row.assignees[0]?.user.fullName ?? row.groups[0]?.group.name ?? null;
+  const direction = order === 'asc' ? 1 : -1;
+  rows.sort((a, b) => {
+    const x = firstName(a);
+    const y = firstName(b);
+    // Unassigned tickets go last whichever the direction.
+    if (x === null && y !== null) return 1;
+    if (y === null && x !== null) return -1;
+    // Equal names (or both unassigned): the ticket number decides, in the same direction.
+    const byName = x !== null && y !== null ? nameCollator.compare(x, y) : 0;
+    return (byName || a.id - b.id) * direction;
+  });
+
+  const pageIds = rows.slice((page - 1) * pageSize, page * pageSize).map((row) => row.id);
+  const tickets = await prisma.ticket.findMany({
+    where: { id: { in: pageIds } },
+    include: listInclude,
+  });
+  // The database returns them in any order: put them back into the sorted order.
+  tickets.sort((a, b) => pageIds.indexOf(a.id) - pageIds.indexOf(b.id));
+
+  return { items: tickets.map(toListItem), page, pageSize, total: rows.length };
 }
 
 export async function getTicket(actor: Actor, id: number): Promise<TicketDetail> {

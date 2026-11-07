@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useFetcher, useLoaderData } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
+import { CATEGORY_SORT } from '@stubbi/shared';
 import type { Category } from '@stubbi/shared';
 import { listCategories } from '../../../api/categories.ts';
 import { requireRole, requireUser } from '../../../auth/guards.ts';
@@ -8,7 +9,9 @@ import { Badge } from '../../../components/Badge/Badge.tsx';
 import { Button } from '../../../components/Button/Button.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
 import { Table } from '../../../components/Table/Table.tsx';
+import type { TableColumn } from '../../../components/Table/Table.tsx';
 import { TextField } from '../../../components/TextField/TextField.tsx';
+import { sortRows, useUrlSort } from '../../../lists/sorting.ts';
 import type { categoriesAction } from './categoriesAction.ts';
 import { RenameCategoryDialog } from './RenameCategoryDialog.tsx';
 import styles from './CategoriesPage.module.scss';
@@ -22,8 +25,22 @@ export async function categoriesLoader({ request }: LoaderFunctionArgs): Promise
   return listCategories({ includeInactive: true });
 }
 
+// The table's columns; Name and Status sort the list (fields of CATEGORY_SORT).
+const COLUMNS: TableColumn[] = [
+  { label: 'Name', sortKey: 'name' },
+  { label: 'Status', sortKey: 'status' },
+  { label: 'Actions' },
+];
+
 export function CategoriesPage() {
   const categories = useLoaderData<typeof categoriesLoader>();
+  // The admin gets every category at once, so the page sorts them itself (lists/sorting.ts).
+  const { sort, onSort } = useUrlSort(CATEGORY_SORT);
+  const sortedCategories = sortRows(categories, sort, {
+    name: (category) => category.name,
+    // Ascending: active ones first, as the list reads "Active" before "Inactive".
+    status: (category) => (category.isActive ? 0 : 1),
+  });
   const [renaming, setRenaming] = useState<Category | null>(null);
 
   // One fetcher for the "add" form and one for the Deactivate / Reactivate buttons.
@@ -77,11 +94,13 @@ export function CategoriesPage() {
 
       <Table
         caption="Categories"
-        columns={['Name', 'Status', 'Actions']}
+        columns={COLUMNS}
+        sort={sort}
+        onSort={onSort}
         isEmpty={categories.length === 0}
         emptyMessage="There are no categories yet."
       >
-        {categories.map((category) => (
+        {sortedCategories.map((category) => (
           <tr key={category.id}>
             <td>{category.name}</td>
             <td>

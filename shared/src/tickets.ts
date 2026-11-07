@@ -3,6 +3,7 @@ import { closeReasonSchema, ticketPrioritySchema, ticketStatusSchema } from './e
 import { attachmentSchema } from './attachments.ts';
 import { idQuerySchema, idSchema, oneOrMany } from './ids.ts';
 import { paginationQuerySchema } from './pagination.ts';
+import { defineSort, sortQueryFields } from './sorting.ts';
 
 // Request and response shapes for /api/tickets (F-06 to F-11, docs/api-conventions.md).
 
@@ -131,8 +132,27 @@ export const AUTO_CLOSE_AFTER_DAYS = 7;
 /** The longest search text the ticket list accepts. */
 export const TICKET_SEARCH_MAX_LENGTH = 100;
 
-/** The columns a ticket list may be sorted by; anything else is refused with 400. */
-export const TICKET_SORT_FIELDS = ['id', 'createdAt', 'updatedAt', 'priority', 'status'] as const;
+/**
+ * The columns a ticket list may be sorted by (shared/src/sorting.ts); anything else is
+ * refused with 400. `category` sorts by the category's name, `requester` by the
+ * requester's full name, `assignees` by the first name in the Assignees column.
+ * Newest first unless asked otherwise.
+ */
+export const TICKET_SORT = defineSort(
+  [
+    'id',
+    'title',
+    'status',
+    'priority',
+    'category',
+    'requester',
+    'assignees',
+    'createdAt',
+    'updatedAt',
+  ],
+  { sort: 'createdAt', order: 'desc' },
+);
+export type TicketSortField = (typeof TICKET_SORT.fields)[number];
 
 export const ticketListQuerySchema = paginationQuerySchema.extend({
   status: oneOrMany(ticketStatusSchema),
@@ -148,8 +168,7 @@ export const ticketListQuerySchema = paginationQuerySchema.extend({
   createdTo: z.iso.date().optional(),
   /** Searches the title, or finds a ticket by number ("42" or "#42"). */
   q: z.string().trim().max(TICKET_SEARCH_MAX_LENGTH).optional(),
-  sort: z.enum(TICKET_SORT_FIELDS).default('createdAt'),
-  order: z.enum(['asc', 'desc']).default('desc'),
+  ...sortQueryFields(TICKET_SORT),
 });
 export type TicketListQuery = z.infer<typeof ticketListQuerySchema>;
 
