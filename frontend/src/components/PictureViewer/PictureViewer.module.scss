@@ -3,6 +3,8 @@
 // The viewer takes most of the screen; a strip of the page stays visible around it,
 // dimmed by the backdrop. Like Dialog.module.scss it sets `display` only while open,
 // or the closed <dialog> would show.
+// It is dark in both themes (a picture looks best on dark), so it uses the fixed grey
+// scale (--color-neutral-*) instead of the colours that switch with the theme.
 .viewer {
   width: 94vw;
   height: 92vh;

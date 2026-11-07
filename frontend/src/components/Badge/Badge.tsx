@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import styles from './Badge.module.scss';
 
-export type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'dark';
+export type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'strong';
 
 type BadgeProps = {
   tone?: BadgeTone;
@@ -14,7 +14,7 @@ const toneClass: Record<BadgeTone, string> = {
   warning: styles.warning,
   danger: styles.danger,
   info: styles.info,
-  dark: styles.dark,
+  strong: styles.strong,
 };
 
 export function Badge({ tone = 'neutral', children }: BadgeProps) {

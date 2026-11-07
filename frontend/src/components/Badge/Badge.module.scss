@@ -8,8 +8,8 @@
 }
 
 .neutral {
-  background: var(--color-neutral-100);
-  color: var(--color-neutral-700);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-subtle);
 }
 
 .success {
@@ -32,8 +32,9 @@
   color: var(--color-info);
 }
 
-// Dark grey with white text: for something finished, e.g. a closed ticket.
-.dark {
-  background: var(--color-neutral-700);
-  color: var(--color-neutral-0);
+// Strong grey: dark grey with white text in the light theme, light grey with dark text in
+// the dark theme. For something finished, e.g. a closed ticket.
+.strong {
+  background: var(--color-emphasis);
+  color: var(--color-on-emphasis);
 }

@@ -3,6 +3,7 @@ import type { rootLoader } from '../router.tsx';
 import { logout } from '../api/auth.ts';
 import { AuthProvider, useAuth } from '../auth/AuthContext.tsx';
 import { Button } from '../components/Button/Button.tsx';
+import { ThemeSwitch } from '../components/ThemeSwitch/ThemeSwitch.tsx';
 import styles from './AppLayout.module.scss';
 
 // The app shell every page renders inside: a skip link for keyboard and
@@ -92,16 +93,20 @@ function AppShell() {
           )}
         </nav>
 
-        {user && (
-          <div className={styles.account}>
-            <span className={styles.accountInfo}>
-              {user.fullName} <span className={styles.role}>({user.role})</span>
-            </span>
-            <Button variant="secondary" onClick={handleLogout}>
-              Log out
-            </Button>
-          </div>
-        )}
+        <div className={styles.headerEnd}>
+          {/* Shown to everyone, also on the login page: the theme isn't tied to an account. */}
+          <ThemeSwitch />
+          {user && (
+            <div className={styles.account}>
+              <span className={styles.accountInfo}>
+                {user.fullName} <span className={styles.role}>({user.role})</span>
+              </span>
+              <Button variant="secondary" onClick={handleLogout}>
+                Log out
+              </Button>
+            </div>
+          )}
+        </div>
       </header>
 
       <main id="main" className={styles.main}>

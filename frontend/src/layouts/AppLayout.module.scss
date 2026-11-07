@@ -52,13 +52,21 @@
   gap: var(--space-2);
 }
 
+// The theme switch, the account info and Log out.
+.headerEnd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  // Pushes them to the far right of the header, regardless of how many nav links sit
+  // before them.
+  margin-left: auto;
+}
+
 .account {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  // Pushes the account info and log out button to the far right of the header,
-  // regardless of how many nav links sit before it.
-  margin-left: auto;
 }
 
 .accountInfo {
