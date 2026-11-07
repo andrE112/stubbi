@@ -55,14 +55,14 @@
     border-radius: var(--radius-sm);
     font-family: var(--font-family-mono);
     font-size: 0.9em;
-    background: var(--color-neutral-100);
+    background: var(--color-surface-subtle);
   }
 
   pre {
     padding: var(--space-3);
     border-radius: var(--radius-md);
     overflow-x: auto;
-    background: var(--color-neutral-100);
+    background: var(--color-surface-subtle);
 
     code {
       padding: 0;

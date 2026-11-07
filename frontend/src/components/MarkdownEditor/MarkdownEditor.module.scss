@@ -94,7 +94,7 @@
 
   &:hover {
     color: var(--color-text);
-    background: var(--color-neutral-100);
+    background: var(--color-surface-subtle);
   }
 
   &:focus-visible {
@@ -157,7 +157,7 @@
   cursor: pointer;
 
   &:hover {
-    background: var(--color-neutral-100);
+    background: var(--color-surface-subtle);
   }
 
   // The highlighted suggestion: the one Tab or Enter picks.
