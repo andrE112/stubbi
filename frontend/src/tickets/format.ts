@@ -1,5 +1,3 @@
-import type { Person, TicketGroup } from '@stubbi/shared';
-
 // Dates as the API sends them are ISO strings ("2026-11-03T09:30:00.000Z").
 // These show them in the reader's own language and time zone.
 
@@ -20,18 +18,21 @@ export function formatFileSize(bytes: number): string {
 }
 
 /**
- * Who works on a ticket, in one line: the people assigned one by one, then each group
- * with its current members in brackets, e.g. "Sam Support, Network team (Ada Admin, Bo
- * Builder)". "Unassigned" when there is nobody and no group.
+ * A duration given in hours, for people: "under 1 hour", "5.5 hours", "3.2 days" (from two
+ * days on). Used for the averages in the profile statistics.
  */
-export function formatAssignees(assignees: Person[], groups: TicketGroup[]): string {
-  const parts = [
-    ...assignees.map((person) => person.fullName),
-    ...groups.map((group) =>
-      group.members.length > 0
-        ? `${group.name} (${group.members.map((member) => member.fullName).join(', ')})`
-        : group.name,
-    ),
-  ];
-  return parts.length > 0 ? parts.join(', ') : 'Unassigned';
+export function formatHours(hours: number): string {
+  if (hours < 1) return 'under 1 hour';
+  if (hours < 48) {
+    const rounded = Number(hours.toFixed(1));
+    return `${rounded} ${rounded === 1 ? 'hour' : 'hours'}`;
+  }
+  return `${Number((hours / 24).toFixed(1))} days`;
+}
+
+/** How long ago something started, in whole days: "today", "1 day", "12 days". */
+export function formatAge(isoDate: string, now = new Date()): string {
+  const days = Math.floor((now.getTime() - Date.parse(isoDate)) / (24 * 60 * 60 * 1000));
+  if (days < 1) return 'today';
+  return `${days} ${days === 1 ? 'day' : 'days'}`;
 }

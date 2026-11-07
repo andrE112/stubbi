@@ -1,0 +1,172 @@
+@use '../../styles/mixins';
+@use '../../styles/breakpoints';
+
+.chart {
+  margin: 0;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.title {
+  margin-bottom: var(--space-4);
+  font-weight: var(--font-weight-medium);
+}
+
+// The drawing area: room on the left for the scale, below for the week labels.
+.plot {
+  position: relative;
+  height: 10rem;
+  margin: 0 0 var(--space-6) var(--space-6);
+}
+
+// The two scale numbers, left of the plot, in muted text (never the data colour).
+.topTick,
+.zeroTick {
+  position: absolute;
+  right: calc(100% + var(--space-2));
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.topTick {
+  top: 0;
+}
+
+.zeroTick {
+  top: 100%;
+}
+
+.columns {
+  display: flex;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  // One recessive gridline at the top value, and the baseline: hairlines, solid.
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border-strong);
+}
+
+// One week. The whole slot is the hover and focus target, wider than the bar.
+.slot {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  outline-offset: -2px;
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+
+    outline-offset: -2px;
+  }
+}
+
+.bar {
+  // At most 24px wide, and never the whole slot: the rest is air between the columns.
+  width: min(24px, 70%);
+  height: var(--share);
+  background: var(--color-primary);
+  // Rounded at the top (the data end), square on the baseline.
+  border-radius: 4px 4px 0 0;
+
+  .slot:hover &,
+  .slot:focus-visible & {
+    background: var(--color-primary-hover);
+  }
+}
+
+// Above the column, shown on hover or focus: the value first, then the week.
+.tooltip {
+  position: absolute;
+  bottom: calc(var(--share) + var(--space-2));
+  left: 50%;
+  z-index: 1;
+  display: none;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  transform: translateX(-50%);
+  pointer-events: none;
+
+  strong {
+    color: var(--color-text);
+  }
+
+  .slot:hover &,
+  .slot:focus-visible & {
+    display: block;
+  }
+
+  // Near the edges the tooltip opens inwards, so it never runs off the chart.
+  .slot:nth-child(-n + 2) & {
+    left: 0;
+    transform: none;
+  }
+
+  .slot:nth-last-child(-n + 2) & {
+    right: 0;
+    left: auto;
+    transform: none;
+  }
+}
+
+.axisLabel {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 50%;
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  transform: translateX(-50%);
+
+  // On a phone every second label only, so they don't run into each other.
+  .slot:nth-child(even) & {
+    display: none;
+
+    @include breakpoints.up('md') {
+      display: inline;
+    }
+  }
+}
+
+.srOnly {
+  @include mixins.visually-hidden;
+}
+
+.tableView {
+  font-size: var(--font-size-sm);
+
+  summary {
+    cursor: pointer;
+    color: var(--color-text-muted);
+  }
+
+  table {
+    margin-top: var(--space-2);
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: var(--space-1) var(--space-4) var(--space-1) 0;
+    text-align: left;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  td:last-child {
+    font-variant-numeric: tabular-nums;
+  }
+}

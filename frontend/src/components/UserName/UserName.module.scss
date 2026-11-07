@@ -1,0 +1,14 @@
+// A name that leads to a profile: it keeps the text's look (inside a sentence or a list)
+// and shows it is a link with an underline on hover and keyboard focus.
+.link {
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--color-primary);
+    text-decoration-style: solid;
+  }
+}

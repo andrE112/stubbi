@@ -78,6 +78,12 @@ function actionButtons() {
     .map((button) => button.textContent);
 }
 
+/** The texts of the ticket's details (requester, assignees, …), each value as a whole. */
+function detailValues() {
+  const details = document.querySelector('dl') as HTMLElement;
+  return [...details.querySelectorAll('dd')].map((value) => value.textContent);
+}
+
 describe('TicketDetailPage', () => {
   it('shows the ticket: heading, status, fields and description', async () => {
     await stubTicketApiAs(requesterUser, {
@@ -102,7 +108,8 @@ describe('TicketDetailPage', () => {
     // Rita is both the requester and the person who created the ticket.
     expect(fields.getAllByText('Rita Requester')).toHaveLength(2);
     // Everyone assigned, in the order they were assigned.
-    expect(fields.getByText('Sam Support, Ada Admin')).toBeTruthy();
+    // (Each name is its own element, so the whole value's text is compared.)
+    expect(detailValues()).toContain('Sam Support, Ada Admin');
     expect(fields.getByText('Hardware')).toBeTruthy();
     expect(fields.getByText('Urgent')).toBeTruthy();
     expect(screen.getByText(/The paper is stuck\./)).toBeTruthy();
@@ -757,10 +764,9 @@ describe('TicketDetailPage', () => {
         ]);
         expect(screen.getByRole('button', { name: 'Remove Network team' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Remove Old team' })).toBeTruthy();
-        const fields = within(document.querySelector('dl') as HTMLElement);
-        expect(
-          fields.getByText('Sam Support, Network team (Ada Admin, Bo Builder), Old team'),
-        ).toBeTruthy();
+        expect(detailValues()).toContain(
+          'Sam Support, Network team (Ada Admin, Bo Builder), Old team',
+        );
       });
 
       it('adds a group, sending both complete lists', async () => {

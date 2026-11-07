@@ -54,6 +54,15 @@ export function AuthProvider({ initialUser, children }: AuthProviderProps) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+/**
+ * The logged-in user, or null, also outside an AuthProvider. For small components used
+ * on many pages (UserName), which only adjust how they look and must not fail when a
+ * test shows them on their own.
+ */
+export function useCurrentUser(): PublicUser | null {
+  return useContext(AuthContext)?.user ?? null;
+}
+
 /** Reads the current user and the helpers to change it. Must be used below an
  * AuthProvider (AppLayout mounts one around every page). */
 export function useAuth(): AuthContextValue {

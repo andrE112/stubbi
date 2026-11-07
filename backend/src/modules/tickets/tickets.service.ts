@@ -568,7 +568,10 @@ async function recordOutcomeMembers(
   outcome: 'RESOLVED' | 'CLOSED',
   at: Date,
 ): Promise<void> {
-  const people = await tx.ticketAssignee.findMany({ where: { ticketId }, select: { userId: true } });
+  const people = await tx.ticketAssignee.findMany({
+    where: { ticketId },
+    select: { userId: true },
+  });
   const groupMembers = await tx.groupMember.findMany({
     where: { group: { tickets: { some: { ticketId } } } },
     select: { userId: true },
