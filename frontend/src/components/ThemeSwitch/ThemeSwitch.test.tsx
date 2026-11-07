@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 
 afterEach(() => {
@@ -22,6 +22,20 @@ describe('ThemeSwitch', () => {
     fireEvent.change(select, { target: { value: 'system' } });
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
     expect(localStorage.getItem('stubbi-theme')).toBeNull();
+  });
+
+  it('follows a choice made in another tab', () => {
+    render(<ThemeSwitch />);
+    const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Theme' });
+
+    // What the browser does when another tab saves Dark.
+    localStorage.setItem('stubbi-theme', 'dark');
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'stubbi-theme', newValue: 'dark' }));
+    });
+
+    expect(select.value).toBe('dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
   it('shows the theme saved earlier', () => {

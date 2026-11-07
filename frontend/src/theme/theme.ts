@@ -6,11 +6,13 @@
 //
 // The choice is kept in this browser's localStorage, so it also applies on the login
 // page, before anyone has signed in. Another browser or computer starts on "System".
+// On page load, public/theme-init.js applies it before anything is drawn; it uses the
+// same storage key and values, so keep the two in step.
 
 export const THEMES = ['system', 'light', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
 
-const STORAGE_KEY = 'stubbi-theme';
+export const STORAGE_KEY = 'stubbi-theme';
 
 /** The theme saved in this browser, or "System" if there is none. */
 export function loadTheme(): Theme {

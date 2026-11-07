@@ -10,8 +10,8 @@ const STATUS_TONES: Record<TicketStatus, BadgeTone> = {
   IN_PROGRESS: 'neutral',
   WAITING_ON_REQUESTER: 'warning',
   RESOLVED: 'success',
-  // Darker than In progress: the ticket is finished.
-  CLOSED: 'dark',
+  // Stronger than In progress: the ticket is finished.
+  CLOSED: 'strong',
 };
 
 /** A ticket's status as a coloured label. */
