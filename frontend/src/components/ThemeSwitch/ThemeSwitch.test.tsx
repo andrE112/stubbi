@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 
@@ -6,27 +6,51 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   delete document.documentElement.dataset.theme;
+  vi.unstubAllGlobals();
 });
 
-describe('ThemeSwitch', () => {
-  it('starts on System, then switches the page and remembers the choice', () => {
-    render(<ThemeSwitch />);
-    const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Theme' });
-    expect(select.value).toBe('system');
+// Pretends the computer is set to dark (or light), as window.matchMedia reports it.
+function stubSystemDark(dark: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: dark,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
 
-    fireEvent.change(select, { target: { value: 'dark' } });
-    expect(select.value).toBe('dark');
+describe('ThemeSwitch', () => {
+  it('offers dark in the light theme, then light, flipping the page and remembering it', () => {
+    render(<ThemeSwitch />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(localStorage.getItem('stubbi-theme')).toBe('dark');
 
-    fireEvent.change(select, { target: { value: 'system' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to light theme' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(localStorage.getItem('stubbi-theme')).toBe('light');
+  });
+
+  it('follows the computer until clicked: offers light when it is set to dark', () => {
+    stubSystemDark(true);
+    render(<ThemeSwitch />);
+
+    expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeTruthy();
+    // Nothing chosen yet, so nothing is stored or set on the page.
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
     expect(localStorage.getItem('stubbi-theme')).toBeNull();
   });
 
+  it('shows the theme saved earlier, whatever the computer is set to', () => {
+    stubSystemDark(true);
+    localStorage.setItem('stubbi-theme', 'light');
+    render(<ThemeSwitch />);
+    expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeTruthy();
+  });
+
   it('follows a choice made in another tab', () => {
     render(<ThemeSwitch />);
-    const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Theme' });
 
     // What the browser does when another tab saves Dark.
     localStorage.setItem('stubbi-theme', 'dark');
@@ -34,13 +58,7 @@ describe('ThemeSwitch', () => {
       window.dispatchEvent(new StorageEvent('storage', { key: 'stubbi-theme', newValue: 'dark' }));
     });
 
-    expect(select.value).toBe('dark');
+    expect(screen.getByRole('button', { name: 'Switch to light theme' })).toBeTruthy();
     expect(document.documentElement.dataset.theme).toBe('dark');
-  });
-
-  it('shows the theme saved earlier', () => {
-    localStorage.setItem('stubbi-theme', 'light');
-    render(<ThemeSwitch />);
-    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Theme' }).value).toBe('light');
   });
 });

@@ -367,21 +367,21 @@ The app has a light and a dark theme (F-20). Both use the same named colour toke
 
 | `data-theme` | When | Shows |
 |---|---|---|
-| (none) | *System theme*, the default | Dark if the computer is set to dark (`@media (prefers-color-scheme: dark)`), otherwise light |
-| `light` | *Light theme* chosen | Light, whatever the computer is set to |
-| `dark` | *Dark theme* chosen | Dark |
+| (none) | Nothing chosen yet, the default | Dark if the computer is set to dark (`@media (prefers-color-scheme: dark)`), otherwise light |
+| `light` | The sun clicked (light chosen) | Light, whatever the computer is set to |
+| `dark` | The moon clicked (dark chosen) | Dark |
 
 ```mermaid
 flowchart LR
     start["Page load:<br/>public/theme-init.js"] --> apply["set or remove data-theme on &lt;html&gt;<br/>(applyTheme() in theme.ts)"]
-    switch["Theme choice in the header,<br/>or in another tab"] --> save["saveTheme():<br/>localStorage 'stubbi-theme'"] & apply
+    switch["Sun/moon button in the header,<br/>or a click in another tab"] --> save["saveTheme():<br/>localStorage 'stubbi-theme'"] & apply
     apply --> css["_tokens.scss picks<br/>the light or dark values"]
     system["Computer's light/dark setting"] -. "only without data-theme" .-> css
 ```
 
 - `frontend/src/theme/theme.ts` reads, saves and applies the choice. It is kept in the browser's `localStorage`, not in the account, so it works on the login page too. If storage is blocked, the theme simply follows the system.
 - `frontend/public/theme-init.js` applies the saved theme on page load. `index.html` loads it as a plain script in `<head>`, which runs before the browser draws anything, so the page doesn't flash in the other theme first (the app's own code runs too late for that). It is a file, not inline, because the security headers only allow the site's own scripts. It repeats the storage key and values of `theme.ts`.
-- The `ThemeSwitch` component (in the header, for everyone) is a small `<select>`: System, Light, Dark. A choice made in another tab follows through the browser's `storage` event.
+- The `ThemeSwitch` component (in the header, for everyone) is an icon button: a moon in the light theme, a sun in the dark one, drawn as small inline SVGs; its label ("Switch to dark theme") says what a click does. While nothing is chosen it asks the browser which theme the computer uses (`shownTheme()`, `matchMedia`) to pick the icon, and redraws when that changes. A choice made in another tab follows through the browser's `storage` event.
 - Pictures sit on a light background in both themes, so see-through pictures stay readable.
 - `color-scheme: light | dark` tells the browser too, so its own parts (scroll bars, date pickers, select lists) match.
 - The dark values keep at least 4.5:1 contrast for all text (WCAG AA), like the light ones.

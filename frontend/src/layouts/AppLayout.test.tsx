@@ -93,11 +93,11 @@ describe('AppLayout navigation', () => {
 
   it('offers the theme switch to everyone, also before logging in', async () => {
     await renderLayout(null);
-    expect(screen.getByRole('combobox', { name: 'Theme' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeTruthy();
     cleanup();
 
     await renderLayout(admin);
-    expect(screen.getByRole('combobox', { name: 'Theme' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeTruthy();
   });
 
   it('keeps the skip link, the user display and Log out', async () => {
