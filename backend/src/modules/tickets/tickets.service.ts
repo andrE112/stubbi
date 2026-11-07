@@ -22,6 +22,7 @@ import type {
   TicketEvent,
   TicketListItem,
   TicketListQuery,
+  TicketSortField,
   UpdateTicketRequest,
 } from '@stubbi/shared';
 import { prisma } from '../../db.ts';
@@ -322,7 +323,7 @@ export async function listTickets(
   const orderBy: Prisma.TicketOrderByWithRelationInput[] =
     query.sort === 'id'
       ? [{ id: query.order }]
-      : [{ [query.sort]: query.order }, { id: query.order }];
+      : [ticketOrder(query.sort, query.order), { id: query.order }];
 
   const [total, tickets] = await Promise.all([
     prisma.ticket.count({ where }),
@@ -336,6 +337,24 @@ export async function listTickets(
   ]);
 
   return { items: tickets.map(toListItem), page, pageSize, total };
+}
+
+/**
+ * How Prisma sorts by one list column. Most are columns of the ticket itself; the
+ * category and the requester are sorted by their names, through the relation.
+ */
+function ticketOrder(
+  sort: TicketSortField,
+  order: 'asc' | 'desc',
+): Prisma.TicketOrderByWithRelationInput {
+  switch (sort) {
+    case 'category':
+      return { category: { name: order } };
+    case 'requester':
+      return { requester: { fullName: order } };
+    default:
+      return { [sort]: order };
+  }
 }
 
 export async function getTicket(actor: Actor, id: number): Promise<TicketDetail> {

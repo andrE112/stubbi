@@ -72,7 +72,14 @@ export const userOptionSchema = z.object({
 });
 export type UserOption = z.infer<typeof userOptionSchema>;
 
-/** Filters for the user list: `?q=ada&role=ADMIN&isActive=true`. */
+/**
+ * The columns the user list may be sorted by. `name` is the full name, `status` puts
+ * active accounts first when ascending.
+ */
+export const USER_SORT_FIELDS = ['name', 'email', 'role', 'status', 'createdAt'] as const;
+export type UserSortField = (typeof USER_SORT_FIELDS)[number];
+
+/** Filters and order for the user list: `?q=ada&role=ADMIN&isActive=true&sort=email&order=desc`. */
 export const userListQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
   role: roleSchema.optional(),
@@ -80,5 +87,7 @@ export const userListQuerySchema = z.object({
     .enum(['true', 'false'])
     .optional()
     .transform((value) => (value === undefined ? undefined : value === 'true')),
+  sort: z.enum(USER_SORT_FIELDS).default('name'),
+  order: z.enum(['asc', 'desc']).default('asc'),
 });
 export type UserListQuery = z.infer<typeof userListQuerySchema>;

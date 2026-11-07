@@ -10,6 +10,7 @@ import type {
   UpdateUserRequest,
   User,
   UserListQuery,
+  UserSortField,
   UserOption,
 } from '@stubbi/shared';
 import { prisma } from '../../db.ts';
@@ -38,9 +39,27 @@ export function toUser(user: DbUser): User {
   };
 }
 
-/** One page of users, filtered by the query and sorted by full name. */
+/**
+ * How Prisma sorts by one column of the user list. "Status" ascending shows active
+ * accounts first, as the list reads "Active" before "Inactive", so it is turned around.
+ */
+function userOrder(
+  sort: UserSortField,
+  order: 'asc' | 'desc',
+): Prisma.UserOrderByWithRelationInput {
+  switch (sort) {
+    case 'name':
+      return { fullName: order };
+    case 'status':
+      return { isActive: order === 'asc' ? 'desc' : 'asc' };
+    default:
+      return { [sort]: order };
+  }
+}
+
+/** One page of users, filtered and sorted by the query (by full name unless asked otherwise). */
 export async function listUsers(query: PaginationQuery & UserListQuery): Promise<Page<User>> {
-  const { page, pageSize, q, role, isActive } = query;
+  const { page, pageSize, q, role, isActive, sort, order } = query;
 
   // A filter set to `undefined` is simply left out of the query by Prisma.
   const where: Prisma.UserWhereInput = {
@@ -59,8 +78,8 @@ export async function listUsers(query: PaginationQuery & UserListQuery): Promise
     prisma.user.count({ where }),
     prisma.user.findMany({
       where,
-      // The id breaks ties, so users with the same name never jump between pages.
-      orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+      // The id breaks ties, so users with the same value never jump between pages.
+      orderBy: [userOrder(sort, order), { id: order }],
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),

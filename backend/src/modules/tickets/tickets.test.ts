@@ -480,6 +480,25 @@ describe('GET /api/tickets', () => {
     );
   });
 
+  it('sorts by title, category name and requester name in both directions', async () => {
+    for (const sort of ['title', 'category', 'requester', 'status', 'createdAt', 'updatedAt']) {
+      const ids = async (order: string) =>
+        (await list(support, `&sort=${sort}&order=${order}`)).items.map((item) => item.id);
+      const ascending = await ids('asc');
+      // The id breaks ties in the same direction, so descending is exactly the reverse.
+      expect(ascending).toHaveLength(4);
+      expect(await ids('desc')).toEqual([...ascending].reverse());
+    }
+    // The titles really are in order, upper and lower case mixed as in a dictionary.
+    const byTitle = await list(support, '&sort=title&order=asc');
+    expect(byTitle.items.map((item) => item.title.replace(`${tag} `, ''))).toEqual([
+      'alpha',
+      'Bravo 50% done',
+      'charlie_x',
+      'delta',
+    ]);
+  });
+
   it('paginates and reports the total', async () => {
     const first = await list(support, '&sort=id&order=asc&pageSize=3&page=1');
     const second = await list(support, '&sort=id&order=asc&pageSize=3&page=2');
