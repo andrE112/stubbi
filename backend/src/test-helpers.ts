@@ -10,6 +10,7 @@ import { expect } from 'vitest';
 import { apiErrorSchema, type ErrorCode, type Role } from '@stubbi/shared';
 import { createApp } from './app.ts';
 import { prisma } from './db.ts';
+import { eventsSettled } from './lib/events.ts';
 import { hashPassword } from './lib/password.ts';
 import { createAccessToken } from './lib/tokens.ts';
 import { deleteStoredFiles } from './lib/uploads.ts';
@@ -192,6 +193,9 @@ export async function createTestCategory(options: { isActive?: boolean; name?: s
 
 /** Deletes everything the tests created, including its audit entries. */
 export async function cleanUpTestData() {
+  // Notifications are written after a request has answered (lib/events.ts). Let the last
+  // ones finish first, so none is written for a ticket or user that is already deleted.
+  await eventsSettled();
   await prisma.auditLog.deleteMany({
     where: {
       OR: [

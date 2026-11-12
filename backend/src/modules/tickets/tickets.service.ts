@@ -6,7 +6,9 @@
 //   1. load the ticket and check the person may see it (otherwise 404, as if it didn't exist),
 //   2. check the rules (policy and lifecycle files) and refuse with 403, 409 or 400,
 //   3. write the change together with its history entry in ONE database transaction,
-//   4. load the ticket again and return it in full.
+//   4. announce what happened on the event bus (lib/events.ts): the notifications module
+//      listens and tells the right people, without this file knowing about it,
+//   5. load the ticket again and return it in full.
 import { AUTO_CLOSE_AFTER_DAYS, MAX_ID } from '@stubbi/shared';
 import type {
   Attachment,
@@ -28,6 +30,7 @@ import type {
 import { prisma } from '../../db.ts';
 import { recordAudit } from '../../lib/audit.ts';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../lib/errors.ts';
+import { publish } from '../../lib/events.ts';
 import { escapeLikePattern } from '../../lib/search.ts';
 import { deleteStoredFiles, storeFiles } from '../../lib/uploads.ts';
 import type { CheckedFile, StoredFile } from '../../lib/uploads.ts';
@@ -466,6 +469,9 @@ export async function createTicket(
     },
   });
 
+  publish('ticket.created', { ticketId: ticket.id, actorId: actor.userId });
+  publish('ticket.changed', { ticketId: ticket.id, requesterId });
+
   return loadDetail(ticket.id, actor);
 }
 
@@ -542,6 +548,8 @@ export async function updateTicket(
     }
   });
 
+  publish('ticket.changed', { ticketId: id, requesterId: ticket.requesterId });
+
   return loadDetail(id, actor);
 }
 
@@ -615,8 +623,9 @@ export async function changeStatus(
     throw new ValidationError('The request contains invalid fields.', problems);
   }
 
-  // A transaction: everything inside succeeds together, or nothing is saved.
-  await prisma.$transaction(async (tx) => {
+  // A transaction: everything inside succeeds together, or nothing is saved. It hands back
+  // the id of the note written with the change, for the announcement below.
+  const commentId = await prisma.$transaction(async (tx) => {
     const now = new Date();
     const data: Prisma.TicketUncheckedUpdateManyInput = { status: input.status };
     if (input.status === 'RESOLVED') data.resolvedAt = now;
@@ -675,7 +684,17 @@ export async function changeStatus(
         });
       }
     }
+    return comment?.id ?? null;
   });
+
+  publish('ticket.statusChanged', {
+    ticketId: id,
+    actorId: actor.userId,
+    from: ticket.status,
+    to: input.status,
+    commentId,
+  });
+  publish('ticket.changed', { ticketId: id, requesterId: ticket.requesterId });
 
   return loadDetail(id, actor);
 }
@@ -828,6 +847,17 @@ export async function setAssignees(
     });
   });
 
+  // Only people and groups that were added hear about it; being taken off is not announced.
+  if (added.length > 0 || addedGroups.length > 0) {
+    publish('ticket.assigned', {
+      ticketId: id,
+      actorId: actor.userId,
+      userIds: added.map((person) => person.id),
+      groupIds: addedGroups.map((group) => group.id),
+    });
+  }
+  publish('ticket.changed', { ticketId: id, requesterId: ticket.requesterId });
+
   return loadDetail(id, actor);
 }
 
@@ -872,7 +902,7 @@ export async function addComment(
     actor.userId === ticket.requesterId &&
     ticket.status === 'WAITING_ON_REQUESTER';
 
-  await storeFiles(files, (stored) =>
+  const comment = await storeFiles(files, (stored) =>
     prisma.$transaction(async (tx) => {
       // A conditional update, as in changeStatus: it only applies if the status is still the
       // one checked above, so a comment never lands on a ticket closed in the meantime.
@@ -884,7 +914,7 @@ export async function addComment(
       if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
 
       // The comment and its files' rows in one go (a "nested create").
-      await tx.comment.create({
+      const created = await tx.comment.create({
         data: {
           ticketId: id,
           authorId: actor.userId,
@@ -901,8 +931,14 @@ export async function addComment(
           closeReason: null,
         });
       }
+      return created;
     }),
   );
+
+  // A requester's answer that puts the ticket back to "In progress" is announced as the
+  // comment it is, not as a status change as well: one event, one notification per person.
+  publish('ticket.commented', { ticketId: id, actorId: actor.userId, commentId: comment.id });
+  publish('ticket.changed', { ticketId: id, requesterId: ticket.requesterId });
 
   return loadDetail(id, actor);
 }
@@ -933,6 +969,8 @@ export async function addTicketAttachments(
     }),
   );
 
+  publish('ticket.changed', { ticketId: id, requesterId: ticket.requesterId });
+
   return loadDetail(id, actor);
 }
 
@@ -949,11 +987,14 @@ export async function addTicketAttachments(
 export async function closeStaleResolvedTickets(now = new Date()): Promise<number> {
   const resolvedBefore = new Date(now.getTime() - AUTO_CLOSE_AFTER_DAYS * ONE_DAY_MS);
   const stale = { status: 'RESOLVED', resolvedAt: { lte: resolvedBefore } } as const;
-  const tickets = await prisma.ticket.findMany({ where: stale, select: { id: true } });
+  const tickets = await prisma.ticket.findMany({
+    where: stale,
+    select: { id: true, requesterId: true },
+  });
 
   let closed = 0;
   // One short transaction per ticket: its close and its history entry, saved together.
-  for (const { id } of tickets) {
+  for (const { id, requesterId } of tickets) {
     const changed = await prisma.$transaction(async (tx) => {
       // Conditional again: if the requester reopened or confirmed it a moment ago, skip it.
       const { count } = await tx.ticket.updateMany({
@@ -970,7 +1011,18 @@ export async function closeStaleResolvedTickets(now = new Date()): Promise<numbe
       });
       return true;
     });
-    if (changed) closed += 1;
+    if (changed) {
+      closed += 1;
+      // No actor: the system did it.
+      publish('ticket.statusChanged', {
+        ticketId: id,
+        actorId: null,
+        from: 'RESOLVED',
+        to: 'CLOSED',
+        commentId: null,
+      });
+      publish('ticket.changed', { ticketId: id, requesterId });
+    }
   }
   return closed;
 }
@@ -1008,6 +1060,7 @@ export async function deleteTicket(actor: Actor, id: number): Promise<void> {
   });
 
   await deleteStoredFiles(files.map((file) => file.storageKey));
+  publish('ticket.changed', { ticketId: id, requesterId: ticket.requesterId });
 
   // The ticket itself is gone, so the audit entry keeps its title for the record.
   await recordAudit({

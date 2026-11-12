@@ -15,9 +15,15 @@ import { categoriesRouter } from './modules/categories/categories.routes.ts';
 import { groupsRouter } from './modules/groups/groups.routes.ts';
 import { ticketsRouter } from './modules/tickets/tickets.routes.ts';
 import { attachmentsRouter } from './modules/attachments/attachments.routes.ts';
+import { notificationsRouter } from './modules/notifications/notifications.routes.ts';
+import { registerNotificationListeners } from './modules/notifications/notifications.events.ts';
 
 export function createApp() {
   const app = express();
+
+  // The notifications module starts listening to what the tickets module announces
+  // (lib/events.ts), so the right people are told about a change.
+  registerNotificationListeners();
 
   app.use(helmet());
   app.use(express.json({ limit: '100kb' }));
@@ -37,6 +43,7 @@ export function createApp() {
   apiRouter.use(groupsRouter);
   apiRouter.use(ticketsRouter);
   apiRouter.use(attachmentsRouter);
+  apiRouter.use(notificationsRouter);
   app.use('/api', apiRouter);
 
   // Runs for any /api request no module router matched.
