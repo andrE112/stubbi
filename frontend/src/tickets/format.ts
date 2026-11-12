@@ -35,3 +35,22 @@ export function formatAge(isoDate: string, now = new Date()): string {
   if (days < 1) return 'today';
   return `${days} ${days === 1 ? 'day' : 'days'}`;
 }
+
+// Intl.RelativeTimeFormat is the browser's own "5 minutes ago" formatter. `numeric: 'auto'`
+// lets it say "yesterday" instead of "1 day ago". English, like the rest of the app's words.
+const relativeTime = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+
+/**
+ * How long ago something happened, for a list of news: "just now", "5 minutes ago",
+ * "2 hours ago", "yesterday", "3 days ago", and the date once it is over a week old.
+ */
+export function formatTimeAgo(isoDate: string, now = new Date()): string {
+  const minutes = Math.floor((now.getTime() - Date.parse(isoDate)) / (60 * 1000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return relativeTime.format(-minutes, 'minute');
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return relativeTime.format(-hours, 'hour');
+  const days = Math.floor(hours / 24);
+  if (days <= 7) return relativeTime.format(-days, 'day');
+  return formatDate(isoDate);
+}

@@ -1,7 +1,9 @@
 import { createBrowserRouter } from 'react-router';
 import type { RouteObject } from 'react-router';
-import type { PublicUser } from '@stubbi/shared';
+import { BELL_PAGE_SIZE } from '@stubbi/shared';
+import type { NotificationList, PublicUser } from '@stubbi/shared';
 import { getCachedUser } from './api/auth.ts';
+import { getNotifications } from './api/notifications.ts';
 import { ensureSessionLoaded } from './auth/guards.ts';
 import { AppLayout } from './layouts/AppLayout.tsx';
 import { HomePage, homeLoader } from './pages/home/HomePage.tsx';
@@ -25,22 +27,40 @@ import { ticketAction } from './pages/tickets/detail/ticketAction.ts';
 import { ForbiddenPage } from './pages/forbidden/ForbiddenPage.tsx';
 import { LoginPage, loginAction, loginLoader } from './pages/login/LoginPage.tsx';
 import { NotFoundPage } from './pages/not-found/NotFoundPage.tsx';
-import { ProfilePage, profileLoader } from './pages/profile/ProfilePage.tsx';
+import {
+  NotificationsPage,
+  notificationsAction,
+  notificationsLoader,
+} from './pages/notifications/NotificationsPage.tsx';
+import { ProfilePage, profileAction, profileLoader } from './pages/profile/ProfilePage.tsx';
 import { UserProfilePage, userProfileLoader } from './pages/users/UserProfilePage.tsx';
 import { ErrorPage } from './pages/error/ErrorPage.tsx';
 import { PageLoader } from './components/PageLoader/PageLoader.tsx';
 
-export type RootLoaderData = { user: PublicUser | null };
+export type RootLoaderData = {
+  user: PublicUser | null;
+  /** The newest notifications and the unread count for the bell; null if not loaded. */
+  notifications: NotificationList | null;
+};
 
-// The root route's loader: runs once, when the app first loads in the browser
-// (React Router calls every matched route's loader before the first render).
+// The root route's loader: runs when the app first loads in the browser (React Router
+// calls every matched route's loader before the first render), and again after every
+// action and every live update, like all loaders.
 // The access token only ever lives in memory (client.ts), so after a reload
 // there isn't one yet — ensureSessionLoaded() asks the server whether the
 // httpOnly refresh cookie is still valid, so a returning user doesn't have to
 // log in again. AppLayout reads the result to show who's logged in.
 export async function rootLoader(): Promise<RootLoaderData> {
   await ensureSessionLoaded();
-  return { user: getCachedUser() };
+  const user = getCachedUser();
+  // The bell in the header (F-14). Not while a temporary password must be replaced: the
+  // API refuses everything else until then. If loading fails, the bell just stays empty;
+  // the page itself must still show.
+  const notifications =
+    user && !user.mustChangePassword
+      ? await getNotifications(1, BELL_PAGE_SIZE).catch(() => null)
+      : null;
+  return { user, notifications };
 }
 
 // Exported on its own (not just wrapped in `router` below) so tests can feed
@@ -98,7 +118,20 @@ export const routes: RouteObject[] = [
             // The categories are sorted on the page: a new sort needs no reload.
             shouldRevalidate: skipReloadOnSort,
           },
-          { path: 'profile', element: <ProfilePage />, loader: profileLoader },
+          // Every logged-in role: a person's own notifications. Its action marks them as
+          // read, also for the bell in the header.
+          {
+            path: 'notifications',
+            element: <NotificationsPage />,
+            loader: notificationsLoader,
+            action: notificationsAction,
+          },
+          {
+            path: 'profile',
+            element: <ProfilePage />,
+            loader: profileLoader,
+            action: profileAction,
+          },
           // Admin only: another person's profile and statistics, opened from their name.
           { path: 'users/:id', element: <UserProfilePage />, loader: userProfileLoader },
           { path: 'forbidden', element: <ForbiddenPage /> },
