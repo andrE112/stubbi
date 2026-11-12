@@ -52,7 +52,13 @@ describe('access tokens', () => {
       userId: user.id,
       role: user.role,
       mustChangePassword: user.mustChangePassword,
+      expiresAt: expect.any(Date),
     });
+    // It runs out after the configured time (10 minutes unless set otherwise); the live
+    // stream ends at that moment (ADR-009).
+    const minutesLeft = (claims!.expiresAt.getTime() - Date.now()) / 60_000;
+    expect(minutesLeft).toBeGreaterThan(config.accessTokenMinutes - 0.1);
+    expect(minutesLeft).toBeLessThanOrEqual(config.accessTokenMinutes);
   });
 
   it('rejects a token whose claims were edited after signing', async () => {

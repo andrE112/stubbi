@@ -9,6 +9,8 @@ declare global {
         userId: number;
         role: Role;
         mustChangePassword: boolean;
+        /** When the access token of this request expires. */
+        tokenExpiresAt: Date;
       };
     }
   }

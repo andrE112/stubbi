@@ -207,4 +207,23 @@ Every error uses the same shape:
 
 ## 6. Live updates
 
-`GET /api/notifications/stream` is a **Server-Sent Events** stream for the logged-in user. The server sends small events such as `{ "type": "ticket.updated", "ticketId": 1042 }`. The frontend then reloads the affected data through the normal endpoints. Events carry IDs, not full data, so permissions are always checked by the regular endpoints.
+`GET /api/notifications/stream` is a **Server-Sent Events** stream for the logged-in user ([ADR-009](adr/009-live-updates.md)). It needs the access token in the `Authorization` header like every endpoint, so the browser reads it with `fetch`, not with `EventSource`. The response has `Content-Type: text/event-stream` and stays open; the server writes one block of text per event:
+
+```text
+event: ticket.changed
+data: {"ticketId":1042}
+
+event: notification
+data: {"ticketId":1042}
+
+: keep-alive
+```
+
+| Event | Sent to | Meaning |
+|---|---|---|
+| `ticket.changed` | Everyone with the app open who may see the ticket: Support, Admin, and the ticket's requester | Something about the ticket changed, or it was created or deleted |
+| `notification` | The person who was just notified | Their notifications changed (the bell's number) |
+
+- The frontend then reloads the data of the page it shows through the normal endpoints. Events carry IDs, not data, so permissions are always checked by the regular endpoints.
+- A line starting with `:` is a comment, sent every 25 seconds so that no proxy drops the idle connection.
+- The server ends the stream when the access token it was opened with expires (10 minutes at most). The browser connects again, with a refreshed token, and reloads its data once in case it missed an event. A stream opened with an expired token is refused with `401` like any request.

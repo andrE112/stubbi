@@ -19,6 +19,7 @@ import type { AppEvents } from '../../lib/events.ts';
 import { logger } from '../../lib/logger.ts';
 import { sendEmail } from '../../lib/mailer.ts';
 import { isStaff } from '../tickets/ticket-status.ts';
+import { sendToStaffAnd, sendToUsers } from './notifications.stream.ts';
 
 let registered = false;
 
@@ -31,6 +32,12 @@ export function registerNotificationListeners(): void {
   subscribe('ticket.assigned', onTicketAssigned);
   subscribe('ticket.commented', onTicketCommented);
   subscribe('ticket.statusChanged', onStatusChanged);
+  // Live updates (ADR-009): whoever may see the ticket and has the app open is told that
+  // it changed, so their page loads it again. Support and Admin see every ticket; of the
+  // requesters only the one it belongs to. The event carries the ID and nothing else.
+  subscribe('ticket.changed', ({ ticketId, requesterId }) => {
+    sendToStaffAnd(requesterId, 'ticket.changed', { ticketId });
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -115,6 +122,12 @@ async function deliver(
       };
     }),
   });
+  // Their open pages are told at once, so the bell's number goes up without a reload.
+  sendToUsers(
+    users.map((user) => user.id),
+    'notification',
+    { ticketId: ticket.id },
+  );
 
   if (!options.email) return;
   await Promise.all(

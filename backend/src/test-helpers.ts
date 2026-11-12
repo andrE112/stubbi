@@ -107,7 +107,8 @@ export function startTestServer() {
     return new Promise<void>((resolve) => server.close(() => resolve()));
   }
 
-  return { request, login, close };
+  // baseUrl is for the few tests that need fetch itself (the live stream).
+  return { request, login, close, baseUrl };
 }
 
 type TestUserOptions = {
