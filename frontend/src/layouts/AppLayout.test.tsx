@@ -136,6 +136,10 @@ describe('AppLayout navigation', () => {
 });
 
 describe('AppLayout live updates', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   /** A live stream that delivers this text and then stays open, as the real one does. */
   function stubStream(text: string) {
     const fetchMock = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(() =>
@@ -152,8 +156,8 @@ describe('AppLayout live updates', () => {
     return fetchMock;
   }
 
-  /** The layout around a page whose loader counts how often it ran. */
-  function renderCounting(user: PublicUser | null) {
+  /** The layout around a ticket page whose loader counts how often it ran. */
+  async function renderCounting(user: PublicUser | null, path = '/tickets/42') {
     const pageLoader = vi.fn(() => null);
     const router = createMemoryRouter(
       [
@@ -161,34 +165,80 @@ describe('AppLayout live updates', () => {
           path: '/',
           element: <AppLayout />,
           loader: () => ({ user, notifications: null }),
-          children: [{ index: true, element: <p>Home content</p>, loader: pageLoader }],
+          children: [{ path: 'tickets/:id', element: <p>Ticket content</p>, loader: pageLoader }],
         },
       ],
-      { initialEntries: ['/'] },
+      { initialEntries: [path] },
     );
     render(<RouterProvider router={router} />);
+    await screen.findByText('Ticket content');
     return pageLoader;
   }
 
-  it('loads the page again when the server says something changed', async () => {
-    const fetchMock = stubStream(': connected\n\nevent: ticket.changed\ndata: {"ticketId":42}\n\n');
-    const pageLoader = renderCounting(support);
-    await screen.findByText('Home content');
+  const changed = (ticketId: number) =>
+    `: connected\n\nevent: ticket.changed\ndata: {"ticketId":${ticketId}}\n\n`;
+
+  /** Lets a reload that is on its way happen (events are collected for 300 ms first). */
+  const afterTheWait = () => new Promise((resolve) => setTimeout(resolve, 500));
+
+  it('loads the page again when the server says its ticket changed', async () => {
+    const fetchMock = stubStream(changed(42));
+    const pageLoader = await renderCounting(support);
 
     // Once for showing the page, once more for the event.
     await waitFor(() => expect(pageLoader).toHaveBeenCalledTimes(2));
     expect(fetchMock.mock.calls.map(([input]) => input)).toEqual(['/api/notifications/stream']);
   });
 
+  it('loads it once for several events that arrive together', async () => {
+    stubStream(`${changed(42)}event: notification\ndata: {"ticketId":42}\n\n`);
+    const pageLoader = await renderCounting(support);
+
+    await afterTheWait();
+    expect(pageLoader).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the page alone when another ticket changed, but not for a notification', async () => {
+    stubStream(changed(7));
+    const pageLoader = await renderCounting(support);
+    await afterTheWait();
+    expect(pageLoader).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    // A notification concerns every page: the bell is in the header.
+    stubStream(': connected\n\nevent: notification\ndata: {"ticketId":7}\n\n');
+    const again = await renderCounting(support);
+    await waitFor(() => expect(again).toHaveBeenCalledTimes(2));
+  });
+
   it('does not listen when nobody is logged in, or a password must still be replaced', async () => {
     const fetchMock = stubStream(': connected\n\n');
 
-    renderCounting(null);
-    await screen.findByText('Home content');
+    await renderCounting(null);
     cleanup();
-    renderCounting({ ...support, mustChangePassword: true });
-    await screen.findByText('Home content');
+    await renderCounting({ ...support, mustChangePassword: true });
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('only listens while the tab is visible, and catches up when it is shown again', async () => {
+    // jsdom has no real tabs: `document.hidden` is told what to answer.
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const fetchMock = stubStream(': connected\n\n');
+    const pageLoader = await renderCounting(support);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // The person switches to this tab: it connects and loads its data once.
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(pageLoader).toHaveBeenCalledTimes(2));
+
+    // And away again: the stream is hung up (its request is aborted).
+    const signal = fetchMock.mock.calls[0]![1]!.signal!;
+    expect(signal.aborted).toBe(false);
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(signal.aborted).toBe(true);
   });
 });

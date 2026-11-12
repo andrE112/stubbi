@@ -14,9 +14,6 @@ const transport = config.smtpHost
   ? nodemailer.createTransport({ host: config.smtpHost, port: config.smtpPort, secure: false })
   : null;
 
-/** True when emails can be sent at all (SMTP_HOST is set). */
-export const emailEnabled = transport !== null;
-
 /**
  * Sends one email. Does nothing when no SMTP_HOST is configured (as in the automated
  * tests). Throws if the mail server can't be reached; the caller decides what that means.

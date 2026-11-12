@@ -352,7 +352,7 @@ flowchart TB
 - **Protected routes.** A layout loader calls `GET /api/auth/me`. It redirects to `/login` when there's no session, to `/change-password` when that's required, and shows a *Forbidden* page when the role doesn't match.
 - **Own components** in `components/`, each a `.tsx` file plus a `.module.scss` file (see *Styling* below).
 - **Forms** use plain `<form>` elements handled by route actions, with the shared Zod schemas giving field errors.
-- **Live updates:** one open stream per logged-in user and browser tab, read with `fetch` ([ADR-009](adr/009-live-updates.md); §9). When an event arrives, the app calls `revalidate()` and the loaders of the current page fetch fresh data, the bell's included. Events that arrive together (a reply is "the ticket changed" plus "you were notified") are collected for a moment and cause one reload.
+- **Live updates:** one open stream per logged-in user, in the browser tab that is visible, read with `fetch` ([ADR-009](adr/009-live-updates.md); §9). When an event arrives, the app calls `revalidate()` and the loaders of the current page fetch fresh data, the bell's included. Events that arrive together (a reply is "the ticket changed" plus "you were notified") are collected for a moment and cause one reload.
 - **Global state** is limited to the current user, stored in React context.
 
 ### Styling (SCSS)
@@ -693,9 +693,11 @@ sequenceDiagram
 
 - Events only carry IDs. Data is always fetched through the normal endpoints, which check permissions.
 - **Server:** `notifications.stream.ts` keeps the open responses in memory, with the person and role each belongs to. `ticket.changed` goes to everyone who may see the ticket (Support, Admin, its requester); `notification` to the person notified. A comment line every 25 seconds keeps idle connections alive.
-- **Browser:** `api/liveUpdates.ts` opens the stream through the normal API client (so the token is sent, and refreshed when needed), splits the text into events and connects again whenever the stream ends, waiting longer each time while the server can't be reached. It stops when the login is over. `useLiveUpdates` in the layout turns events into `revalidate()`.
+- **Browser:** `api/liveUpdates.ts` opens the stream through the normal API client (so the token is sent, and refreshed when needed), splits the text into events and connects again whenever the stream ends, waiting longer each time while the server can't be reached. It stops when the login is over. `useLiveUpdates` in the layout turns events into `revalidate()`, but only events that concern the page shown: a notification always (the bell), a changed ticket only on the ticket list and on that ticket's page. Otherwise every change would make every Support user's browser reload whatever page it shows.
+- **Only the visible tab listens.** Browsers allow about six connections to one site over HTTP/1.1, and every stream holds one for as long as it is open; streams in background tabs would leave none for the tab in front. A tab hangs up when it is hidden and, when it is shown again, connects and loads its data once to catch up.
 - **Why the stream ends with the token:** a deactivated account or a changed role then loses or changes its stream within the same 10 minutes as the rest of the API ([ADR-006](adr/006-authentication.md)).
 - On shutdown the server ends all streams first; otherwise it would wait for them forever.
+- A stream is taken off the list **before** its response is ended. Node.js treats writing to an ended response as an error that stops the process, so no event may still be on its way to it.
 
 ## 10. Deployment view
 
