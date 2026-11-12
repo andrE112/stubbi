@@ -3,7 +3,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { changeStatus, createRequester, createSupport, logIn, logOut } from './helpers.ts';
 
 // End-to-end tests for notifications (Step 7): Support's reply shows up in the requester's
-// bell and as an email. The emails are read back from Mailpit, the mail catcher that runs
+// bell and as an email, and live on an open page. The emails are read back from Mailpit, the mail catcher that runs
 // next to the database (compose.yaml; a service container in CI).
 const MAILPIT = 'http://localhost:8025';
 
@@ -79,6 +79,50 @@ test('a reply reaches the requester in the bell and by email', async ({ page, re
         `Sven Support replied on #${ticketId} ${title}`,
       ]),
     );
+});
+
+test('a reply appears live, without reloading the page', async ({ page, browser, request }) => {
+  const requester = await createRequester(request, 'Liv Live');
+  const support = await createSupport(request, 'Sven Support');
+  const title = `E2E ticket ${Date.now()} headset crackles`;
+  const reply = 'Please try the other USB port.';
+
+  // The requester opens a ticket and stays on its page.
+  await logIn(page, requester.email, requester.password);
+  await page.getByRole('link', { name: 'New ticket' }).click();
+  await page.getByLabel('Title').fill(title);
+  await page.getByLabel('Description').fill('Since this morning.');
+  await page.getByLabel('Category').selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Create ticket' }).click();
+  await expect(page).toHaveURL(/\/tickets\/\d+$/);
+  const ticketUrl = new URL(page.url()).pathname;
+  const bell = page.getByRole('button', { name: /^Notifications/ });
+  await expect(bell).toHaveAccessibleName('Notifications');
+
+  // Support works on it in a second browser window (a separate "context": its own login).
+  const supportContext = await browser.newContext();
+  const supportPage = await supportContext.newPage();
+  await logIn(supportPage, support.email, support.password);
+  await supportPage.goto(ticketUrl);
+  await changeStatus(supportPage, 'Start work');
+  await supportPage.getByLabel('Comment', { exact: true }).fill(reply);
+  await supportPage.getByRole('button', { name: 'Add comment' }).click();
+  await expect(supportPage.getByText(reply)).toBeVisible();
+
+  // The requester's page was not touched: the reply, the new status and the bell's number
+  // arrive by themselves.
+  await expect(page.getByText(reply)).toBeVisible();
+  await expect(page.getByRole('heading', { name: title }).locator('..')).toContainText(
+    'In progress',
+  );
+  await expect(bell).toHaveAccessibleName('Notifications, 2 unread');
+
+  // And the other way round: the requester's answer shows up on Support's page.
+  await page.getByLabel('Comment', { exact: true }).fill('That fixed it, thank you!');
+  await page.getByRole('button', { name: 'Add comment' }).click();
+  await expect(supportPage.getByText('That fixed it, thank you!')).toBeVisible();
+
+  await supportContext.close();
 });
 
 test('no emails for someone who switched them off', async ({ page, request }) => {

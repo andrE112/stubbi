@@ -8,6 +8,7 @@ import { parseIdParam } from '../../lib/params.ts';
 import { requireAuth, requirePasswordChanged } from '../../middleware/require-auth.ts';
 import { validate, validateQuery } from '../../middleware/validate.ts';
 import * as notificationsService from './notifications.service.ts';
+import { openStream } from './notifications.stream.ts';
 
 export const notificationsRouter = Router();
 
@@ -22,6 +23,13 @@ notificationsRouter.get(
     res.status(200).json(await notificationsService.listNotifications(req.auth!.userId, query));
   },
 );
+
+// The live stream (ADR-009): the response stays open, and the server writes an event on it
+// whenever something changes for this person. It passes the same login checks as every
+// other endpoint, with the access token in the Authorization header.
+notificationsRouter.get('/notifications/stream', ...loggedIn, (req, res) => {
+  openStream(req.auth!, res);
+});
 
 // "read-all" and "preferences" are fixed words, so they are registered before ":id".
 notificationsRouter.post('/notifications/read-all', ...loggedIn, async (req, res) => {

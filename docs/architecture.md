@@ -87,7 +87,7 @@ Charts for dashboards (Step 8) start as own SVG components. A chart library is a
 | `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `prettier` | Linting and formatting (`@eslint/js` holds ESLint's own recommended rules) |
 | `@types/node`, `@types/express`, `@types/cookie-parser`, `@types/react`, `@types/react-dom` | Type definitions |
 
-**Built-ins used instead of packages:** `fetch`, `node:crypto` (Argon2id, random tokens, SHA-256), Node.js `--env-file`, `node:events` (`EventEmitter`), `EventSource`, `<dialog>`, `Intl`.
+**Built-ins used instead of packages:** `fetch`, `node:crypto` (Argon2id, random tokens, SHA-256), Node.js `--env-file`, `node:events` (`EventEmitter`), streamed `fetch` responses for live updates, `<dialog>`, `Intl`.
 
 **Version pinning and install scripts:**
 - `.npmrc` sets `save-exact=true`, so `package.json` records exact versions and every upgrade is a deliberate change. `engine-strict=true` refuses installs on the wrong Node.js version.
@@ -156,7 +156,7 @@ stubbi/
 │           ├── groups/       # + groups.policy.ts (who may do what with a group)
 │           ├── tickets/      # + tickets.policy.ts, ticket-status.ts (state machine), comments
 │           ├── attachments/  # downloads (uploads arrive through tickets/)
-│           ├── notifications/ # + notifications.events.ts (who is told about what)
+│           ├── notifications/ # + notifications.events.ts (who is told), notifications.stream.ts (live)
 │           ├── sla/
 │           └── reports/
 ├── frontend/
@@ -175,7 +175,7 @@ stubbi/
 └── docs/
 ```
 
-The tree shows the target layout; folders for later features appear in the step that builds them. **Step 7** adds the `notifications` module (`notifications.events.ts` decides who is told and writes the notifications and emails; `notifications.service.ts` and `notifications.routes.ts` serve a person's own list and email switch), `lib/events.ts` (the event bus) and `lib/mailer.ts` (nodemailer); `shared/` adds `notifications.ts` and `mentionTargets()` in `mentions.ts`; the frontend adds `api/notifications.ts`, the components `NotificationBell` (the bell with its panel) and `NotificationList` (notifications as links, used by the bell and the page), the notifications page and the email switch on the profile. **After Step 6** the backend contains the `health`, `auth`, `users`, `categories`, `groups`, `stats`, `tickets` and `attachments` modules (`tickets` holds the lifecycle table `ticket-status.ts`, the permission rules `tickets.policy.ts`, both pure functions, and the comments, internal notes and uploads; `attachments` serves downloads), `lib/` (errors, logger, password, tokens, audit, params, prisma-errors, search, uploads) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). `shared/` adds the ticket and comment schemas, `attachments.ts` (file limits and the type allow-list) and `ids.ts` (the 32-bit ID limit and the repeated-query-parameter helper). The frontend contains `api/` (client, auth, health, users, categories, tickets, attachments, groups), `auth/` (context and route guards), `tickets/` (labels, date and file-size formatting, file checks, participants, the @-mention suggestions with groups, `@all` and the roles, pictures placed in a text), the components `AppIcon` (the ticket-stub icon in the header, an inline SVG in the theme's colours), `ThemeSwitch` (the sun/moon button), `UserName` (a person's name, a link to their profile for admins) with `AssigneeNames`, `StatTile` (one headline number), `ColumnChart` (a small column chart in HTML and CSS, with a table view), `Button`, `Badge`, `TicketStatusBadge`, `TicketPriorityBadge`, `PageLoader`, `TextField`, `TextArea`, `MarkdownEditor` (toolbar, Write/Preview, file drop), `Markdown` (safe display, attached pictures), `PictureViewer` (large picture with zoom and previous / next), `FileInput`, `PasswordField`, `FormError`, `FormActions`, `Table` (column headings that sort), `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, tickets (list, new, detail with the *Activity* timeline, *Files* section, comment form and assigning people and groups), groups (Support and Admin: members, requests to join), admin (users, categories), forbidden, not-found and error pages. A page's error is shown inside the layout, so the menu stays available.
+The tree shows the target layout; folders for later features appear in the step that builds them. **Step 7** adds the `notifications` module (`notifications.events.ts` decides who is told and writes the notifications and emails; `notifications.service.ts` and `notifications.routes.ts` serve a person's own list and email switch; `notifications.stream.ts` keeps the open live streams and writes the events on them), `lib/events.ts` (the event bus) and `lib/mailer.ts` (nodemailer); `shared/` adds `notifications.ts` and `mentionTargets()` in `mentions.ts`; the frontend adds `api/notifications.ts`, `api/liveUpdates.ts` (reads the live stream and reconnects) with the hook `layouts/useLiveUpdates.ts` (reloads the page's data on an event), the components `NotificationBell` (the bell with its panel) and `NotificationList` (notifications as links, used by the bell and the page), the notifications page and the email switch on the profile. **After Step 6** the backend contains the `health`, `auth`, `users`, `categories`, `groups`, `stats`, `tickets` and `attachments` modules (`tickets` holds the lifecycle table `ticket-status.ts`, the permission rules `tickets.policy.ts`, both pure functions, and the comments, internal notes and uploads; `attachments` serves downloads), `lib/` (errors, logger, password, tokens, audit, params, prisma-errors, search, uploads) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). `shared/` adds the ticket and comment schemas, `attachments.ts` (file limits and the type allow-list) and `ids.ts` (the 32-bit ID limit and the repeated-query-parameter helper). The frontend contains `api/` (client, auth, health, users, categories, tickets, attachments, groups), `auth/` (context and route guards), `tickets/` (labels, date and file-size formatting, file checks, participants, the @-mention suggestions with groups, `@all` and the roles, pictures placed in a text), the components `AppIcon` (the ticket-stub icon in the header, an inline SVG in the theme's colours), `ThemeSwitch` (the sun/moon button), `UserName` (a person's name, a link to their profile for admins) with `AssigneeNames`, `StatTile` (one headline number), `ColumnChart` (a small column chart in HTML and CSS, with a table view), `Button`, `Badge`, `TicketStatusBadge`, `TicketPriorityBadge`, `PageLoader`, `TextField`, `TextArea`, `MarkdownEditor` (toolbar, Write/Preview, file drop), `Markdown` (safe display, attached pictures), `PictureViewer` (large picture with zoom and previous / next), `FileInput`, `PasswordField`, `FormError`, `FormActions`, `Table` (column headings that sort), `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, tickets (list, new, detail with the *Activity* timeline, *Files* section, comment form and assigning people and groups), groups (Support and Admin: members, requests to join), admin (users, categories), forbidden, not-found and error pages. A page's error is shown inside the layout, so the menu stays available.
 
 ## 5. Backend
 
@@ -333,7 +333,7 @@ flowchart TB
     pages["Pages<br/>tickets, admin, dashboard"]
     components["Own components<br/>SCSS Modules + design tokens"]
     api["api/<br/>fetch wrapper per resource"]
-    live["Live updates<br/>EventSource"]
+    live["Live updates<br/>fetch stream"]
     backend["Backend /api"]
 
     router --> protected --> pages
@@ -352,7 +352,7 @@ flowchart TB
 - **Protected routes.** A layout loader calls `GET /api/auth/me`. It redirects to `/login` when there's no session, to `/change-password` when that's required, and shows a *Forbidden* page when the role doesn't match.
 - **Own components** in `components/`, each a `.tsx` file plus a `.module.scss` file (see *Styling* below).
 - **Forms** use plain `<form>` elements handled by route actions, with the shared Zod schemas giving field errors.
-- **Live updates:** one `EventSource` connection per logged-in user. When an event arrives, the app calls `revalidate()` and the current page's loader fetches fresh data.
+- **Live updates:** one open stream per logged-in user and browser tab, read with `fetch` ([ADR-009](adr/009-live-updates.md); §9). When an event arrives, the app calls `revalidate()` and the loaders of the current page fetch fresh data, the bell's included. Events that arrive together (a reply is "the ticket changed" plus "you were notified") are collected for a moment and cause one reload.
 - **Global state** is limited to the current user, stored in React context.
 
 ### Styling (SCSS)
@@ -678,15 +678,24 @@ sequenceDiagram
     participant A as Backend
     participant S as Support browser
 
-    R->>A: GET /api/notifications/stream (EventSource stays open)
+    R->>A: GET /api/notifications/stream with the access token (fetch, stays open)
     S->>A: POST /api/tickets/1042/comments
-    A->>A: Save comment, emit comment.created
-    A->>A: notifications module stores a Notification
-    A-->>R: SSE event ticket.updated for ticket 1042
-    R->>A: Page loader fetches GET /api/tickets/1042 again
+    A->>A: Save the comment, publish ticket.commented and ticket.changed
+    A-->>R: event ticket.changed for ticket 1042
+    A-->>S: event ticket.changed for ticket 1042
+    A->>A: notifications module stores a Notification for the requester
+    A-->>R: event notification
+    R->>A: The page's loaders fetch GET /api/tickets/1042 and the bell again
+    Note over R,A: After 10 minutes at most the access token expires
+    A-->>R: The server ends the stream
+    R->>A: POST /api/auth/refresh, then the stream again and one reload
 ```
 
-Events only carry IDs. Data is always fetched through the normal endpoints, which check permissions.
+- Events only carry IDs. Data is always fetched through the normal endpoints, which check permissions.
+- **Server:** `notifications.stream.ts` keeps the open responses in memory, with the person and role each belongs to. `ticket.changed` goes to everyone who may see the ticket (Support, Admin, its requester); `notification` to the person notified. A comment line every 25 seconds keeps idle connections alive.
+- **Browser:** `api/liveUpdates.ts` opens the stream through the normal API client (so the token is sent, and refreshed when needed), splits the text into events and connects again whenever the stream ends, waiting longer each time while the server can't be reached. It stops when the login is over. `useLiveUpdates` in the layout turns events into `revalidate()`.
+- **Why the stream ends with the token:** a deactivated account or a changed role then loses or changes its stream within the same 10 minutes as the rest of the API ([ADR-006](adr/006-authentication.md)).
+- On shutdown the server ends all streams first; otherwise it would wait for them forever.
 
 ## 10. Deployment view
 

@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { NotificationList, PublicUser } from '@stubbi/shared';
 import { AppLayout } from './AppLayout.tsx';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const admin: PublicUser = {
   id: 1,
@@ -129,5 +132,63 @@ describe('AppLayout navigation', () => {
     expect(screen.getByRole('link', { name: 'Skip to main content' })).toBeTruthy();
     expect(screen.getByText('Ada Admin')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy();
+  });
+});
+
+describe('AppLayout live updates', () => {
+  /** A live stream that delivers this text and then stays open, as the real one does. */
+  function stubStream(text: string) {
+    const fetchMock = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(() =>
+      Promise.resolve(
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start: (controller) => controller.enqueue(new TextEncoder().encode(text)),
+          }),
+          { headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  /** The layout around a page whose loader counts how often it ran. */
+  function renderCounting(user: PublicUser | null) {
+    const pageLoader = vi.fn(() => null);
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/',
+          element: <AppLayout />,
+          loader: () => ({ user, notifications: null }),
+          children: [{ index: true, element: <p>Home content</p>, loader: pageLoader }],
+        },
+      ],
+      { initialEntries: ['/'] },
+    );
+    render(<RouterProvider router={router} />);
+    return pageLoader;
+  }
+
+  it('loads the page again when the server says something changed', async () => {
+    const fetchMock = stubStream(': connected\n\nevent: ticket.changed\ndata: {"ticketId":42}\n\n');
+    const pageLoader = renderCounting(support);
+    await screen.findByText('Home content');
+
+    // Once for showing the page, once more for the event.
+    await waitFor(() => expect(pageLoader).toHaveBeenCalledTimes(2));
+    expect(fetchMock.mock.calls.map(([input]) => input)).toEqual(['/api/notifications/stream']);
+  });
+
+  it('does not listen when nobody is logged in, or a password must still be replaced', async () => {
+    const fetchMock = stubStream(': connected\n\n');
+
+    renderCounting(null);
+    await screen.findByText('Home content');
+    cleanup();
+    renderCounting({ ...support, mustChangePassword: true });
+    await screen.findByText('Home content');
+
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

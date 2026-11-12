@@ -1,8 +1,8 @@
 # ADR-009: Live updates over Server-Sent Events, read with `fetch` and the access token
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Proposed on:** 2026-11-12
-- **Decided on:** —
+- **Decided on:** 2026-11-12 (the author chose the `fetch` stream over the stream ticket)
 
 ## Context
 
@@ -23,7 +23,7 @@ sequenceDiagram
     W->>A: GET /api/notifications/stream<br/>Authorization: Bearer access token
     A->>A: requireAuth, as for every endpoint
     A-->>W: 200, Content-Type: text/event-stream (stays open)
-    A-->>W: event: ticket.changed, data: { "ticketId": 42 }
+    A-->>W: event ticket.changed with the ticket's ID
     W->>A: The page's loaders fetch the data again
     A-->>W: comment lines every 25 s (keeps the connection alive)
     Note over A: the access token expires
@@ -32,7 +32,7 @@ sequenceDiagram
 ```
 
 - **Server.** `GET /api/notifications/stream` runs through `requireAuth` and `requirePasswordChanged`, then keeps the response open and writes events in the standard SSE text format. A small in-memory list holds the open responses per user. The notifications module listens to the event bus (`lib/events.ts`) and writes to the responses of the people concerned.
-- **What is sent.** Only *that* something changed, never the data: `ticket.changed` with the ticket's ID, and `notification` when the person got a new notification. The page then loads the data again through the normal endpoints, which check the permissions as always. `ticket.changed` goes to the people who may see the ticket: Support and Admin, and the ticket's requester.
+- **What is sent.** Only *that* something changed, never the data: `ticket.changed` with the ticket's ID (`data: {"ticketId":42}`), and `notification` when the person got a new notification. The page then loads the data again through the normal endpoints, which check the permissions as always. `ticket.changed` goes to the people who may see the ticket: Support and Admin, and the ticket's requester.
 - **Browser.** One small module opens the stream with the existing API client (`apiRequest`, which adds the token and refreshes it on a 401), reads the response body piece by piece, and calls React Router's `revalidate()` for each event. When the connection ends for any reason, it waits a moment and connects again.
 - **The stream ends with the token.** The server closes each stream when the access token it was opened with expires (10 minutes at most). The browser reconnects with a fresh token. So a deactivated account, or a role change, takes effect on the stream within the same 10 minutes as on the rest of the API (ADR-006).
 - **One process.** The list of open streams lives in the backend's memory. That fits the modular monolith ([ADR-004](004-modular-monolith.md)): there is exactly one backend process.
@@ -45,8 +45,8 @@ sequenceDiagram
 - ✅ Events carry IDs only, so a mistake in "who gets which event" can at worst cause a needless reload, never show data to the wrong person.
 - ❌ **About 40 lines of our own code** to split the stream into events and to reconnect, which `EventSource` would do by itself.
 - ❌ The stream reconnects every 10 minutes at the latest. An event during the short gap would be missed, so the browser also reloads the page's data right after each reconnect.
-- ❌ The documentation's earlier wording ("`EventSource`") changes: [ADR-002](002-minimal-dependencies.md)'s table of built-ins and `architecture.md` are updated when this is accepted.
-- ❌ nginx (the demo's proxy) must not buffer this response; `frontend`'s nginx config gets a location for it.
+- ❌ The documentation's earlier wording ("`EventSource`") changed with this decision: [ADR-002](002-minimal-dependencies.md)'s table of built-ins and `architecture.md` now name the `fetch` stream.
+- ❌ A proxy in between must not collect the response before passing it on. The demo's nginx already forwards `/api` unbuffered (`proxy_buffering off`), and the stream also says so itself (`X-Accel-Buffering: no`).
 - ❌ In-memory streams would not work across several backend processes. Not a concern at Stubbi's size; a shared channel (PostgreSQL `LISTEN/NOTIFY`) would be the next step.
 
 ## Alternatives considered

@@ -37,4 +37,4 @@ Each ADR is one decision per file, named `NNN-short-title.md`.
 | [006](006-authentication.md) | Authentication: JWT access tokens with rotating refresh tokens (replaced the earlier session design) | Accepted |
 | [007](007-roles-and-authorization.md) | Three roles, admin-created accounts, authorization in the API | Accepted |
 | [008](008-docker-deployment.md) | Docker Compose for development and the laptop demo | Accepted |
-| [009](009-live-updates.md) | Live updates over Server-Sent Events, read with `fetch` and the access token | Proposed |
+| [009](009-live-updates.md) | Live updates over Server-Sent Events, read with `fetch` and the access token | Accepted |

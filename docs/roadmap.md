@@ -222,7 +222,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 **Goal:** people learn about changes without refreshing the page.
 
 - [x] `Notification` model and in-app notification centre: unread badge, mark as read (F-14)
-- [ ] Server-Sent Events stream `/api/notifications/stream`; frontend `EventSource` that revalidates the current page
+- [x] Server-Sent Events stream `/api/notifications/stream`; the frontend reads it with `fetch` ([ADR-009](adr/009-live-updates.md), instead of `EventSource`) and revalidates the current page
 - [x] Email notifications via `nodemailer` to Mailpit (added to both Compose files) for: ticket created, assigned, new reply, status changed, resolved (F-15)
 - [x] Notification preferences per user (email on/off)
 - [x] Notifications triggered by events, so ticket and comment modules stay decoupled
