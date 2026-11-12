@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import type { PublicUser } from '@stubbi/shared';
+import type { NotificationList, PublicUser } from '@stubbi/shared';
 import { AppLayout } from './AppLayout.tsx';
 
 afterEach(cleanup);
@@ -17,14 +17,17 @@ const admin: PublicUser = {
 const support: PublicUser = { ...admin, id: 2, fullName: 'Sam Support', role: 'SUPPORT' };
 
 // The layout with a stubbed root loader standing in for rootLoader, which asks the API.
-async function renderLayout(user: PublicUser | null) {
+async function renderLayout(
+  user: PublicUser | null,
+  notifications: NotificationList | null = null,
+) {
   const router = createMemoryRouter(
     [
       {
         path: '/',
         id: 'root',
         element: <AppLayout />,
-        loader: () => ({ user }),
+        loader: () => ({ user, notifications }),
         children: [{ index: true, element: <p>Home content</p> }],
       },
     ],
@@ -98,6 +101,20 @@ describe('AppLayout navigation', () => {
 
     await renderLayout(admin);
     expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeTruthy();
+  });
+
+  it('shows the notification bell to whoever is logged in, with the unread count', async () => {
+    await renderLayout(null);
+    expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull();
+    cleanup();
+
+    // Someone who must first replace a temporary password can't use anything else yet.
+    await renderLayout({ ...admin, mustChangePassword: true });
+    expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull();
+    cleanup();
+
+    await renderLayout(admin, { items: [], page: 1, pageSize: 8, total: 3, unreadCount: 3 });
+    expect(screen.getByRole('button', { name: 'Notifications, 3 unread' })).toBeTruthy();
   });
 
   it('shows the app icon next to the name, hidden from screen readers', async () => {

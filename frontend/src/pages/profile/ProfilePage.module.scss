@@ -31,3 +31,37 @@
     overflow-wrap: anywhere;
   }
 }
+
+// The "Notifications" part: a heading, the email switch and its hint.
+.section {
+  max-width: 480px;
+  margin-bottom: var(--space-5);
+
+  h2 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--font-size-lg);
+  }
+}
+
+// The checkbox with its text; the whole line can be clicked.
+.switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+
+  input {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0;
+    // The browser's own checkbox, in the app's colour.
+    accent-color: var(--color-primary);
+    cursor: pointer;
+  }
+}
+
+.hint {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
