@@ -16,7 +16,7 @@ import {
   startTestServer,
   trackTicket,
 } from '../../test-helpers.ts';
-import { closeAllStreams, openStreamCount } from './notifications.stream.ts';
+import { closeAllStreams, openStreamCount, sendToStaffAnd } from './notifications.stream.ts';
 
 const app = startTestServer();
 
@@ -186,6 +186,20 @@ describe('GET /api/notifications/stream', () => {
 
     stream.close();
     await vi.waitFor(() => expect(openStreamCount()).toBe(before));
+  });
+
+  it('never writes to a stream it has just ended', async () => {
+    const stream = await openTestStream(sam.token);
+
+    // The server ends its streams (as on shutdown, or when a token expires) and, in the
+    // very same moment, something happens that Support would be told about. Writing to
+    // the ended response would be an error that stops the whole server.
+    closeAllStreams();
+    expect(openStreamCount()).toBe(0);
+    sendToStaffAnd(sam.id, 'ticket.changed', { ticketId: 1 });
+
+    await stream.ended;
+    expect(stream.text()).toBe(': connected\n\n');
   });
 
   it('ends the stream when the access token expires', async () => {

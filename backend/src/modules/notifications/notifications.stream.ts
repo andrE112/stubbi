@@ -12,8 +12,8 @@ import type { Response } from 'express';
 import type { Role } from '@stubbi/shared';
 import { isStaff } from '../tickets/ticket-status.ts';
 
-/** One open stream: who it belongs to, and the response to write on. */
-type Stream = { userId: number; role: Role; res: Response };
+/** One open stream: who it belongs to, the response to write on, and how to end it. */
+type Stream = { userId: number; role: Role; res: Response; end: () => void };
 
 const streams = new Set<Stream>();
 
@@ -42,19 +42,28 @@ export function openStream(owner: StreamOwner, res: Response): void {
   // but sending it right away lets the browser know the stream is open.
   res.write(': connected\n\n');
 
-  const stream: Stream = { userId: owner.userId, role: owner.role, res };
-  streams.add(stream);
-
   const keepAlive = setInterval(() => res.write(': keep-alive\n\n'), KEEP_ALIVE_MS);
   const untilExpiry = Math.max(0, owner.tokenExpiresAt.getTime() - Date.now());
-  const expiry = setTimeout(() => res.end(), untilExpiry);
+  const expiry = setTimeout(() => stream.end(), untilExpiry);
 
-  // 'close' fires however the stream ends: tidy up, so nothing is written to it again.
-  res.on('close', () => {
-    clearInterval(keepAlive);
-    clearTimeout(expiry);
-    streams.delete(stream);
-  });
+  const stream: Stream = {
+    userId: owner.userId,
+    role: owner.role,
+    res,
+    // Forget the stream FIRST, then end the response. Writing to a response that has
+    // ended is an error that would stop the whole server, so nothing may reach for this
+    // stream any more by the time it ends. Safe to call twice.
+    end() {
+      clearInterval(keepAlive);
+      clearTimeout(expiry);
+      streams.delete(stream);
+      if (!res.writableEnded) res.end();
+    },
+  };
+  streams.add(stream);
+
+  // 'close' fires when the browser hangs up (and after our own end): tidy up either way.
+  res.on('close', () => stream.end());
 }
 
 /** One event in the event-stream format: its name, then its data as one line of JSON. */
@@ -81,7 +90,7 @@ export function sendToStaffAnd(userId: number, event: string, data: unknown): vo
 
 /** Ends every stream, so the server can shut down (server.ts) and tests can finish. */
 export function closeAllStreams(): void {
-  for (const stream of streams) stream.res.end();
+  for (const stream of streams) stream.end();
 }
 
 /** How many streams are open. Only the tests look at this. */

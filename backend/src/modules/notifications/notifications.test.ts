@@ -29,10 +29,7 @@ import { closeStaleResolvedTickets } from '../tickets/tickets.service.ts';
 
 // vi.mock replaces the whole mailer module for this file. vi.fn() is a function that
 // records every call, so a test can ask "which emails would have been sent?".
-vi.mock('../../lib/mailer.ts', () => ({
-  emailEnabled: true,
-  sendEmail: vi.fn(() => Promise.resolve()),
-}));
+vi.mock('../../lib/mailer.ts', () => ({ sendEmail: vi.fn(() => Promise.resolve()) }));
 
 const app = startTestServer();
 

@@ -21,8 +21,10 @@ export function NotificationBell({ notifications }: NotificationBellProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   // An id that is unique on the page, to connect the button with the panel it opens.
   const panelId = useId();
-  // Sends "mark all as read" to the /notifications action (see NotificationList.tsx).
-  const fetcher = useFetcher();
+  // Sends "mark all as read" to the /notifications action (see NotificationList.tsx),
+  // which answers { ok: true } or { ok: false }.
+  const fetcher = useFetcher<{ ok: boolean }>();
+  const markAllFailed = fetcher.state === 'idle' && fetcher.data?.ok === false;
 
   const unread = notifications?.unreadCount ?? 0;
   const label = unread > 0 ? `Notifications, ${unread} unread` : 'Notifications';
@@ -84,6 +86,12 @@ export function NotificationBell({ notifications }: NotificationBellProps) {
               </button>
             )}
           </div>
+
+          {markAllFailed && (
+            <p className={styles.failed} role="alert">
+              The notifications could not be marked as read. Try again.
+            </p>
+          )}
 
           {notifications === null ? (
             <p className={styles.empty}>Your notifications could not be loaded.</p>

@@ -47,6 +47,7 @@ sequenceDiagram
 - ❌ The stream reconnects every 10 minutes at the latest. An event during the short gap would be missed, so the browser also reloads the page's data right after each reconnect.
 - ❌ The documentation's earlier wording ("`EventSource`") changed with this decision: [ADR-002](002-minimal-dependencies.md)'s table of built-ins and `architecture.md` now name the `fetch` stream.
 - ❌ A proxy in between must not collect the response before passing it on. The demo's nginx already forwards `/api` unbuffered (`proxy_buffering off`), and the stream also says so itself (`X-Accel-Buffering: no`).
+- ❌ **A stream holds one of the browser's few connections** to the site (about six over HTTP/1.1) for as long as it is open. So only the visible tab listens: a tab hangs up when it is hidden and, when shown again, connects and loads its data once. (`EventSource` would have the same limit.)
 - ❌ In-memory streams would not work across several backend processes. Not a concern at Stubbi's size; a shared channel (PostgreSQL `LISTEN/NOTIFY`) would be the next step.
 
 ## Alternatives considered
