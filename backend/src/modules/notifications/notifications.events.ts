@@ -10,6 +10,8 @@
 //   - One notification per person per event. A mention replaces the general one, since it
 //     is the more specific news.
 //   - Only active accounts are told. Emails go to those who left them switched on.
+//   - Nobody is told about a ticket they may not open: someone who was assigned as Support
+//     and is a requester now stays on the ticket's list, but hears nothing more about it.
 import { AUTO_CLOSE_AFTER_DAYS, mentionTargets } from '@stubbi/shared';
 import type { NotificationType, Role, TicketStatus } from '@stubbi/shared';
 import { config } from '../../config.ts';
@@ -93,7 +95,8 @@ async function actorName(actorId: number): Promise<string> {
 
 /**
  * Writes the notifications and sends the emails. The person who did it is taken out, and
- * so is every account that is not active.
+ * so is every account that is not active or may not see the ticket (the same rule as
+ * `canView` in tickets.policy.ts: Support, Admin, and the ticket's requester).
  */
 async function deliver(
   ticket: LoadedTicket,
@@ -104,10 +107,11 @@ async function deliver(
   if (actorId !== null) messages.delete(actorId);
   if (messages.size === 0) return;
 
-  const users = await prisma.user.findMany({
+  const candidates = await prisma.user.findMany({
     where: { id: { in: [...messages.keys()] }, isActive: true },
-    select: { id: true, email: true, emailNotifications: true },
+    select: { id: true, email: true, emailNotifications: true, role: true },
   });
+  const users = candidates.filter((user) => isStaff(user.role) || user.id === ticket.requesterId);
   if (users.length === 0) return;
 
   await prisma.notification.createMany({

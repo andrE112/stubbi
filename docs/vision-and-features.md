@@ -256,7 +256,7 @@ Follow-up decisions (2026-11-04):
     | A ticket is closed automatically after 7 days | Everyone on the ticket, with no person named | ✅ |
     | An @-mention | The people it stands for (below) | ✅ |
 
-  - **Never the person who did it,** and only active accounts.
+  - **Never the person who did it,** only active accounts, and nobody who may not open the ticket: someone who was assigned as Support and has since become a requester stays on the ticket's list, but hears nothing more about it.
   - **One notification per person per event.** Someone who is on the ticket *and* mentioned gets the mention, as the more specific news. A requester's answer that puts a waiting ticket back to *In progress* is told as the reply it is, not as a status change as well.
   - **Mentions** are read from the mention's address (the ID), never from the name in the text, which anyone can type. A person is only told if they take part in the ticket (the requester, everyone assigned, everyone who has written on it); a group mention reaches the group's current members, if the group is active; `@all` reaches everyone taking part, `@Support` and `@Admin` those of them with that role. Whoever may not read the text is never told: in an internal note that is everyone who is not Support or Admin.
   - **The bell** shows the newest 8; the *Notifications* page all of them, 20 per page. Opening one goes to its ticket and marks it as read. Notifications are kept; a deleted ticket takes its notifications with it.
