@@ -282,6 +282,27 @@ describe('comments', () => {
     expect(await emailed(rita)).toEqual([]);
   });
 
+  it('tells nothing to someone who may no longer open the ticket', async () => {
+    // Dana was Support and is assigned; then an admin made her a requester. She stays on
+    // the ticket's list of assignees, but can't open the ticket any more.
+    const dana = await createTestUser({ role: 'SUPPORT', fullName: 'Dana Demoted' });
+    const ticket = await ticketInProgress();
+    await assign(ada, ticket.id, [sam.id, dana.id], [groupId]);
+    await eventsSettled();
+    await prisma.notification.deleteMany({ where: { ticketId: ticket.id } });
+    vi.mocked(sendEmail).mockClear();
+    await prisma.user.update({ where: { id: dana.id }, data: { role: 'REQUESTER' } });
+
+    await comment(sam, ticket.id, 'A public reply.');
+    await comment(sam, ticket.id, `${mention({ kind: 'all' })} an internal note.`, true);
+    await setStatus(sam, ticket.id, { status: 'RESOLVED', comment: 'Done.' });
+
+    expect(await told(dana, ticket.id)).toEqual([]);
+    expect(await emailed(dana)).toEqual([]);
+    // The others on the ticket still hear everything.
+    expect(await told(gina, ticket.id)).toHaveLength(3);
+  });
+
   it('sends no email to someone who switched emails off, but still tells them in the app', async () => {
     const ticket = await ticketInProgress();
     const response = await call(rita, 'PUT', '/api/notifications/preferences', {

@@ -242,7 +242,7 @@ sequenceDiagram
 
 - An event is announced only **after** the change is saved, so a listener never reacts to something that was undone. It carries IDs; the listener loads what it needs.
 - A handler runs on its own: the request doesn't wait for it, and a failure in it (say, the mail server is down) is logged and never fails the request. The price is that a notification can, rarely, be lost if the server stops in that moment; the ticket and its history are never affected.
-- `notifications.events.ts` holds every rule about who is told (docs/vision-and-features.md §9 *Notifications*). The sentence is stored with the notification, as it was written.
+- `notifications.events.ts` holds every rule about who is told (docs/vision-and-features.md §9 *Notifications*). Whatever the rules pick, the last step leaves out everyone who may not see the ticket (the same rule as `canView`), so a notification can never tell someone about a ticket they can't open. The sentence is stored with the notification, as it was written.
 - Emails are plain text and go through `lib/mailer.ts`. Without `SMTP_HOST` no emails are sent and everything else works, which is how the automated tests run.
 
 ### 5.2 Request lifecycle
@@ -724,7 +724,7 @@ flowchart LR
     backend --- uploads
 ```
 
-**Emails (Step 7)** are handed to Mailpit, which shows them in a web page instead of delivering them: http://localhost:8025 in development, http://localhost:8026 in the demo (so both can run side by side). The backend finds it through `SMTP_HOST` and `SMTP_PORT`; `MAIL_FROM` is the sender shown. A real mail server would additionally need a login and encryption in `lib/mailer.ts`.
+**Emails (Step 7)** are handed to Mailpit, which shows them in a web page instead of delivering them: http://localhost:8025 in development, http://localhost:8026 in the demo (so both can run side by side). The page has no login, so its ports are only opened on the computer itself (`127.0.0.1`), not to the network. The backend finds it through `SMTP_HOST` and `SMTP_PORT`; `MAIL_FROM` is the sender shown. A real mail server would additionally need a login and encryption in `lib/mailer.ts`.
 
 In development, only `db` and `mailpit` run in Docker (`compose.yaml`). The backend runs with `node --watch`, and the frontend with the Vite dev server, which proxies `/api` to the backend.
 

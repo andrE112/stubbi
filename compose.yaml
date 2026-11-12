@@ -27,9 +27,11 @@ services:
   # http://localhost:8025, instead of delivering it to a real inbox.
   mailpit:
     image: axllent/mailpit:v1.33.0
+    # Only reachable from this computer (127.0.0.1): the page shows every email to anyone
+    # who opens it, without a login.
     ports:
-      - '1025:1025' # SMTP: the backend hands its emails over here (SMTP_PORT)
-      - '8025:8025' # the web page with the caught emails
+      - '127.0.0.1:1025:1025' # SMTP: the backend hands its emails over here (SMTP_PORT)
+      - '127.0.0.1:8025:8025' # the web page with the caught emails
 
 volumes:
   pgdata:
