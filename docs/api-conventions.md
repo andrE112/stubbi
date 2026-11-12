@@ -45,11 +45,26 @@ Planned resource overview (details are defined per feature):
 /api/tickets          /api/tickets/:id
 /api/tickets/:id/status | assignees | comments | attachments | events
 /api/attachments/:id/download
-/api/notifications    /api/notifications/stream   (Server-Sent Events)
+/api/notifications    /api/notifications/:id/read   /api/notifications/read-all
+/api/notifications/preferences    /api/notifications/stream   (Server-Sent Events)
 /api/sla-targets
 /api/reports/...
 /api/health
 ```
+
+### Notifications
+
+Every endpoint is about the logged-in person's own notifications: the user ID comes from the access token, never from the request.
+
+| Endpoint | Notes |
+|---|---|
+| `GET /api/notifications` | One page, newest first (`page`, `pageSize`). The usual list shape plus `unreadCount`, which the bell shows. An item: `{ id, type, message, ticketId, isRead, createdAt }`; `type` is `TICKET_CREATED`, `ASSIGNED`, `COMMENT`, `STATUS_CHANGED` or `MENTION`, and `message` is the whole sentence |
+| `POST /api/notifications/:id/read` | `204`. Someone else's notification answers `404`, like one that doesn't exist. Marking twice changes nothing |
+| `POST /api/notifications/read-all` | `204`. Marks every unread one |
+| `GET /api/notifications/preferences` | `{ "emailNotifications": true }` |
+| `PUT /api/notifications/preferences` | The same body; answers with what was saved |
+
+Notifications are never created through the API: the server writes them when something happens on a ticket (docs/vision-and-features.md §9 *Notifications*).
 
 ### Temporary passwords
 

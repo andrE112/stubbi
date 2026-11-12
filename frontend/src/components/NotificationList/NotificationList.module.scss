@@ -18,8 +18,9 @@
   color: var(--color-text-muted);
   text-decoration: none;
 
+  // The lightest grey: the muted text of a read notification stays readable on it (4.5:1).
   &:hover {
-    background: var(--color-surface-subtle);
+    background: var(--color-surface-muted);
   }
 
   &:focus-visible {

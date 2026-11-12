@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useFetcher, useLoaderData } from 'react-router';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import { getNotificationPreferences, setNotificationPreferences } from '../../api/notifications.ts';
@@ -84,33 +85,32 @@ export function ProfilePage() {
  */
 function EmailSwitch({ emailNotifications }: { emailNotifications: boolean }) {
   const fetcher = useFetcher<typeof profileAction>();
-  // While the request is on its way, show what was just clicked instead of the old value
-  // (`fetcher.formData` holds what is being sent). This is called an "optimistic" update.
-  const checked = fetcher.formData
-    ? fetcher.formData.get('emailNotifications') === 'true'
-    : emailNotifications;
+  // What the box shows. It changes the moment it is clicked, without waiting for the
+  // server, so the click feels instant (an "optimistic" update).
+  const [checked, setChecked] = useState(emailNotifications);
+  const failed = fetcher.state === 'idle' && fetcher.data?.ok === false;
 
   return (
     <>
       <label className={styles.switch}>
         <input
           type="checkbox"
-          checked={checked}
-          onChange={(event) =>
+          // If saving failed, the box goes back to what is really saved.
+          checked={failed ? emailNotifications : checked}
+          onChange={(event) => {
+            setChecked(event.target.checked);
             void fetcher.submit(
               { emailNotifications: String(event.target.checked) },
               { method: 'post' },
-            )
-          }
+            );
+          }}
         />
         Email me when something happens on my tickets
       </label>
       <p className={styles.hint}>
         The bell at the top always shows your notifications, with or without emails.
       </p>
-      {fetcher.state === 'idle' && fetcher.data?.ok === false && (
-        <FormError>Your email setting could not be saved. Try again.</FormError>
-      )}
+      {failed && <FormError>Your email setting could not be saved. Try again.</FormError>}
     </>
   );
 }
