@@ -35,6 +35,8 @@ model User {
   isActive           Boolean @default(true)
   /// True after an admin sets a temporary password: the user must choose a new one.
   mustChangePassword Boolean @default(true)
+  /// The switch on the profile page: also send notifications as emails (F-15).
+  emailNotifications Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -43,8 +45,8 @@ model User {
   auditEntries  AuditLog[]
 
   // Tickets are linked to users in three different ways, so each link has a name.
-  requestedTickets    Ticket[]           @relation("TicketRequester")
-  createdTickets      Ticket[]           @relation("TicketCreator")
+  requestedTickets    Ticket[]              @relation("TicketRequester")
+  createdTickets      Ticket[]              @relation("TicketCreator")
   ticketAssignments   TicketAssignee[]
   groupMemberships    GroupMember[]
   groupJoinRequests   GroupJoinRequest[]
@@ -52,6 +54,8 @@ model User {
   ticketEvents        TicketEvent[]
   uploadedAttachments Attachment[]
   ticketOutcomes      TicketOutcomeMember[]
+  notifications       Notification[]
+  causedNotifications Notification[]        @relation("NotificationActor")
 }
 
 /// One row per issued refresh token (ADR-006). Only the hash of the token is stored,
@@ -172,14 +176,15 @@ model Ticket {
   updatedAt  DateTime  @updatedAt
 
   /// Everyone working on the ticket (several Support/Admin users are allowed).
-  assignees   TicketAssignee[]
+  assignees      TicketAssignee[]
   /// Whole groups working on the ticket: their current members count as assignees.
-  groups      TicketGroup[]
-  events      TicketEvent[]
-  comments    Comment[]
-  attachments Attachment[]
+  groups         TicketGroup[]
+  events         TicketEvent[]
+  comments       Comment[]
+  attachments    Attachment[]
   /// Who was on it when it was resolved or closed (profile statistics).
   outcomeMembers TicketOutcomeMember[]
+  notifications  Notification[]
 
   // Every column the ticket lists filter or sort by gets an index.
   @@index([requesterId])
@@ -345,4 +350,38 @@ model TicketOutcomeMember {
   @@id([ticketId, userId, outcome])
   // The statistics ask "which tickets did this person resolve / close?".
   @@index([userId, outcome])
+}
+
+/// What a notification is about. The same values live in shared/src/notifications.ts.
+enum NotificationType {
+  TICKET_CREATED
+  ASSIGNED
+  COMMENT
+  STATUS_CHANGED
+  MENTION
+}
+
+/// One message for one person about something that happened on a ticket (F-14). Written
+/// by the notifications module when the tickets module reports a change. The sentence is
+/// stored as it was written, so a ticket renamed later doesn't rewrite old notifications.
+model Notification {
+  id        Int              @id @default(autoincrement())
+  /// Who it is for.
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
+  ticket    Ticket           @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId  Int
+  /// Who did it. Null when the system did (the automatic close) or the account is gone.
+  actor     User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actorId   Int?
+  type      NotificationType
+  /// The whole sentence, e.g. "Sam Support replied on #42 Printer broken".
+  message   String
+  /// Null until the person has read it.
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  // The bell asks "how many unread for this person?", the list "this person's newest".
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
 }

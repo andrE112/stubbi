@@ -44,3 +44,20 @@ export function mentionAddress(target: MentionTarget): string {
       return `mention:role:${target.role}`;
   }
 }
+
+// A mention inside a text: "](mention:7)" — the end of a Markdown link with a mention address.
+const MENTION_LINK = /\]\((mention:[^)\s]+)\)/g;
+
+/**
+ * Every mention in a comment's text, in the order written. The notifications read who is
+ * meant from here, by the addresses, never by the names in the text. Something that only
+ * looks like a mention (a malformed address) is left out.
+ */
+export function mentionTargets(text: string): MentionTarget[] {
+  const targets: MentionTarget[] = [];
+  for (const match of text.matchAll(MENTION_LINK)) {
+    const target = parseMentionAddress(match[1]!);
+    if (target) targets.push(target);
+  }
+  return targets;
+}
