@@ -1,8 +1,14 @@
 @use '../../styles/mixins';
+@use '../../styles/breakpoints';
 
-// The panel is placed relative to this box, right under the bell.
+// From the "md" breakpoint up the panel is placed relative to this box, right under the
+// bell. On a phone the header wraps and the bell can sit anywhere in its line, so there the
+// panel is placed against the whole header instead (which is `position: relative` in
+// AppLayout.module.scss) and takes the full width.
 .container {
-  position: relative;
+  @include breakpoints.up('md') {
+    position: relative;
+  }
 }
 
 // The same square icon button as the theme switch next to it.
@@ -60,17 +66,22 @@
 .panel {
   position: absolute;
   top: calc(100% + var(--space-2));
-  right: 0;
+  right: var(--space-3);
+  left: var(--space-3);
   z-index: 20;
   display: flex;
   flex-direction: column;
-  // Never wider than the window, with a little room at both sides.
-  width: min(22rem, calc(100vw - 2 * var(--space-3)));
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
   overflow: hidden;
+
+  @include breakpoints.up('md') {
+    right: 0;
+    left: auto;
+    width: 22rem;
+  }
 }
 
 .panelHeader {

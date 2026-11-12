@@ -28,6 +28,8 @@
 }
 
 .header {
+  // On a phone the notification panel is placed against the header (NotificationBell).
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

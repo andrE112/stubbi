@@ -36,11 +36,13 @@ React 19.3 + Vite + SCSS · Node.js 24 LTS + Express 5 · PostgreSQL 18 + Prisma
 npm install
 ```
 
-Copy `backend/.env.example` to `backend/.env` (the defaults work with the development database). Then start PostgreSQL in Docker:
+Copy `backend/.env.example` to `backend/.env` (the defaults work with the development database). Then start PostgreSQL and Mailpit in Docker:
 
 ```bash
 npm run db:up
 ```
+
+Mailpit catches every email the app sends and shows it at http://localhost:8025; nothing is delivered to a real inbox.
 
 Start the backend and the frontend, each in its own terminal:
 
@@ -78,7 +80,7 @@ After logging in, the home page shows **API healthy**.
 | `npm test` | Unit, component and integration tests (needs `npm run db:up`) |
 | `npm run test:e2e` | End-to-end tests in a real browser; run `npx playwright install chromium` once first |
 
-The end-to-end tests run against the development database. Before they start, the demo accounts are reset to the table above (password `Stubbi!Demo1`); the tests never change them, but work with accounts of their own (`e2e-…@stubbi.local`), which are deleted with their tickets and categories when the run ends.
+The end-to-end tests run against the development database and read the notification emails back from Mailpit, so `backend/.env` needs the `SMTP_HOST` lines from `backend/.env.example`. Before they start, the demo accounts are reset to the table above (password `Stubbi!Demo1`); the tests never change them, but work with accounts of their own (`e2e-…@stubbi.local`), which are deleted with their tickets and categories when the run ends.
 
 GitHub Actions runs **everything** on every pull request and every push to `main`, in two parallel jobs:
 - **Format, lint, types, tests, build:** `format:check`, `lint`, `typecheck`, all unit, component and integration tests (against a PostgreSQL service), and the frontend build.
@@ -98,7 +100,7 @@ The demo has its own database, separate from development. Create the demo accoun
 docker compose -f compose.prod.yaml exec backend npm run db:seed
 ```
 
-Open http://localhost:8080 and log in with the accounts above. Stop it with `docker compose -f compose.prod.yaml down`. Its database and uploaded files are kept in Docker volumes until you remove them with `down -v`.
+Open http://localhost:8080 and log in with the accounts above. The emails the demo sends show up in its own Mailpit at http://localhost:8026. Stop it with `docker compose -f compose.prod.yaml down`. Its database and uploaded files are kept in Docker volumes until you remove them with `down -v`.
 
 ### Repository layout
 

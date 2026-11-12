@@ -221,13 +221,13 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 
 **Goal:** people learn about changes without refreshing the page.
 
-- [ ] `Notification` model and in-app notification centre: unread badge, mark as read (F-14)
+- [x] `Notification` model and in-app notification centre: unread badge, mark as read (F-14)
 - [ ] Server-Sent Events stream `/api/notifications/stream`; frontend `EventSource` that revalidates the current page
-- [ ] Email notifications via `nodemailer` to Mailpit (added to both Compose files) for: ticket created, assigned, new reply, status changed, resolved (F-15)
-- [ ] Notification preferences per user (email on/off)
-- [ ] Notifications triggered by events, so ticket and comment modules stay decoupled
-- [ ] Notify the people behind a group mention (its current members), `@all` (every participant) and `@Support` / `@Admin` (every participant with that role); read the targets with `parseMentionAddress` from `shared/src/mentions.ts`, never from the name in the text. Notify the members of a group when a ticket is assigned to it
-- [ ] Notify people @-mentioned in a comment. Mentions are stored as `[@Name](mention:ID)`: notify by the ID, only if that person is a participant who may read the comment (no requester for an internal note), and don't trust the name in the text
+- [x] Email notifications via `nodemailer` to Mailpit (added to both Compose files) for: ticket created, assigned, new reply, status changed, resolved (F-15)
+- [x] Notification preferences per user (email on/off)
+- [x] Notifications triggered by events, so ticket and comment modules stay decoupled
+- [x] Notify the people behind a group mention (its current members), `@all` (every participant) and `@Support` / `@Admin` (every participant with that role); read the targets with `parseMentionAddress` from `shared/src/mentions.ts`, never from the name in the text. Notify the members of a group when a ticket is assigned to it
+- [x] Notify people @-mentioned in a comment. Mentions are stored as `[@Name](mention:ID)`: notify by the ID, only if that person is a participant who may read the comment (no requester for an internal note), and don't trust the name in the text
 
 **Agents & skills:** `/code-review`; `/run` to watch live updates across two browser sessions.
 **Done when:** a Support reply appears live for the requester, and the matching email is visible in Mailpit.
