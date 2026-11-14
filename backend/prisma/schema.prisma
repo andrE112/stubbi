@@ -193,6 +193,9 @@ model Ticket {
   @@index([categoryId])
   @@index([createdAt])
   @@index([updatedAt])
+  // The reports count the tickets resolved or closed in a range of days.
+  @@index([resolvedAt])
+  @@index([closedAt])
 }
 
 /// A message on a ticket: the conversation (F-12), an internal note for Support and
