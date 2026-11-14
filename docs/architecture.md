@@ -71,7 +71,7 @@ Every package in the project must appear here with its reason ([ADR-002](adr/002
 | backend | `multer` | Parses file uploads (official Express middleware). Pinned to 2.5.0 although it was only 12 days old when added, because 2.0–2.4 have a denial-of-service advisory (GHSA-q7qp-rjg7-q26m) | 6 |
 | backend | `nodemailer` | Sends notification emails over SMTP (F-15). SMTP is a protocol with many details (commands, encodings, header safety) that should not be written by hand. No dependencies of its own, no install scripts, about 37 million downloads a week, ships its own TypeScript types. Pinned to 10.3.1, two weeks old when added, instead of the newest release of two days before | 7 |
 
-Charts for dashboards (Step 8) start as own SVG components. A chart library is added only if that proves insufficient, and it must meet ADR-002.
+Charts are own components (§6 *Charts*): no chart library was needed for the dashboards and reports of Step 8. One would be added only if that proves insufficient, and it must meet ADR-002.
 
 **Development dependencies**
 
@@ -175,7 +175,7 @@ stubbi/
 └── docs/
 ```
 
-The tree shows the target layout; folders for later features appear in the step that builds them. **Step 7** adds the `notifications` module (`notifications.events.ts` decides who is told and writes the notifications and emails; `notifications.service.ts` and `notifications.routes.ts` serve a person's own list and email switch; `notifications.stream.ts` keeps the open live streams and writes the events on them), `lib/events.ts` (the event bus) and `lib/mailer.ts` (nodemailer); `shared/` adds `notifications.ts` and `mentionTargets()` in `mentions.ts`; the frontend adds `api/notifications.ts`, `api/liveUpdates.ts` (reads the live stream and reconnects) with the hook `layouts/useLiveUpdates.ts` (reloads the page's data on an event), the components `NotificationBell` (the bell with its panel) and `NotificationList` (notifications as links, used by the bell and the page), the notifications page and the email switch on the profile. **After Step 6** the backend contains the `health`, `auth`, `users`, `categories`, `groups`, `stats`, `tickets` and `attachments` modules (`tickets` holds the lifecycle table `ticket-status.ts`, the permission rules `tickets.policy.ts`, both pure functions, and the comments, internal notes and uploads; `attachments` serves downloads), `lib/` (errors, logger, password, tokens, audit, params, prisma-errors, search, uploads) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). `shared/` adds the ticket and comment schemas, `attachments.ts` (file limits and the type allow-list) and `ids.ts` (the 32-bit ID limit and the repeated-query-parameter helper). The frontend contains `api/` (client, auth, health, users, categories, tickets, attachments, groups), `auth/` (context and route guards), `tickets/` (labels, date and file-size formatting, file checks, participants, the @-mention suggestions with groups, `@all` and the roles, pictures placed in a text), the components `AppIcon` (the ticket-stub icon in the header, an inline SVG in the theme's colours), `ThemeSwitch` (the sun/moon button), `UserName` (a person's name, a link to their profile for admins) with `AssigneeNames`, `StatTile` (one headline number), `ColumnChart` (a small column chart in HTML and CSS, with a table view), `Button`, `Badge`, `TicketStatusBadge`, `TicketPriorityBadge`, `PageLoader`, `TextField`, `TextArea`, `MarkdownEditor` (toolbar, Write/Preview, file drop), `Markdown` (safe display, attached pictures), `PictureViewer` (large picture with zoom and previous / next), `FileInput`, `PasswordField`, `FormError`, `FormActions`, `Table` (column headings that sort), `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, tickets (list, new, detail with the *Activity* timeline, *Files* section, comment form and assigning people and groups), groups (Support and Admin: members, requests to join), admin (users, categories), forbidden, not-found and error pages. A page's error is shown inside the layout, so the menu stays available.
+The tree shows the target layout; folders for later features appear in the step that builds them. **Step 8** adds the `reports` module (`reports.service.ts` with the overview, the report for a range of days and the CSV export; admins only) and `lib/csv.ts` (CSV writing with safe cells); `shared/` adds `reports.ts` and `labels.ts` (the words for statuses, priorities and close reasons, used by the screens and by the export); the frontend adds `api/reports.ts`, the components `BarList` and `LineChart`, the dashboard on the home page (`pages/home/`, with `TicketShortList`) and the Reports page (`pages/admin/reports/`). **Step 7** adds the `notifications` module (`notifications.events.ts` decides who is told and writes the notifications and emails; `notifications.service.ts` and `notifications.routes.ts` serve a person's own list and email switch; `notifications.stream.ts` keeps the open live streams and writes the events on them), `lib/events.ts` (the event bus) and `lib/mailer.ts` (nodemailer); `shared/` adds `notifications.ts` and `mentionTargets()` in `mentions.ts`; the frontend adds `api/notifications.ts`, `api/liveUpdates.ts` (reads the live stream and reconnects) with the hook `layouts/useLiveUpdates.ts` (reloads the page's data on an event), the components `NotificationBell` (the bell with its panel) and `NotificationList` (notifications as links, used by the bell and the page), the notifications page and the email switch on the profile. **After Step 6** the backend contains the `health`, `auth`, `users`, `categories`, `groups`, `stats`, `tickets` and `attachments` modules (`tickets` holds the lifecycle table `ticket-status.ts`, the permission rules `tickets.policy.ts`, both pure functions, and the comments, internal notes and uploads; `attachments` serves downloads), `lib/` (errors, logger, password, tokens, audit, params, prisma-errors, search, uploads) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). `shared/` adds the ticket and comment schemas, `attachments.ts` (file limits and the type allow-list) and `ids.ts` (the 32-bit ID limit and the repeated-query-parameter helper). The frontend contains `api/` (client, auth, health, users, categories, tickets, attachments, groups), `auth/` (context and route guards), `tickets/` (labels, date and file-size formatting, file checks, participants, the @-mention suggestions with groups, `@all` and the roles, pictures placed in a text), the components `AppIcon` (the ticket-stub icon in the header, an inline SVG in the theme's colours), `ThemeSwitch` (the sun/moon button), `UserName` (a person's name, a link to their profile for admins) with `AssigneeNames`, `StatTile` (one headline number), `ColumnChart` (a small column chart in HTML and CSS, with a table view), `Button`, `Badge`, `TicketStatusBadge`, `TicketPriorityBadge`, `PageLoader`, `TextField`, `TextArea`, `MarkdownEditor` (toolbar, Write/Preview, file drop), `Markdown` (safe display, attached pictures), `PictureViewer` (large picture with zoom and previous / next), `FileInput`, `PasswordField`, `FormError`, `FormActions`, `Table` (column headings that sort), `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, tickets (list, new, detail with the *Activity* timeline, *Files* section, comment form and assigning people and groups), groups (Support and Admin: members, requests to join), admin (users, categories), forbidden, not-found and error pages. A page's error is shown inside the layout, so the menu stays available.
 
 ## 5. Backend
 
@@ -195,7 +195,7 @@ flowchart TB
         sla["sla<br/>targets, due dates"]
         notifications["notifications<br/>who is told, in-app, email, live stream"]
         mailer["lib/mailer.ts<br/>nodemailer, SMTP"]
-        reports["reports"]
+        reports["reports<br/>overview, report by range, CSV export"]
         shared_mw["middleware + lib<br/>auth, validation, errors, events"]
         prisma["db.ts: Prisma client"]
     end
@@ -208,7 +208,8 @@ flowchart TB
     stats -. "reads tickets, history,<br/>outcome records" .-> tickets
     tickets --> sla
     attachments --> tickets
-    reports --> tickets
+    reports -. "reads tickets, comments,<br/>categories, users" .-> tickets
+    reports --> stats
     tickets -. "events" .-> notifications
     notifications --> mailer
     notifications -. "reads a ticket's people,<br/>groups and comments" .-> tickets
@@ -393,6 +394,22 @@ Rules:
 - **Use the Sass module system:** `@use` and `@forward`, never `@import`. `@import` is deprecated and will be removed from Sass.
 - **Keep nesting to at most three levels**, so selectors stay readable.
 - **No inline styles** in components, except for values computed at runtime (e.g. a chart bar's width).
+
+### Charts
+
+The dashboards and reports (F-16, F-17) draw their charts with own components, built with the `dataviz` skill's rules:
+
+| Component | For | How |
+|---|---|---|
+| `StatTile` | One headline number | A label, the number, a short hint |
+| `BarList` | A handful of named amounts (by status, by category, per person) | HTML and CSS. One row per item, a thin bar from a common left line, **the number printed at the bar's tip** |
+| `ColumnChart` | One series over time (profile statistics) | HTML and CSS columns with a tooltip and a table view |
+| `LineChart` | One or two series over time (created vs. resolved) | The lines are SVG, stretched to the box; everything with text (scale, labels, legend, tooltip) is HTML laid over it, so text stays sharp at every width |
+
+- **The form follows the data's job.** A single number is a tile, not a chart. Amounts by name are bars. Change over time is a line. Two measures never get two different axes.
+- **Colour.** Bars of one series have one colour; the label says which bar is which. The line chart's two series use `--chart-series-1` and `--chart-series-2` (`_tokens.scss`), with their own values for the dark theme. Both pairs were checked with the skill's palette validator against the surface colour: far apart for colour-blind readers too, and at least 3:1 on the surface. Text never wears a series colour.
+- **Nothing depends on colour or on hovering.** The line chart has a legend and a table with every number (*Show as a table*); bars print their numbers. The line chart's tooltip follows the pointer to the nearest step, so nobody has to hit a 2px line, and the arrow keys do the same once the chart has the focus.
+- **One row of filters above the charts** (Reports page) decides the range for everything below it, so all numbers on the page belong together. While another range loads, the old report stays on screen, dimmed.
 
 ### Dark mode
 
@@ -623,6 +640,7 @@ Tables are added step by step, so each migration stays small:
 | 5 | `Ticket` (without SLA columns), `TicketEvent`, `Comment` (some status changes require a note, so comments arrive here; Step 6 adds the open conversation) |
 | 6 | `Attachment` |
 | 7 | `Notification`, and the user column `emailNotifications` |
+| 8 | No new tables: indexes on `Ticket.resolvedAt` and `Ticket.closedAt` for the reports |
 | 9 | `SlaTarget`, and the ticket columns `responseDueAt`, `resolutionDueAt`, `firstRespondedAt` |
 
 ## 8. Authentication & authorization

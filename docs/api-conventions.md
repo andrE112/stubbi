@@ -48,9 +48,21 @@ Planned resource overview (details are defined per feature):
 /api/notifications    /api/notifications/:id/read   /api/notifications/read-all
 /api/notifications/preferences    /api/notifications/stream   (Server-Sent Events)
 /api/sla-targets
-/api/reports/...
+/api/reports/overview   /api/reports/summary   /api/reports/tickets.csv
 /api/health
 ```
+
+### Reports
+
+For admins only (`403` for everyone else). The dashboards of requesters and Support need no endpoint of their own: they show ticket lists from `GET /api/tickets`.
+
+| Endpoint | Notes |
+|---|---|
+| `GET /api/reports/overview` | How things stand now: `byStatus` (every ticket), `activeByPriority`, `activeByCategory` (busiest first), `workload` (`{ user, active }` per person, busiest first) and `unassigned`. *Active* = New, In progress, Waiting on requester |
+| `GET /api/reports/summary?from=&to=` | What happened in a range of days: `totals` (`created`, `resolved`, `closedWithoutSolution`), `series` (one `{ start, created, resolved }` per step, also for empty steps), `step` (`day` up to 31 days, `week` up to 183, else `month`), `averages` (`firstReplyHours`, `resolutionHours`; `null` when there is nothing to average), `createdByPriority`, `createdByCategory` |
+| `GET /api/reports/tickets.csv?from=&to=` | The tickets created in the range as a file: `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="stubbi-tickets-<from>-to-<to>.csv"`. UTF-8 with a byte order mark, comma-separated, CRLF line ends |
+
+`from` and `to` are calendar days (`2026-10-15`), both included, counted in UTC. `from` after `to`, a day that doesn't exist, or more than two years (731 days) answers `400`.
 
 ### Notifications
 

@@ -240,11 +240,11 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 
 **Goal:** an overview and insight for each role.
 
-- [ ] Requester dashboard: open tickets, recent updates
-- [ ] Support dashboard: assigned to me, unassigned, oldest open tickets
-- [ ] Admin dashboard: tickets by status, priority and category; created vs. resolved over time; average first-response and resolution time; workload per Support user (F-16)
-- [ ] Date range filters and CSV export (F-17)
-- [ ] Own SVG chart components (bar, line); database indexes and aggregate queries for reports
+- [x] Requester dashboard: open tickets, recent updates
+- [x] Support dashboard: assigned to me, unassigned, oldest open tickets
+- [x] Admin dashboard: tickets by status, priority and category; workload per Support user (F-16). Created vs. resolved over time and the average first-response and resolution time are on the admin's *Reports* page
+- [x] Date range filters and CSV export (F-17)
+- [x] Own chart components (a bar list in HTML and CSS, a line chart in SVG); database indexes and aggregate queries for reports
 
 **Agents & skills:** the `dataviz` skill for chart design; `/code-review`.
 **Done when:** each role lands on a dashboard with correct, tested figures.

@@ -159,8 +159,8 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 | F-13 | Attachments | Up to 5 files per comment (chosen, or dragged onto the text box or file picker, several at once), or on the ticket itself (when creating it, or later by whoever may edit its description). At most 10 MB each; images (PNG, JPEG, GIF, WebP), PDF, text/log/CSV, Word, Excel, PowerPoint and ZIP. Files are permanent. Files on internal notes are only for Support and Admin. **Pictures show inside the text:** a picture attached while writing is placed at the cursor and shows there; pictures not placed in the text show below it. Clicking one opens a large viewer with zoom and arrows to the ticket's other pictures. With two or more files, **Download all** saves them as one ZIP | Should | 6 | Done |
 | F-14 | In-app notifications | A bell in the header with the number of unread notifications and a panel with the newest ones; a *Notifications* page with all of them. Each opens its ticket and is then read; *Mark all as read*. Who is told about what: see §9 *Notifications*. **Live:** an open ticket, a ticket list and the bell refresh by themselves when something changes ([ADR-009](adr/009-live-updates.md)) | Should | 7 | Done |
 | F-15 | Email notifications | The same news as an email with a link to the ticket (never the text that was written), plus a confirmation to the requester for a new ticket. One switch on the profile page turns emails off; on by default. Sent over SMTP; in development and the demo Mailpit catches them | Should | 7 | Done |
-| F-16 | Dashboards | Role-specific overview pages and KPIs | Should | 8 | Planned |
-| F-17 | Reports & export | Charts over time, CSV export | Could | 8 | Planned |
+| F-16 | Dashboards | The page everyone lands on after logging in, different per role: a requester sees what waits for them and what changed lately; Support their work (assigned to me, unassigned, the oldest active tickets); an admin the same plus an overview of all tickets by status, priority, category and person. It updates live | Should | 8 | Done |
+| F-17 | Reports & export | A *Reports* page for admins: for a range of days (the last 7, 30 or 90 days, 12 months, or any two dates) the tickets created and resolved over time, totals, the average time to the first reply and to resolve, and the created tickets by priority and category. The range's tickets can be exported as a CSV file | Could | 8 | Done |
 | F-18 | SLA (simple) | Deadlines from priority, overdue badges and filter, editable targets | Should | 9 | Planned |
 | F-19 | Knowledge base | Self-help articles for requesters | Could | 9 | Candidate |
 | F-20 | Dark mode | Light and dark UI theme. It follows the computer's setting until the sun/moon button in the header is clicked; the choice is kept in the browser | Could | 9 | Done |
@@ -194,7 +194,8 @@ The UI hides what a user can't do, but **the API is the source of truth** and ch
 | Manage accounts, categories, SLA targets | ❌ | ❌ | ✅ |
 | See profile statistics | Own | Own | Own and everyone's (click a name) |
 | Read notifications, mark them as read, switch emails on or off | Own | Own | Own |
-| View reports | ❌ | Own statistics | ✅ |
+| Dashboard | Own tickets | Own work | Own work and the overview of all tickets |
+| View reports and export tickets as CSV | ❌ | ❌ (own statistics on the profile) | ✅ |
 
 A user who tries to open a ticket they may not see gets **404 Not Found**, not 403, so they can't tell whether the ticket exists.
 
@@ -242,6 +243,18 @@ Follow-up decisions (2026-11-04):
   - **Requesters:** their open tickets by status, with *Waiting on you* highlighted and linking to those tickets; tickets raised, how the closed ones ended (same split as above) and how often they reopened a resolved ticket.
   - **Who was on a ticket** when it was resolved or closed is recorded at that moment (its personal assignees and the members of its groups then), because groups are a live link: joining or leaving a group later doesn't change anyone's past numbers. Tickets resolved or closed before this feature use the people on them when it was introduced.
   - **Who sees what:** everyone their own. For an admin, every person's name in the app is a link to that person's profile with their numbers (`/users/:id`): the Users list, a ticket's requester, *created by* and assignees (also group members), comment authors, the history, file uploaders and group members. Support and requesters see names as plain text.
+- **Dashboards and reports** (F-16, F-17, 2026-11-14):
+  - **The dashboard is the home page.** Logging in lands on it; the menu calls it *Dashboard*. The line that says whether the API and its database answer moved to the bottom of the page.
+  - **Requester:** how many of their tickets are open and how many wait for their answer (highlighted when there are any), a short list of the waiting ones and of the most recently updated ones.
+  - **Support:** their active tickets (assigned by name or through a group, the most urgent first), the active tickets nobody is assigned to (highlighted when there are any), and the oldest active tickets. *Active* means New, In progress or Waiting on requester, as in the profile statistics.
+  - **Admin:** the same as Support, since admins can be assigned too, plus *All tickets now*: every ticket by status, the active ones by priority, by category and per person (every active Support user, also with 0; an admin only when they have tickets; and those not assigned to anyone).
+  - **Short lists** show 5 tickets and link to the ticket list with the same filter. They are ordinary ticket lists, so the API decides here too which tickets someone may see.
+  - **Reports** are for admins. One row of filters at the top decides the range for everything below it: four presets (the last 7, 30 or 90 days, the last 12 months; 30 days to start with) and two date fields for any other range, at most two years. The range is in the page's address, so a link or a reload shows the same report.
+    - *Created:* tickets created in the range. *Resolved:* tickets resolved in the range whose solution still stands (a reopened ticket is not counted until it is resolved again). *Closed without a solution:* closed in the range as duplicate, invalid or cancelled.
+    - *Average time to the first reply* is counted over the tickets created in the range, *average time to resolve* over those resolved in it; both as in the profile statistics.
+    - The time line counts per day for up to 31 days, per week (from Monday) up to half a year, per month beyond. Days are calendar days in UTC, like the ticket list's date filter.
+  - **CSV export:** one row per ticket created in the range, oldest first: number, title, status, priority, category, requester, assignees, groups, and when it was created, first replied to, resolved and closed (UTC), with the close reason. The file opens in Excel and other spreadsheets. Text a spreadsheet would run as a formula (a title starting with `=`, `+`, `-` or `@`) gets a single quote in front, so opening the file can't do anything.
+  - **Charts** are our own: bars with every number printed next to them, and a line chart with a legend, a tooltip that follows the pointer (or the arrow keys) and the same numbers as a table. No chart library.
 - **Notifications** (F-14, F-15, 2026-11-12):
   - **Who is told about what.** "Everyone on the ticket" means the requester and everyone assigned, personally or through a group (its members at that moment).
 
