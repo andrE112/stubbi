@@ -49,6 +49,7 @@ describe('AppLayout navigation', () => {
     expect(nav.getByRole('link', { name: 'Categories' }).getAttribute('href')).toBe(
       '/admin/categories',
     );
+    expect(nav.getByRole('link', { name: 'Reports' }).getAttribute('href')).toBe('/admin/reports');
     expect(nav.getByRole('link', { name: 'Profile' }).getAttribute('href')).toBe('/profile');
   });
 
@@ -57,6 +58,7 @@ describe('AppLayout navigation', () => {
 
     expect(nav.queryByRole('link', { name: 'Users' })).toBeNull();
     expect(nav.queryByRole('link', { name: 'Categories' })).toBeNull();
+    expect(nav.queryByRole('link', { name: 'Reports' })).toBeNull();
     expect(nav.getByRole('link', { name: 'Profile' })).toBeTruthy();
   });
 
@@ -92,7 +94,7 @@ describe('AppLayout navigation', () => {
   it('shows no profile link when nobody is logged in', async () => {
     const nav = await renderLayout(null);
 
-    expect(nav.getByRole('link', { name: 'Home' })).toBeTruthy();
+    expect(nav.getByRole('link', { name: 'Dashboard' })).toBeTruthy();
     expect(nav.queryByRole('link', { name: 'New ticket' })).toBeNull();
     expect(nav.queryByRole('link', { name: 'Profile' })).toBeNull();
   });

@@ -8,6 +8,10 @@
 //      title like "=HYPERLINK(...)" could do things when an admin opens the file. Such a
 //      cell gets a single quote in front, which spreadsheets show as plain text.
 
+// The byte order mark: an invisible character at the very start of a file that tells
+// Excel the text is UTF-8. Written as its number, because it can't be seen in the code.
+const UTF8_MARK = String.fromCharCode(0xfeff);
+
 /** One cell, made safe as described above. */
 export function csvCell(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '';
@@ -24,5 +28,5 @@ export function csvCell(value: string | number | null | undefined): string {
  */
 export function toCsv(header: string[], rows: (string | number | null | undefined)[][]): string {
   const lines = [header, ...rows].map((row) => row.map(csvCell).join(','));
-  return `﻿${lines.join('\r\n')}\r\n`;
+  return `${UTF8_MARK}${lines.join('\r\n')}\r\n`;
 }
