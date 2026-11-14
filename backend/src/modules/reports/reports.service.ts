@@ -23,7 +23,7 @@ import type {
 } from '@stubbi/shared';
 import { prisma } from '../../db.ts';
 import { toCsv } from '../../lib/csv.ts';
-import { averageHours, firstReplyTimes } from '../stats/stats.service.ts';
+import { averageFirstReplyHours, averageHours, firstReplyTimes } from '../stats/stats.service.ts';
 import type { Prisma } from '../../generated/prisma/client.ts';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -43,9 +43,10 @@ export async function getOverview(): Promise<ReportOverview> {
     prisma.ticket.count({
       where: { ...activeTickets, assignees: { none: {} }, groups: { none: {} } },
     }),
-    // Who works on each active ticket: by name, and through the groups' current members.
+    // Who works on each active ticket that is assigned at all: by name, and through the
+    // groups' current members.
     prisma.ticket.findMany({
-      where: activeTickets,
+      where: { ...activeTickets, OR: [{ assignees: { some: {} } }, { groups: { some: {} } }] },
       select: {
         assignees: { select: { userId: true } },
         groups: { select: { group: { select: { members: { select: { userId: true } } } } } },
@@ -65,13 +66,18 @@ export async function getOverview(): Promise<ReportOverview> {
 
   // How many active tickets each person is on. A Set per ticket counts someone once who
   // is assigned by name and is also in one of the ticket's groups.
+  const staffIds = new Set(staff.map((user) => user.id));
   const activePerUser = new Map<number, number>();
+  // Assigned, but to nobody who can work on it: everyone on it has been deactivated, or
+  // its group has no members. Those would otherwise show up nowhere.
+  let withoutActivePerson = 0;
   for (const ticket of assigned) {
     const userIds = new Set([
       ...ticket.assignees.map((row) => row.userId),
       ...ticket.groups.flatMap((row) => row.group.members.map((member) => member.userId)),
     ]);
     for (const userId of userIds) activePerUser.set(userId, (activePerUser.get(userId) ?? 0) + 1);
+    if (![...userIds].some((userId) => staffIds.has(userId))) withoutActivePerson += 1;
   }
   const workload = staff
     .map((user) => ({
@@ -91,6 +97,7 @@ export async function getOverview(): Promise<ReportOverview> {
     activeByCategory: await withCategoryNames(categoryRows),
     workload,
     unassigned,
+    withoutActivePerson,
   };
 }
 
@@ -194,7 +201,6 @@ export async function getSummary(range: ReportRange): Promise<ReportSummary> {
     perCategory.set(ticket.categoryId, (perCategory.get(ticket.categoryId) ?? 0) + 1);
   }
 
-  const replies = await firstReplyTimes(created.map((ticket) => ticket.id));
   const step = stepFor(daysInRange(range.from, range.to));
 
   return {
@@ -209,9 +215,8 @@ export async function getSummary(range: ReportRange): Promise<ReportSummary> {
       resolved.map((ticket) => ticket.resolvedAt!),
     ),
     averages: {
-      firstReplyHours: averageHours(
-        [...replies.values()].map((reply) => reply.repliedAt.getTime() - reply.createdAt.getTime()),
-      ),
+      // The same rule as the profile statistics, from the same function.
+      firstReplyHours: await averageFirstReplyHours(created.map((ticket) => ticket.id)),
       resolutionHours: averageHours(
         resolved.map((ticket) => ticket.resolvedAt!.getTime() - ticket.createdAt.getTime()),
       ),

@@ -58,7 +58,7 @@ For admins only (`403` for everyone else). The dashboards of requesters and Supp
 
 | Endpoint | Notes |
 |---|---|
-| `GET /api/reports/overview` | How things stand now: `byStatus` (every ticket), `activeByPriority`, `activeByCategory` (busiest first), `workload` (`{ user, active }` per person, busiest first) and `unassigned`. *Active* = New, In progress, Waiting on requester |
+| `GET /api/reports/overview` | How things stand now: `byStatus` (every ticket), `activeByPriority`, `activeByCategory` (busiest first), `workload` (`{ user, active }` per person, busiest first), `unassigned` (no person and no group) and `withoutActivePerson` (assigned, but only to deactivated accounts or a group without members). *Active* = New, In progress, Waiting on requester |
 | `GET /api/reports/summary?from=&to=` | What happened in a range of days: `totals` (`created`, `resolved`, `closedWithoutSolution`), `series` (one `{ start, created, resolved }` per step, also for empty steps), `step` (`day` up to 31 days, `week` up to 183, else `month`), `averages` (`firstReplyHours`, `resolutionHours`; `null` when there is nothing to average), `createdByPriority`, `createdByCategory` |
 | `GET /api/reports/tickets.csv?from=&to=` | The tickets created in the range as a file: `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="stubbi-tickets-<from>-to-<to>.csv"`. UTF-8 with a byte order mark, comma-separated, CRLF line ends |
 

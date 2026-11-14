@@ -23,9 +23,11 @@ export function getReportSummary(range: ReportRange): Promise<ReportSummary> {
 /**
  * GET /api/reports/tickets.csv, saved as a file: the tickets created in the range. It is
  * fetched like any request (a plain link could not send the login) and then handed to
- * the browser as a download, as api/attachments.ts explains.
+ * the browser as a download, as api/attachments.ts explains. The API names the file, in
+ * its "Content-Disposition" header (attachment; filename="stubbi-tickets-….csv").
  */
 export async function downloadTicketsCsv(range: ReportRange): Promise<void> {
   const response = await apiRequest(`/reports/tickets.csv?${rangeQuery(range)}`);
-  saveFile(await response.blob(), `stubbi-tickets-${range.from}-to-${range.to}.csv`);
+  const named = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '');
+  saveFile(await response.blob(), named?.[1] ?? 'stubbi-tickets.csv');
 }

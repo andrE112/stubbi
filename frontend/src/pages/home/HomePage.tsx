@@ -1,6 +1,6 @@
 import { Link, useLoaderData } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
-import { ACTIVE_STATUSES, TICKET_PRIORITIES, TICKET_STATUSES } from '@stubbi/shared';
+import { ACTIVE_STATUSES, TICKET_PRIORITIES } from '@stubbi/shared';
 import type {
   HealthResponse,
   Page,
@@ -47,7 +47,7 @@ type StaffDashboard = {
   unassigned: TicketPage;
   /** The active tickets, oldest first; its `total` is how many are active in all. */
   oldest: TicketPage;
-  /** Admins only. */
+  /** Admins only; null for everyone else, and for an admin when it could not be loaded. */
   overview: ReportOverview | null;
 };
 
@@ -86,7 +86,9 @@ export async function homeLoader({ request }: LoaderFunctionArgs): Promise<HomeD
     listTickets({ ...active, assignee: 'me', sort: 'priority', order: 'desc' }),
     listTickets({ ...active, assignee: 'none', sort: 'createdAt', order: 'asc' }),
     listTickets({ ...active, sort: 'createdAt', order: 'asc' }),
-    user.role === 'ADMIN' ? getReportOverview() : null,
+    // If the overview can't be loaded, the admin still gets their dashboard: that part is
+    // left out with a short note instead.
+    user.role === 'ADMIN' ? getReportOverview().catch(() => null) : null,
   ]);
   return { user, health, dashboard: { kind: 'staff', assigned, unassigned, oldest, overview } };
 }
@@ -187,30 +189,40 @@ function StaffView({ dashboard, isAdmin }: { dashboard: StaffDashboard; isAdmin:
         <TicketShortList
           title="Assigned to me"
           tickets={assigned}
-          allHref="/tickets?assignee=me"
+          allHref="/tickets?assignee=me&status=ACTIVE"
           emptyText="No active ticket is assigned to you."
           time="updated"
         />
         <TicketShortList
           title="Unassigned"
           tickets={unassigned}
-          allHref="/tickets?assignee=none"
+          allHref="/tickets?assignee=none&status=ACTIVE"
           emptyText="Every active ticket is assigned."
           time="created"
         />
         <TicketShortList
           title="Oldest active tickets"
           tickets={oldest}
-          allHref="/tickets?sort=createdAt&order=asc"
+          allHref="/tickets?status=ACTIVE&sort=createdAt&order=asc"
           emptyText="There are no active tickets."
           time="created"
         />
       </div>
 
-      {isAdmin && overview && <Overview overview={overview} />}
+      {isAdmin &&
+        (overview ? (
+          <Overview overview={overview} />
+        ) : (
+          <p role="status">
+            The overview of all tickets could not be loaded. Reload the page to try again.
+          </p>
+        ))}
     </>
   );
 }
+
+// Every status but Closed, in the order of the lifecycle.
+const OPEN_STATUSES = [...ACTIVE_STATUSES, 'RESOLVED'] as const;
 
 /** The admin's overview of all tickets, as they stand now. */
 function Overview({ overview }: { overview: ReportOverview }) {
@@ -222,14 +234,19 @@ function Overview({ overview }: { overview: ReportOverview }) {
       </div>
 
       <div className={styles.charts}>
-        <BarList
-          title="Tickets by status"
-          items={TICKET_STATUSES.map((status) => ({
-            key: status,
-            label: STATUS_LABELS[status],
-            value: overview.byStatus[status],
-          }))}
-        />
+        <div className={styles.withNote}>
+          <BarList
+            title="Open tickets by status"
+            items={OPEN_STATUSES.map((status) => ({
+              key: status,
+              label: STATUS_LABELS[status],
+              value: overview.byStatus[status],
+            }))}
+          />
+          {/* The closed tickets are a total that only ever grows. As a bar next to the
+              others it would soon dwarf them, so it is a line of text instead. */}
+          <p className={styles.note}>{`Closed so far: ${overview.byStatus.CLOSED}`}</p>
+        </div>
         <BarList
           title="Active tickets by priority"
           // The most urgent on top.
@@ -257,6 +274,17 @@ function Overview({ overview }: { overview: ReportOverview }) {
               value: active,
             })),
             { key: 'unassigned', label: 'Not assigned to anyone', value: overview.unassigned },
+            // Only shown when it happens: tickets that look assigned, but whose people have
+            // all been deactivated (or whose group is empty).
+            ...(overview.withoutActivePerson > 0
+              ? [
+                  {
+                    key: 'nobody-active',
+                    label: 'Assigned, but to nobody active',
+                    value: overview.withoutActivePerson,
+                  },
+                ]
+              : []),
           ]}
         />
       </div>

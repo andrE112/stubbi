@@ -203,6 +203,25 @@ describe('TicketsPage', () => {
     await waitFor(() => expect(router.state.location.search).toBe('?status=NEW&order=asc'));
   });
 
+  it('shows the active tickets for "status=ACTIVE", as the dashboards link to it', async () => {
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    renderTicketsPage('/tickets?assignee=me&status=ACTIVE');
+
+    await screen.findByText('Printer on floor 2 is jammed');
+    // "Active" is a choice of the Status filter, and asks the API for the three statuses
+    // that still need work.
+    expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe('ACTIVE');
+    const asked = new URL(
+      String(callsTo(fetchStub, 'GET', '/api/tickets')[0]![0]),
+      'http://localhost',
+    ).searchParams;
+    expect(asked.getAll('status')).toEqual(['NEW', 'IN_PROGRESS', 'WAITING_ON_REQUESTER']);
+    expect(asked.get('assignee')).toBe('me');
+  });
+
   it('reads the filters and the page from the URL', async () => {
     await stubApiAs(adminUser, {
       'GET /api/tickets': () => ticketPage([printer]),

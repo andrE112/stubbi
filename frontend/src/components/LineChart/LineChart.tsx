@@ -115,7 +115,13 @@ export function LineChart({ title, series, points, labelHeading }: LineChartProp
           role="group"
           aria-label={`${title}. Use the left and right arrow keys to read the values.`}
           onPointerMove={handlePointerMove}
-          onPointerLeave={() => setActive(null)}
+          // On a touch screen a tap moves no pointer: pick the step where the finger landed.
+          onPointerDown={handlePointerMove}
+          // A finger "leaves" as soon as it is lifted; the numbers stay until the chart is
+          // tapped elsewhere (blur). A mouse really leaves.
+          onPointerLeave={(event) => {
+            if (event.pointerType === 'mouse') setActive(null);
+          }}
           onFocus={() => setActive((current) => current ?? lastIndex)}
           onBlur={() => setActive(null)}
           onKeyDown={handleKeyDown}

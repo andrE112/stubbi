@@ -76,9 +76,10 @@ test('an admin sees the overview, reads a report and exports its tickets', async
   // The admin's dashboard has the overview of all tickets, with every number printed.
   await logIn(page, ADMIN.email, ADMIN.password);
   await expect(page.getByRole('heading', { name: 'All tickets now' })).toBeVisible();
-  const byStatus = page.getByRole('figure', { name: 'Tickets by status' });
-  await expect(byStatus.getByRole('listitem')).toHaveCount(5);
+  const byStatus = page.getByRole('figure', { name: 'Open tickets by status' });
+  await expect(byStatus.getByRole('listitem')).toHaveCount(4);
   await expect(byStatus.getByRole('listitem').first()).toHaveText(/^New\d+$/);
+  await expect(page.getByText(/^Closed so far: \d+$/)).toBeVisible();
   await expect(page.getByRole('figure', { name: 'Active tickets per person' })).toBeVisible();
 
   // From there to the reports: the last 30 days first, then the last 7.

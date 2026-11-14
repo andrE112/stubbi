@@ -50,6 +50,12 @@ export const reportOverviewSchema = z.object({
   workload: z.array(z.object({ user: personSchema, active: countSchema })),
   /** Active tickets nobody is assigned to: no person and no group. */
   unassigned: countSchema,
+  /**
+   * Active tickets that are assigned, but to nobody who can work on them: only to
+   * deactivated accounts, or to a group without (active) members. With `unassigned` and
+   * the tickets in `workload` these are all active tickets.
+   */
+  withoutActivePerson: countSchema,
 });
 export type ReportOverview = z.infer<typeof reportOverviewSchema>;
 

@@ -45,6 +45,19 @@ const relativeTime = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
  * "2 hours ago", "yesterday", "3 days ago", and the date once it is over a week old.
  */
 export function formatTimeAgo(isoDate: string, now = new Date()): string {
+  return relativeTimeAgo(isoDate, now) ?? formatDate(isoDate);
+}
+
+/**
+ * The same inside a sentence, after a word like "updated" or "created": "3 days ago", but
+ * "on 4/11/2026" for a date, so it reads "created on 4/11/2026".
+ */
+export function formatTimeAgoInSentence(isoDate: string, now = new Date()): string {
+  return relativeTimeAgo(isoDate, now) ?? `on ${formatDate(isoDate)}`;
+}
+
+/** "5 minutes ago" and the like for up to a week back; null for anything older. */
+function relativeTimeAgo(isoDate: string, now: Date): string | null {
   const minutes = Math.floor((now.getTime() - Date.parse(isoDate)) / (60 * 1000));
   if (minutes < 1) return 'just now';
   if (minutes < 60) return relativeTime.format(-minutes, 'minute');
@@ -52,5 +65,5 @@ export function formatTimeAgo(isoDate: string, now = new Date()): string {
   if (hours < 24) return relativeTime.format(-hours, 'hour');
   const days = Math.floor(hours / 24);
   if (days <= 7) return relativeTime.format(-days, 'day');
-  return formatDate(isoDate);
+  return null;
 }

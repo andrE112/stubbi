@@ -188,6 +188,24 @@ describe('GET /api/reports/overview', () => {
     expect(counts).toEqual([...counts].sort((a, b) => b - a));
   });
 
+  it('counts tickets that are assigned to nobody who can work on them', async () => {
+    const before = await overview();
+    const gone = await createTestUser({ role: 'SUPPORT', isActive: false, fullName: 'Gus Gone' });
+    const emptyGroup = await createTestGroup();
+
+    // Only a deactivated account; only a group without members; and one that still has
+    // Sam next to the deactivated account.
+    await insertTicket({ assigneeIds: [gone.id] });
+    await insertTicket({ groupIds: [emptyGroup.id] });
+    await insertTicket({ assigneeIds: [gone.id, sam.id] });
+
+    const after = await overview();
+    expect(after.withoutActivePerson - before.withoutActivePerson).toBe(2);
+    // They are assigned, so they are not "unassigned", and a deactivated account gets no row.
+    expect(after.unassigned).toBe(before.unassigned);
+    expect(after.workload.find((entry) => entry.user.id === gone.id)).toBeUndefined();
+  });
+
   it('lists an admin who works on tickets, and counts someone once per ticket', async () => {
     const group = await createTestGroup({ memberIds: [ada.id] });
     // Ada is on this ticket by name and through the group: still one ticket.

@@ -406,9 +406,9 @@ The dashboards and reports (F-16, F-17) draw their charts with own components, b
 | `ColumnChart` | One series over time (profile statistics) | HTML and CSS columns with a tooltip and a table view |
 | `LineChart` | One or two series over time (created vs. resolved) | The lines are SVG, stretched to the box; everything with text (scale, labels, legend, tooltip) is HTML laid over it, so text stays sharp at every width |
 
-- **The form follows the data's job.** A single number is a tile, not a chart. Amounts by name are bars. Change over time is a line. Two measures never get two different axes.
+- **The form follows the data's job.** A single number is a tile, not a chart. Amounts by name are bars. Change over time is a line. Two measures never get two different axes. A total that only grows (all closed tickets) is not drawn next to current amounts: as a bar it would flatten them.
 - **Colour.** Bars of one series have one colour; the label says which bar is which. The line chart's two series use `--chart-series-1` and `--chart-series-2` (`_tokens.scss`), with their own values for the dark theme. Both pairs were checked with the skill's palette validator against the surface colour: far apart for colour-blind readers too, and at least 3:1 on the surface. Text never wears a series colour.
-- **Nothing depends on colour or on hovering.** The line chart has a legend and a table with every number (*Show as a table*); bars print their numbers. The line chart's tooltip follows the pointer to the nearest step, so nobody has to hit a 2px line, and the arrow keys do the same once the chart has the focus.
+- **Nothing depends on colour or on hovering.** The line chart has a legend and a table with every number (*Show as a table*); bars print their numbers. The line chart's tooltip follows the pointer to the nearest step, so nobody has to hit a 2px line; the arrow keys do the same once the chart has the focus, and on a touch screen a tap picks the step under the finger.
 - **One row of filters above the charts** (Reports page) decides the range for everything below it, so all numbers on the page belong together. While another range loads, the old report stays on screen, dimmed.
 
 ### Dark mode

@@ -42,6 +42,7 @@ const overview: ReportOverview = {
     { user: { id: 4, fullName: 'Sue Support' }, active: 0 },
   ],
   unassigned: 2,
+  withoutActivePerson: 0,
 };
 
 /** The dashboard as `user` sees it. The page is given the user as the layout would. */
@@ -149,9 +150,20 @@ describe('HomePage for Support', () => {
     const assigned = card(/^Assigned to me/);
     expect(assigned.getByRole('link', { name: '#5 Server down' })).toBeTruthy();
     expect(assigned.getByText('Urgent')).toBeTruthy();
+    // "Show all" opens the ticket list with the same filter the number was counted with.
     expect(assigned.getByRole('link', { name: 'Show all 7' }).getAttribute('href')).toBe(
-      '/tickets?assignee=me',
+      '/tickets?assignee=me&status=ACTIVE',
     );
+    expect(
+      card(/^Unassigned/)
+        .getByRole('link', { name: 'Show all 2' })
+        .getAttribute('href'),
+    ).toBe('/tickets?assignee=none&status=ACTIVE');
+    expect(
+      card(/^Oldest active tickets/)
+        .getByRole('link', { name: 'Show all 12' })
+        .getAttribute('href'),
+    ).toBe('/tickets?status=ACTIVE&sort=createdAt&order=asc');
     expect(card(/^Unassigned/).getByRole('link', { name: '#8 New laptop' })).toBeTruthy();
     expect(
       card(/^Oldest active tickets/).getByRole('link', { name: '#1 Oldest one' }),
@@ -185,13 +197,14 @@ describe('HomePage for an admin', () => {
       within(screen.getByRole('figure', { name: title }))
         .getAllByRole('listitem')
         .map((row) => row.textContent);
-    expect(rows('Tickets by status')).toEqual([
+    // The closed tickets are a growing total: a line of text, not a bar among the others.
+    expect(rows('Open tickets by status')).toEqual([
       'New4',
       'In progress3',
       'Waiting on requester1',
       'Resolved2',
-      'Closed20',
     ]);
+    expect(screen.getByText('Closed so far: 20')).toBeTruthy();
     // The most urgent first.
     expect(rows('Active tickets by priority')).toEqual(['Urgent1', 'High2', 'Medium4', 'Low1']);
     expect(rows('Active tickets by category')).toEqual(['Hardware5', 'Software3']);
@@ -202,6 +215,31 @@ describe('HomePage for an admin', () => {
     ]);
     // For an admin a person's name opens their profile.
     expect(screen.getByRole('link', { name: 'Sam Support' }).getAttribute('href')).toBe('/users/3');
+  });
+});
+
+describe('HomePage for an admin when something is off', () => {
+  it('names the tickets that are assigned to nobody active, only when there are any', async () => {
+    await renderDashboard(adminUser, {
+      'GET /api/tickets': () => ticketPage([]),
+      'GET /api/reports/overview': () => Response.json({ ...overview, withoutActivePerson: 3 }),
+    });
+
+    const perPerson = within(screen.getByRole('figure', { name: 'Active tickets per person' }));
+    expect(perPerson.getAllByRole('listitem').at(-1)!.textContent).toBe(
+      'Assigned, but to nobody active3',
+    );
+  });
+
+  it('still shows the dashboard when the overview could not be loaded', async () => {
+    await renderDashboard(adminUser, {
+      'GET /api/tickets': () => ticketPage([makeListItem({ id: 5, title: 'Server down' })]),
+      'GET /api/reports/overview': () => apiError(500, 'INTERNAL_ERROR', 'Boom.'),
+    });
+
+    expect(card(/^Assigned to me/).getByRole('link', { name: '#5 Server down' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toMatch(/overview .* could not be loaded/);
+    expect(screen.queryByRole('heading', { name: 'All tickets now' })).toBeNull();
   });
 });
 

@@ -143,7 +143,14 @@ describe('ReportsPage', () => {
     const fetchStub = await stubApiAs(adminUser, {
       ...summary,
       'GET /api/reports/tickets.csv': () =>
-        new Response('Number,Title\r\n1,Printer\r\n', { headers: { 'Content-Type': 'text/csv' } }),
+        new Response('Number,Title\r\n1,Printer\r\n', {
+          headers: {
+            'Content-Type': 'text/csv',
+            // The API names the file; the page saves it under that name.
+            'Content-Disposition':
+              'attachment; filename="stubbi-tickets-2026-10-01-to-2026-10-03.csv"',
+          },
+        }),
     });
     // jsdom can't save files: watch the link the page clicks to hand the file over.
     URL.createObjectURL = vi.fn(() => 'blob:report');

@@ -11,7 +11,8 @@ export const PRESETS = [
   { key: '7d', label: 'Last 7 days', days: 7 },
   { key: '30d', label: 'Last 30 days', days: 30 },
   { key: '90d', label: 'Last 90 days', days: 90 },
-  { key: '12m', label: 'Last 12 months', days: 365 },
+  // Whole months: this month so far and the eleven before it (see presetRange).
+  { key: '12m', label: 'Last 12 months', months: 12 },
 ] as const;
 
 export type PresetKey = (typeof PRESETS)[number]['key'];
@@ -19,11 +20,21 @@ const DEFAULT_PRESET: PresetKey = '30d';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The last `days` days up to and including today (UTC). */
-export function presetRange(days: number, now = new Date()): ReportRange {
+/**
+ * A preset's range, ending today (UTC). A preset in days goes back exactly that many
+ * days. A preset in months starts on the 1st of a month, so the report's time line, which
+ * is then counted per month, begins with a whole month instead of a part of one that
+ * would look like a drop.
+ */
+export function presetRange(key: PresetKey, now = new Date()): ReportRange {
+  const found = PRESETS.find((candidate) => candidate.key === key)!;
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-  return { from: day(today - (days - 1) * ONE_DAY_MS), to: day(today) };
+  const from =
+    'months' in found
+      ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (found.months - 1), 1)
+      : today - (found.days - 1) * ONE_DAY_MS;
+  return { from: day(from), to: day(today) };
 }
 
 export type RangeSelection = {
@@ -53,7 +64,7 @@ export function readSelection(params: URLSearchParams, now = new Date()): RangeS
   const preset =
     PRESETS.find((candidate) => candidate.key === params.get('range')) ??
     PRESETS.find((candidate) => candidate.key === DEFAULT_PRESET)!;
-  return { preset: preset.key, range: presetRange(preset.days, now), problem: null };
+  return { preset: preset.key, range: presetRange(preset.key, now), problem: null };
 }
 
 /** A day (YYYY-MM-DD, UTC) as people write it: "2 Nov 2026", or "2 Nov" without the year. */

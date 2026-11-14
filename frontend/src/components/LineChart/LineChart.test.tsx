@@ -66,7 +66,21 @@ describe('LineChart', () => {
     fireEvent.pointerMove(plot, { clientX: 500 });
     expect(screen.getByRole('status').textContent).toBe('3 Nov 20261 Created4 Resolved');
 
-    fireEvent.pointerLeave(plot);
+    fireEvent.pointerLeave(plot, { pointerType: 'mouse' });
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('on a touch screen a tap picks the step under the finger, and it stays when lifted', () => {
+    const plot = renderChart();
+    plot.getBoundingClientRect = () => ({ left: 100, width: 200 }) as DOMRect;
+
+    // A tap moves no pointer: it goes down, and "leaves" when the finger is lifted.
+    fireEvent.pointerDown(plot, { clientX: 100, pointerType: 'touch' });
+    fireEvent.pointerLeave(plot, { pointerType: 'touch' });
+    expect(screen.getByRole('status').textContent).toMatch(/^1 Nov 2026/);
+
+    // A mouse that leaves takes the numbers with it.
+    fireEvent.pointerLeave(plot, { pointerType: 'mouse' });
     expect(screen.queryByRole('status')).toBeNull();
   });
 

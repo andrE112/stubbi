@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import type { Page, TicketListItem } from '@stubbi/shared';
 import { TicketPriorityBadge } from '../../components/TicketPriorityBadge/TicketPriorityBadge.tsx';
 import { TicketStatusBadge } from '../../components/TicketStatusBadge/TicketStatusBadge.tsx';
-import { formatDateTime, formatTimeAgo } from '../../tickets/format.ts';
+import { formatDateTime, formatTimeAgoInSentence } from '../../tickets/format.ts';
 import styles from './TicketShortList.module.scss';
 
 type TicketShortListProps = {
@@ -53,7 +53,7 @@ export function TicketShortList({
                   <TicketStatusBadge status={ticket.status} />
                   <TicketPriorityBadge priority={ticket.priority} />
                   <time dateTime={moment} title={formatDateTime(moment)}>
-                    {`${time} ${formatTimeAgo(moment)}`}
+                    {`${time} ${formatTimeAgoInSentence(moment)}`}
                   </time>
                 </span>
               </li>

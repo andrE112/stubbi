@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAge, formatHours, formatTimeAgo } from './format.ts';
+import { formatAge, formatHours, formatTimeAgo, formatTimeAgoInSentence } from './format.ts';
 
 describe('formatHours', () => {
   it('reads like people speak: under an hour, hours, then days from two days on', () => {
@@ -35,6 +35,17 @@ describe('formatTimeAgo', () => {
     // Older than a week: the date itself, as the reader's browser writes dates.
     expect(formatTimeAgo('2026-10-01T12:00:00Z', now)).toBe(
       new Date('2026-10-01T12:00:00Z').toLocaleDateString(),
+    );
+  });
+});
+
+describe('formatTimeAgoInSentence', () => {
+  const now = new Date('2026-11-12T12:00:00Z');
+
+  it('reads well after a word like "created": "3 days ago", but "on" a date', () => {
+    expect(formatTimeAgoInSentence('2026-11-09T12:00:00Z', now)).toBe('3 days ago');
+    expect(formatTimeAgoInSentence('2026-10-01T12:00:00Z', now)).toBe(
+      `on ${new Date('2026-10-01T12:00:00Z').toLocaleDateString()}`,
     );
   });
 });

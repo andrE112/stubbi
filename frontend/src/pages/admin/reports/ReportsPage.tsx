@@ -154,6 +154,12 @@ function Report({ report }: { report: ReportSummary }) {
         }))}
       />
 
+      {step !== 'day' && (
+        <p className={styles.hint}>
+          {`The first and the last ${step} can cover fewer days than the others: the range may start or end in the middle of one.`}
+        </p>
+      )}
+
       <div className={styles.charts}>
         <BarList
           title="Created tickets by priority"
