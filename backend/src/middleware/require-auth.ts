@@ -23,6 +23,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     userId: claims.userId,
     role: claims.role,
     mustChangePassword: claims.mustChangePassword,
+    tokenExpiresAt: claims.expiresAt,
   };
   next();
 }

@@ -24,6 +24,8 @@ export type AccessTokenClaims = {
   userId: number;
   role: Role;
   mustChangePassword: boolean;
+  /** When the token stops being valid. The live stream ends then (ADR-009). */
+  expiresAt: Date;
 };
 
 type TokenUser = { id: number; role: Role; mustChangePassword: boolean };
@@ -59,8 +61,15 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenClaim
     const userId = Number(payload.sub);
     if (!Number.isSafeInteger(userId) || userId <= 0) return null;
     if (!isRole(payload.role) || typeof payload.mustChangePassword !== 'boolean') return null;
+    // Every token we sign has an expiry (`exp`, in seconds); one without is not ours.
+    if (typeof payload.exp !== 'number') return null;
 
-    return { userId, role: payload.role, mustChangePassword: payload.mustChangePassword };
+    return {
+      userId,
+      role: payload.role,
+      mustChangePassword: payload.mustChangePassword,
+      expiresAt: new Date(payload.exp * 1000),
+    };
   } catch {
     // Expired, tampered with, wrong issuer: all of them mean "not logged in".
     return null;

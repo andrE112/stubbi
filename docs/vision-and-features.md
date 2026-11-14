@@ -157,8 +157,8 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 | F-11 | Ticket history | Audit trail of every change | Must | 5 | Done |
 | F-12 | Comments & internal notes | Public conversation plus Support-only notes. Comments, descriptions and status-change notes are written in **Markdown**, with a formatting toolbar and a *Write / Preview* switch like on GitHub. Comments are permanent (no editing or deleting). A requester's reply on a *Waiting on Requester* ticket moves it back to *In Progress*. No plain comments on a *Resolved* ticket (the requester confirms or reopens it) and none on a *Closed* one | Must | 6 | Done |
 | F-13 | Attachments | Up to 5 files per comment (chosen, or dragged onto the text box or file picker, several at once), or on the ticket itself (when creating it, or later by whoever may edit its description). At most 10 MB each; images (PNG, JPEG, GIF, WebP), PDF, text/log/CSV, Word, Excel, PowerPoint and ZIP. Files are permanent. Files on internal notes are only for Support and Admin. **Pictures show inside the text:** a picture attached while writing is placed at the cursor and shows there; pictures not placed in the text show below it. Clicking one opens a large viewer with zoom and arrows to the ticket's other pictures. With two or more files, **Download all** saves them as one ZIP | Should | 6 | Done |
-| F-14 | In-app notifications | Notification centre with live updates | Should | 7 | Planned |
-| F-15 | Email notifications | Emails on key ticket events | Should | 7 | Planned |
+| F-14 | In-app notifications | A bell in the header with the number of unread notifications and a panel with the newest ones; a *Notifications* page with all of them. Each opens its ticket and is then read; *Mark all as read*. Who is told about what: see §9 *Notifications*. **Live:** an open ticket, a ticket list and the bell refresh by themselves when something changes ([ADR-009](adr/009-live-updates.md)) | Should | 7 | Done |
+| F-15 | Email notifications | The same news as an email with a link to the ticket (never the text that was written), plus a confirmation to the requester for a new ticket. One switch on the profile page turns emails off; on by default. Sent over SMTP; in development and the demo Mailpit catches them | Should | 7 | Done |
 | F-16 | Dashboards | Role-specific overview pages and KPIs | Should | 8 | Planned |
 | F-17 | Reports & export | Charts over time, CSV export | Could | 8 | Planned |
 | F-18 | SLA (simple) | Deadlines from priority, overdue badges and filter, editable targets | Should | 9 | Planned |
@@ -193,6 +193,7 @@ The UI hides what a user can't do, but **the API is the source of truth** and ch
 | See deactivated categories (to filter older tickets) | ❌ | ✅ | ✅ |
 | Manage accounts, categories, SLA targets | ❌ | ❌ | ✅ |
 | See profile statistics | Own | Own | Own and everyone's (click a name) |
+| Read notifications, mark them as read, switch emails on or off | Own | Own | Own |
 | View reports | ❌ | Own statistics | ✅ |
 
 A user who tries to open a ticket they may not see gets **404 Not Found**, not 403, so they can't tell whether the ticket exists.
@@ -241,6 +242,26 @@ Follow-up decisions (2026-11-04):
   - **Requesters:** their open tickets by status, with *Waiting on you* highlighted and linking to those tickets; tickets raised, how the closed ones ended (same split as above) and how often they reopened a resolved ticket.
   - **Who was on a ticket** when it was resolved or closed is recorded at that moment (its personal assignees and the members of its groups then), because groups are a live link: joining or leaving a group later doesn't change anyone's past numbers. Tickets resolved or closed before this feature use the people on them when it was introduced.
   - **Who sees what:** everyone their own. For an admin, every person's name in the app is a link to that person's profile with their numbers (`/users/:id`): the Users list, a ticket's requester, *created by* and assignees (also group members), comment authors, the history, file uploaders and group members. Support and requesters see names as plain text.
+- **Notifications** (F-14, F-15, 2026-11-12):
+  - **Who is told about what.** "Everyone on the ticket" means the requester and everyone assigned, personally or through a group (its members at that moment).
+
+    | What happened | Who is told | Email |
+    |---|---|---|
+    | A new ticket | Every active Support user (nobody is assigned yet). Admins are not | No email to the team. The requester gets one that confirms the ticket arrived |
+    | Support creates a ticket for someone | That person, and the other Support users | To that person |
+    | People or groups are assigned | The people added, and the current members of an added group. Being taken off is not announced | ✅ |
+    | A public reply | Everyone on the ticket | ✅ |
+    | An internal note | Everyone assigned. Never the requester | ✅ |
+    | The status changes (also resolved, closed, reopened) | Everyone on the ticket. The requester's sentence says what they should do ("needs your answer", "please confirm the solution") | ✅ |
+    | A ticket is closed automatically after 7 days | Everyone on the ticket, with no person named | ✅ |
+    | An @-mention | The people it stands for (below) | ✅ |
+
+  - **Never the person who did it,** only active accounts, and nobody who may not open the ticket: someone who was assigned as Support and has since become a requester stays on the ticket's list, but hears nothing more about it.
+  - **One notification per person per event.** Someone who is on the ticket *and* mentioned gets the mention, as the more specific news. A requester's answer that puts a waiting ticket back to *In progress* is told as the reply it is, not as a status change as well.
+  - **Mentions** are read from the mention's address (the ID), never from the name in the text, which anyone can type. A person is only told if they take part in the ticket (the requester, everyone assigned, everyone who has written on it); a group mention reaches the group's current members, if the group is active; `@all` reaches everyone taking part, `@Support` and `@Admin` those of them with that role. Whoever may not read the text is never told: in an internal note that is everyone who is not Support or Admin.
+  - **The bell** shows the newest 8; the *Notifications* page all of them, 20 per page. Opening one goes to its ticket and marks it as read. Notifications are kept; a deleted ticket takes its notifications with it.
+  - **Live updates.** While the app is open, the server tells it when a ticket the person may see has changed, or when they were notified; the page then loads its data again. So a reply appears on an open ticket, a new ticket in the list and a new number on the bell, without reloading. Only the ticket's number travels this way, never its content. A tab in the background catches up when it is shown again. What someone is typing stays as it is, with one exception: if the change takes away their right to comment (the ticket was resolved or closed in that moment), the comment form goes, as it would after reloading the page.
+  - **Emails** say what happened and link to the ticket. They never contain the comment itself, so nothing confidential travels by email and everyone reads it in Stubbi, behind the permission checks. One switch on the profile page (*Email me when something happens on my tickets*), on for new accounts; the bell stays on either way. A failed email is logged and never fails the action that caused it.
 - **Groups** (2026-11-05): admins manage groups of Support/Admin users (name, active, members). Support asks to join on the *Groups* page; members of the group or an admin accept or decline; the person asking can withdraw; members can add people directly and leave. Only open requests are kept. Assigning a ticket to a group is a **live link**: whoever is in the group now counts as an assignee, so joining or leaving a group changes who works on its tickets; the ticket shows the group with its current members. Once work has started, a ticket keeps at least one person or group. A deactivated group stays on its tickets but can't be assigned, mentioned or joined; deactivating it drops its open requests. Someone whose role becomes Requester leaves all groups. Changes to members are written to the audit log.
 - **Group and role mentions:** typing `@` also offers every active group, `@all` (everyone taking part in the ticket), `@Support` and `@Admin` (everyone taking part with that role). Requesters may use them too. In an internal note the requester is never meant. Step 7 will notify the people behind a mention.
 - **Drag and drop:** several files can be dropped at once onto the text box or a file picker. New files are added to the ones already chosen, and each can be removed again.

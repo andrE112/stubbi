@@ -32,6 +32,13 @@ const envSchema = z.object({
   // The folder uploaded files are stored in (F-13). A relative path is taken from the folder
   // the backend is started in, so the default ends up as backend/uploads.
   UPLOAD_DIR: z.string().min(1, 'UPLOAD_DIR must not be empty.').default('uploads'),
+  // Where notification emails are handed over (F-15). In development and the demo that is
+  // Mailpit, which shows every email in a web page instead of delivering it. Without
+  // SMTP_HOST no emails are sent at all, and everything else works as usual.
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().max(65535).default(1025),
+  // The sender shown in the email, e.g. "Stubbi <stubbi@example.com>".
+  MAIL_FROM: z.string().min(1, 'MAIL_FROM must not be empty.').default('Stubbi <stubbi@localhost>'),
 });
 
 function loadConfig() {
@@ -57,6 +64,10 @@ function loadConfig() {
     // path.resolve turns a relative folder into a full path, so it never depends on
     // which folder a later piece of code happens to run in.
     uploadDir: path.resolve(result.data.UPLOAD_DIR),
+    // An empty SMTP_HOST= line in .env counts as "not set".
+    smtpHost: result.data.SMTP_HOST || undefined,
+    smtpPort: result.data.SMTP_PORT,
+    mailFrom: result.data.MAIL_FROM,
   };
 }
 

@@ -1,10 +1,17 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { RequesterStats, StaffStats } from '@stubbi/shared';
-import { adminUser, requesterUser, resetApiStub, stubApiAs } from '../../test/stubApi.ts';
+import {
+  adminUser,
+  bodyOf,
+  callsTo,
+  requesterUser,
+  resetApiStub,
+  stubApiAs,
+} from '../../test/stubApi.ts';
 import { UserProfilePage, userProfileLoader } from '../users/UserProfilePage.tsx';
-import { ProfilePage, profileLoader } from './ProfilePage.tsx';
+import { ProfilePage, profileAction, profileLoader } from './ProfilePage.tsx';
 
 afterEach(async () => {
   cleanup();
@@ -54,13 +61,21 @@ const samStats: StaffStats = {
 function renderAt(path: string) {
   const router = createMemoryRouter(
     [
-      { path: '/profile', element: <ProfilePage />, loader: profileLoader },
+      { path: '/profile', element: <ProfilePage />, loader: profileLoader, action: profileAction },
       { path: '/users/:id', element: <UserProfilePage />, loader: userProfileLoader },
       { path: '/forbidden', element: <p>Forbidden page</p> },
     ],
     { initialEntries: [path] },
   );
   render(<RouterProvider router={router} />);
+}
+
+/** Rita's own profile: her statistics and her email switch (on unless said otherwise). */
+function ritasEndpoints(emailNotifications = true) {
+  return {
+    'GET /api/users/2/stats': () => Response.json(ritaStats),
+    'GET /api/notifications/preferences': () => Response.json({ emailNotifications }),
+  };
 }
 
 /** A stat tile's value, found by its label. */
@@ -70,7 +85,7 @@ function tile(label: string) {
 
 describe('ProfilePage', () => {
   it('shows the name, email and role, and links to the change-password page', async () => {
-    await stubApiAs(requesterUser, { 'GET /api/users/2/stats': () => Response.json(ritaStats) });
+    await stubApiAs(requesterUser, ritasEndpoints());
     renderAt('/profile');
 
     expect(await screen.findByText('Rita Requester')).toBeTruthy();
@@ -81,7 +96,7 @@ describe('ProfilePage', () => {
   });
 
   it("shows a requester's own numbers, with what waits for them linking to the list", async () => {
-    await stubApiAs(requesterUser, { 'GET /api/users/2/stats': () => Response.json(ritaStats) });
+    await stubApiAs(requesterUser, ritasEndpoints());
     renderAt('/profile');
 
     await screen.findByRole('heading', { name: 'Statistics' });
@@ -96,17 +111,62 @@ describe('ProfilePage', () => {
   });
 });
 
-describe('ProfilePage when the statistics fail', () => {
-  it('still shows the account and the password link, with a note instead of the numbers', async () => {
+describe('ProfilePage email switch', () => {
+  it('shows the saved setting and saves a change as soon as it is clicked', async () => {
+    const fetchStub = await stubApiAs(requesterUser, {
+      ...ritasEndpoints(true),
+      'PUT /api/notifications/preferences': ({ init }) => Response.json(bodyOf(init)),
+    });
+    renderAt('/profile');
+
+    const box = await screen.findByRole<HTMLInputElement>('checkbox', {
+      name: 'Email me when something happens on my tickets',
+    });
+    expect(box.checked).toBe(true);
+
+    fireEvent.click(box);
+
+    await waitFor(() =>
+      expect(callsTo(fetchStub, 'PUT', '/api/notifications/preferences')).toHaveLength(1),
+    );
+    const [, init] = callsTo(fetchStub, 'PUT', '/api/notifications/preferences')[0]!;
+    expect(bodyOf(init)).toEqual({ emailNotifications: false });
+  });
+
+  it('says so when the change could not be saved', async () => {
     await stubApiAs(requesterUser, {
-      'GET /api/users/2/stats': () =>
-        Response.json({ error: { code: 'INTERNAL', message: 'Boom.' } }, { status: 500 }),
+      ...ritasEndpoints(false),
+      'PUT /api/notifications/preferences': () =>
+        Response.json({ error: { code: 'INTERNAL_ERROR', message: 'Boom.' } }, { status: 500 }),
+    });
+    renderAt('/profile');
+
+    fireEvent.click(await screen.findByRole('checkbox'));
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/could not be saved/);
+    // Back to the saved value.
+    expect(screen.getByRole<HTMLInputElement>('checkbox').checked).toBe(false);
+  });
+});
+
+describe('ProfilePage when a part fails to load', () => {
+  it('still shows the account and the password link, with notes instead', async () => {
+    const failing = () =>
+      Response.json({ error: { code: 'INTERNAL_ERROR', message: 'Boom.' } }, { status: 500 });
+    await stubApiAs(requesterUser, {
+      'GET /api/users/2/stats': failing,
+      'GET /api/notifications/preferences': failing,
     });
     renderAt('/profile');
 
     expect(await screen.findByText('Rita Requester')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Change your password' })).toBeTruthy();
-    expect(screen.getByRole('status').textContent).toMatch(/could not be loaded/);
+    const notes = screen.getAllByRole('status').map((note) => note.textContent);
+    expect(notes).toEqual([
+      expect.stringMatching(/email setting could not be loaded/),
+      expect.stringMatching(/statistics could not be loaded/),
+    ]);
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 });
 

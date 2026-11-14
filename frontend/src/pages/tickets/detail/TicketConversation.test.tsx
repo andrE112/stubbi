@@ -682,7 +682,8 @@ describe('pictures', () => {
     const placed = await within(activity).findByRole('button', { name: 'Open error screen.png' });
     // Placed inside the comment's text, between its two paragraphs.
     expect(placed.closest('p')?.previousElementSibling?.textContent).toBe('Here is the screen:');
-    expect(within(placed).getByRole('img')).toBeTruthy();
+    // The picture itself arrives a moment after its button (it is downloaded first).
+    expect(await within(placed).findByRole('img')).toBeTruthy();
     // Not placed: below the text.
     const below = within(activity).getByRole('list', { name: 'Pictures' });
     expect(within(below).getByRole('button', { name: 'Open cable.jpg' })).toBeTruthy();

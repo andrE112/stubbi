@@ -5,6 +5,7 @@ import { config } from './config.ts';
 import { prisma } from './db.ts';
 import { logger } from './lib/logger.ts';
 import { deleteExpiredRefreshTokens } from './lib/tokens.ts';
+import { closeAllStreams } from './modules/notifications/notifications.stream.ts';
 import { closeStaleResolvedTickets } from './modules/tickets/tickets.service.ts';
 
 const server = createApp().listen(config.port, () => {
@@ -49,6 +50,8 @@ autoCloseTimer.unref();
 // is left half-finished when Docker or the terminal stops the process.
 function shutdown(signal: string) {
   logger.info(`Received ${signal}, shutting down`);
+  // The live streams stay open by design; end them, or the server would never finish closing.
+  closeAllStreams();
   server.close(() => {
     prisma
       .$disconnect()

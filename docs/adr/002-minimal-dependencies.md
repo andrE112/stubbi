@@ -35,7 +35,7 @@
 | HTTP requests in the browser | `fetch` |
 | Reading `.env` files | Node.js `--env-file` |
 | Password hashing, random tokens | `node:crypto` |
-| Live updates | Server-Sent Events: `EventSource` in the browser, a plain Express response on the server |
+| Live updates | Server-Sent Events: a plain Express response on the server, read with `fetch` in the browser ([ADR-009](009-live-updates.md); first planned with `EventSource`, which can't send the login token) |
 | Modals | HTML `<dialog>` element |
 | Date formatting | `Intl.DateTimeFormat` / `Intl.RelativeTimeFormat` |
 | Global client state | React context |

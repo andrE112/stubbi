@@ -8,6 +8,7 @@ export * from './groups.ts';
 export * from './health.ts';
 export * from './ids.ts';
 export * from './mentions.ts';
+export * from './notifications.ts';
 export * from './pagination.ts';
 export * from './sorting.ts';
 export * from './stats.ts';

@@ -1,10 +1,12 @@
 import { NavLink, Outlet, useLoaderData, useNavigate } from 'react-router';
-import type { rootLoader } from '../router.tsx';
+import type { rootLoader, RootLoaderData } from '../router.tsx';
 import { logout } from '../api/auth.ts';
 import { AuthProvider, useAuth } from '../auth/AuthContext.tsx';
 import { AppIcon } from '../components/AppIcon/AppIcon.tsx';
 import { Button } from '../components/Button/Button.tsx';
+import { NotificationBell } from '../components/NotificationBell/NotificationBell.tsx';
 import { ThemeSwitch } from '../components/ThemeSwitch/ThemeSwitch.tsx';
+import { useLiveUpdates } from './useLiveUpdates.ts';
 import styles from './AppLayout.module.scss';
 
 // The app shell every page renders inside: a skip link for keyboard and
@@ -15,11 +17,11 @@ import styles from './AppLayout.module.scss';
 // seeded with the root loader's result, so every page below can read the current
 // user with useAuth() instead of looking up route loader data by id.
 export function AppLayout() {
-  const { user } = useLoaderData<typeof rootLoader>();
+  const { user, notifications } = useLoaderData<typeof rootLoader>();
 
   return (
     <AuthProvider initialUser={user}>
-      <AppShell />
+      <AppShell notifications={notifications} />
     </AuthProvider>
   );
 }
@@ -32,9 +34,12 @@ function linkClassName({ isActive }: { isActive: boolean }): string {
 // Split out from AppLayout because a component can't read the context value it
 // creates itself with <AuthProvider>: only components below it in the tree can,
 // which is what this one is.
-function AppShell() {
+function AppShell({ notifications }: Pick<RootLoaderData, 'notifications'>) {
   const { user, clearUser } = useAuth();
   const navigate = useNavigate();
+  // Whoever can use the app gets live updates: pages and the bell refresh by themselves.
+  const canUseApp = user !== null && !user.mustChangePassword;
+  useLiveUpdates(canUseApp ? user.id : null);
 
   async function handleLogout() {
     // Clear the local state and navigate away even if the request itself fails
@@ -100,6 +105,9 @@ function AppShell() {
         <div className={styles.headerEnd}>
           {/* Shown to everyone, also on the login page: the theme isn't tied to an account. */}
           <ThemeSwitch />
+          {/* The bell is for whoever is logged in; not while a temporary password must be
+              replaced, when nothing else in the app can be used either. */}
+          {canUseApp && <NotificationBell notifications={notifications} />}
           {user && (
             <div className={styles.account}>
               <span className={styles.accountInfo}>

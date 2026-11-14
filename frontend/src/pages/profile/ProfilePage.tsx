@@ -1,23 +1,46 @@
-import { Link, useLoaderData } from 'react-router';
-import type { LoaderFunctionArgs } from 'react-router';
+import { useState } from 'react';
+import { Link, useFetcher, useLoaderData } from 'react-router';
+import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
+import { getNotificationPreferences, setNotificationPreferences } from '../../api/notifications.ts';
 import { getUserStats } from '../../api/stats.ts';
 import { requireUser } from '../../auth/guards.ts';
 import { ROLE_LABELS } from '../../auth/roles.ts';
+import { FormError } from '../../components/FormError/FormError.tsx';
 import { UserStatsView } from './UserStats.tsx';
 import styles from './ProfilePage.module.scss';
 
 // Every role may open its own profile, so the guard only checks for a login. The page
-// shows the account and the person's statistics (F-22).
+// shows the account, the email switch (F-15) and the person's statistics (F-22).
 export async function profileLoader({ request }: LoaderFunctionArgs) {
   const user = await requireUser(request);
-  // If the numbers can't be loaded, the rest of the page (and "Change your password")
-  // still works: the statistics are left out with a short note instead.
-  const stats = await getUserStats(user.id).catch(() => null);
-  return { user, stats };
+  // If the numbers or the email setting can't be loaded, the rest of the page (and
+  // "Change your password") still works: that part is left out with a short note instead.
+  // Both requests at once: neither needs the other's answer.
+  const [stats, preferences] = await Promise.all([
+    getUserStats(user.id).catch(() => null),
+    getNotificationPreferences().catch(() => null),
+  ]);
+  return { user, stats, preferences };
+}
+
+/** What the action hands back to the email switch. */
+export type ProfileActionResult = { ok: boolean };
+
+/** Saves the email switch: the form sends `emailNotifications` as "true" or "false". */
+export async function profileAction({ request }: ActionFunctionArgs): Promise<ProfileActionResult> {
+  const formData = await request.formData();
+  try {
+    await setNotificationPreferences({
+      emailNotifications: formData.get('emailNotifications') === 'true',
+    });
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
 }
 
 export function ProfilePage() {
-  const { user, stats } = useLoaderData<typeof profileLoader>();
+  const { user, stats, preferences } = useLoaderData<typeof profileLoader>();
 
   return (
     <div className={styles.page}>
@@ -38,11 +61,56 @@ export function ProfilePage() {
         <Link to="/change-password">Change your password</Link>
       </p>
 
+      <section aria-labelledby="notifications-heading" className={styles.section}>
+        <h2 id="notifications-heading">Notifications</h2>
+        {preferences ? (
+          <EmailSwitch emailNotifications={preferences.emailNotifications} />
+        ) : (
+          <p role="status">Your email setting could not be loaded. Reload the page to try again.</p>
+        )}
+      </section>
+
       {stats ? (
         <UserStatsView stats={stats} own />
       ) : (
         <p role="status">Your statistics could not be loaded. Reload the page to try again.</p>
       )}
     </div>
+  );
+}
+
+/**
+ * The switch for notification emails (F-15). It saves as soon as it is clicked: a fetcher
+ * sends the new value to the page's action without leaving the page.
+ */
+function EmailSwitch({ emailNotifications }: { emailNotifications: boolean }) {
+  const fetcher = useFetcher<typeof profileAction>();
+  // What the box shows. It changes the moment it is clicked, without waiting for the
+  // server, so the click feels instant (an "optimistic" update).
+  const [checked, setChecked] = useState(emailNotifications);
+  const failed = fetcher.state === 'idle' && fetcher.data?.ok === false;
+
+  return (
+    <>
+      <label className={styles.switch}>
+        <input
+          type="checkbox"
+          // If saving failed, the box goes back to what is really saved.
+          checked={failed ? emailNotifications : checked}
+          onChange={(event) => {
+            setChecked(event.target.checked);
+            void fetcher.submit(
+              { emailNotifications: String(event.target.checked) },
+              { method: 'post' },
+            );
+          }}
+        />
+        Email me when something happens on my tickets
+      </label>
+      <p className={styles.hint}>
+        The bell at the top always shows your notifications, with or without emails.
+      </p>
+      {failed && <FormError>Your email setting could not be saved. Try again.</FormError>}
+    </>
   );
 }
