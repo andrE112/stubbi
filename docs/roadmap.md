@@ -249,6 +249,8 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 **Agents & skills:** the `dataviz` skill for chart design; `/code-review`.
 **Done when:** each role lands on a dashboard with correct, tested figures.
 
+**How it went:** the author decided four points first: the home page becomes the dashboard, admins get a separate *Reports* page, the range is chosen with presets or two dates, and the CSV export holds the range's tickets. The dashboards of requesters and Support needed no new endpoint: they are ticket lists with a filter. The charts follow the `dataviz` skill (a bar list with printed numbers, a line chart with legend, tooltip and table; the two line colours were checked with its palette validator in both themes). 744 unit, component and integration tests and 24 end-to-end tests; the new ones walk each role onto its dashboard and export a CSV whose ticket title has a comma and quotes. `/code-review` found 9 issues, all fixed: "Show all 7" opened a list with more than 7 tickets (the ticket list got an *Active* status choice), a failing overview broke the whole landing page, the ever-growing closed total flattened the other status bars, "the last 12 months" began with half a month, a tap on the line chart showed the wrong day, and tickets assigned only to deactivated accounts showed up nowhere. `/security-review` found nothing; the export already defused text a spreadsheet would run as a formula. Along the way the success badge's green was darkened slightly to reach 4.5:1 on its tint.
+
 ---
 
 ## Step 9 — SLA & advanced features
