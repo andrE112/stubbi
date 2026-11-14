@@ -38,6 +38,8 @@ describe('toCsv', () => {
         [2, null],
       ],
     );
-    expect(csv).toBe('﻿Number,Title\r\n1,"Printer, floor 2"\r\n2,\r\n');
+    // The file starts with the UTF-8 mark, an invisible character written here by its number.
+    const mark = String.fromCharCode(0xfeff);
+    expect(csv).toBe(`${mark}Number,Title\r\n1,"Printer, floor 2"\r\n2,\r\n`);
   });
 });
