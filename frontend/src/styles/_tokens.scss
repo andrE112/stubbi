@@ -32,7 +32,8 @@
   // Status colours. Each pair is a dark, saturated foreground used as text
   // on a light tint background, chosen to keep at least 4.5:1 contrast
   // against white (WCAG AA for normal text).
-  --color-success: #1a7f37;
+  // Dark enough for 4.5:1 on its own tint too (a badge), not only on white.
+  --color-success: #187a34;
   --color-success-bg: #e6f4ea;
   --color-warning: #8a5300;
   --color-warning-bg: #fdf0d5;
