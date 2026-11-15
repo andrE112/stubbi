@@ -150,6 +150,9 @@ export const TICKET_SORT = defineSort(
     'assignees',
     'createdAt',
     'updatedAt',
+    // How well a ticket matches the search text: only with `q`, best first. The ticket
+    // list asks for it when something is searched and no column was chosen.
+    'relevance',
   ],
   { sort: 'createdAt', order: 'desc' },
 );

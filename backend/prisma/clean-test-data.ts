@@ -1,7 +1,8 @@
 // Removes the rows the end-to-end tests create, so the development database keeps
 // only the demo data (run automatically after `npm run test:e2e`).
 // Those tests make accounts like `e2e-1762...@stubbi.local`, categories called
-// "E2E category ...", groups called "E2E group ..." and tickets called "E2E ticket ...",
+// "E2E category ...", groups called "E2E group ...", tickets called "E2E ticket ..." and
+// articles called "E2E article ...",
 // because each run needs names nobody has used before. The files they uploaded are deleted
 // from UPLOAD_DIR too.
 import { prisma } from '../src/db.ts';
@@ -36,6 +37,19 @@ async function main() {
   await prisma.comment.deleteMany({ where: { author: testUser } });
   await prisma.attachment.deleteMany({ where: { uploadedBy: testUser } });
 
+  // Articles: the test ones, and any a test account wrote or edited (an article keeps its
+  // author and its category from being deleted).
+  const { count: articles } = await prisma.article.deleteMany({
+    where: {
+      OR: [
+        { title: { startsWith: 'E2E article ' } },
+        { createdBy: testUser },
+        { updatedBy: testUser },
+        { category: { name: { startsWith: 'E2E category ' } } },
+      ],
+    },
+  });
+
   // A group can't be deleted while a ticket is still assigned to it (onDelete: Restrict), so
   // first unassign the test groups from any ticket that is left. Their members and join
   // requests are deleted together with the group (onDelete: Cascade).
@@ -51,7 +65,7 @@ async function main() {
 
   console.log(
     `removed ${tickets} test ticket(s), ${users} test user(s), ${categories} test category(ies), ` +
-      `${groups} test group(s) and ${files.length} uploaded file(s)`,
+      `${groups} test group(s), ${articles} test article(s) and ${files.length} uploaded file(s)`,
   );
 }
 

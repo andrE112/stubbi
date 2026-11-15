@@ -32,6 +32,7 @@ import { recordAudit } from '../../lib/audit.ts';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../lib/errors.ts';
 import { publish } from '../../lib/events.ts';
 import { overdueWhere, targetFor } from '../sla/sla.service.ts';
+import { searchTickets } from './ticket-search.ts';
 import { escapeLikePattern } from '../../lib/search.ts';
 import { deleteStoredFiles, storeFiles } from '../../lib/uploads.ts';
 import type { CheckedFile, StoredFile } from '../../lib/uploads.ts';
@@ -329,18 +330,30 @@ export async function listTickets(
     conditions.push({ createdAt: { lt: new Date(dayAfter) } });
   }
 
+  // How well each ticket matches the search, for the "relevance" sort.
+  let ranks: Map<number, number> | null = null;
   if (q) {
-    // "42" or "#42" finds ticket 42 and still searches the titles ("Error #42 on login").
-    const titleMatch = { title: { contains: escapeLikePattern(q), mode: 'insensitive' as const } };
+    // A ticket is found when any of these matches:
+    //   - full-text: all the words appear in its title, description or comments (internal
+    //     notes only for Support and Admin), also as the start of a longer word;
+    //   - the title contains the text as it was typed (finds "E-41" or a part of a word);
+    //   - "42" or "#42" is the ticket's number.
+    const found: Prisma.TicketWhereInput[] = [
+      { title: { contains: escapeLikePattern(q), mode: 'insensitive' } },
+    ];
+    ranks = await searchTickets(q, isStaff(actor.role));
+    if (ranks) found.push({ id: { in: [...ranks.keys()] } });
     const number = Number(q.replace('#', ''));
-    conditions.push(
-      /^#?\d+$/.test(q) && number <= MAX_ID ? { OR: [{ id: number }, titleMatch] } : titleMatch,
-    );
+    if (/^#?\d+$/.test(q) && number <= MAX_ID) found.push({ id: number });
+    conditions.push({ OR: found });
   }
 
   const where: Prisma.TicketWhereInput = { AND: conditions };
   if (query.sort === 'assignees') {
     return listByAssignees(where, query.order, page, pageSize, actor, now);
+  }
+  if (query.sort === 'relevance' && ranks) {
+    return listByRelevance(where, ranks, page, pageSize, actor, now);
   }
 
   // The id breaks ties, so tickets with the same value never jump between pages.
@@ -372,6 +385,9 @@ function ticketOrder(
   order: 'asc' | 'desc',
 ): Prisma.TicketOrderByWithRelationInput {
   switch (sort) {
+    // Without search words there is nothing to be relevant to: newest first, as usual.
+    case 'relevance':
+      return { createdAt: 'desc' };
     case 'category':
       return { category: { name: order } };
     case 'requester':
@@ -433,7 +449,44 @@ async function listByAssignees(
     return (byName || a.id - b.id) * direction;
   });
 
-  const pageIds = rows.slice((page - 1) * pageSize, page * pageSize).map((row) => row.id);
+  return loadPage(
+    rows.map((row) => row.id),
+    page,
+    pageSize,
+    actor,
+    now,
+  );
+}
+
+/**
+ * The search results sorted by how well they match, best first; equally good matches
+ * newest first. Tickets found only by their number or a part of their title have no rank
+ * and come after the full-text matches. Sorted here, like the Assignees column, since the
+ * rank comes from a separate query.
+ */
+async function listByRelevance(
+  where: Prisma.TicketWhereInput,
+  ranks: Map<number, number>,
+  page: number,
+  pageSize: number,
+  actor: Actor,
+  now: Date,
+): Promise<Page<TicketListItem>> {
+  const rows = await prisma.ticket.findMany({ where, select: { id: true } });
+  const rankOf = (id: number) => ranks.get(id) ?? 0;
+  const ids = rows.map((row) => row.id).sort((a, b) => rankOf(b) - rankOf(a) || b - a);
+  return loadPage(ids, page, pageSize, actor, now);
+}
+
+/** One page of these ticket ids, already in their order, loaded in full. */
+async function loadPage(
+  ids: number[],
+  page: number,
+  pageSize: number,
+  actor: Actor,
+  now: Date,
+): Promise<Page<TicketListItem>> {
+  const pageIds = ids.slice((page - 1) * pageSize, page * pageSize);
   const tickets = await prisma.ticket.findMany({
     where: { id: { in: pageIds } },
     include: listInclude,
@@ -445,7 +498,7 @@ async function listByAssignees(
     items: tickets.map((ticket) => toListItem(ticket, actor, now)),
     page,
     pageSize,
-    total: rows.length,
+    total: ids.length,
   };
 }
 

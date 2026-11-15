@@ -56,6 +56,8 @@ model User {
   ticketOutcomes      TicketOutcomeMember[]
   notifications       Notification[]
   causedNotifications Notification[]        @relation("NotificationActor")
+  createdArticles     Article[]             @relation("ArticleCreator")
+  editedArticles      Article[]             @relation("ArticleEditor")
 }
 
 /// One row per issued refresh token (ADR-006). Only the hash of the token is stored,
@@ -91,7 +93,8 @@ model Category {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tickets Ticket[]
+  tickets  Ticket[]
+  articles Article[]
 }
 
 /// A record of what admins changed, so account and settings changes can be traced
@@ -410,4 +413,30 @@ model SlaTarget {
   responseMinutes   Int
   resolutionMinutes Int
   updatedAt         DateTime       @updatedAt
+}
+
+/// A knowledge base article (F-19): help that requesters can read before (or instead of)
+/// opening a ticket, or know-how for the team. Written in Markdown by Support and Admin.
+///
+/// Full-text search uses a GIN index on to_tsvector('english', title || ' ' || body),
+/// created in the migration (Prisma can't describe such an index, and leaves it alone).
+model Article {
+  id          Int      @id @default(autoincrement())
+  title       String
+  body        String
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categoryId  Int
+  /// A draft is only visible to Support and Admin.
+  isPublished Boolean  @default(false)
+  /// Internal articles are only for Support and Admin, like internal notes.
+  isInternal  Boolean  @default(false)
+
+  createdBy   User     @relation("ArticleCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdById Int
+  updatedBy   User     @relation("ArticleEditor", fields: [updatedById], references: [id], onDelete: Restrict)
+  updatedById Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([categoryId])
 }
