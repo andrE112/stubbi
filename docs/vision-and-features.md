@@ -84,6 +84,8 @@ flowchart LR
 | **Notification** | In-app or email message about a relevant change |
 | **SLA target** | Time allowed for the first response and for resolution, per priority (see §6) |
 | **First response** | The first public comment by Support or Admin on a ticket |
+| **Team** | A group that a category sends its new tickets to (F-24). The groups are the teams; there is no separate kind of team |
+| **Queue** | A team's active tickets that no person has taken yet. Taking one (or starting work on it) assigns a person; the team stays on the ticket |
 | **Rating** | The requester's 1 to 5 stars (and an optional comment) for a ticket's solution, given once |
 | **Article** | A help text in the knowledge base, in one ticket category. *Published* or a draft; *public* (requesters can read it) or *internal* (only Support and Admin) |
 
@@ -114,7 +116,7 @@ stateDiagram-v2
 | From | To | Allowed for | Rule |
 |---|---|---|---|
 | — | New | Requester (for themselves), Support, Admin (for any requester) | Ticket created |
-| New | In Progress | Support, Admin (any of them, assigned or not) | If the ticket has no assignee, the user who starts work becomes its assignee. The history always shows who started it |
+| New | In Progress | Support, Admin (any of them, assigned or not) | If no person is assigned (nobody at all, or only a group), the user who starts work becomes its assignee; a group stays. The history always shows who started it |
 | In Progress | Waiting on Requester | Support, Admin | Requires a public comment saying what is needed |
 | Waiting on Requester | In Progress | Requester (automatically, by commenting; from Step 6), Support, Admin | — |
 | In Progress, Waiting on Requester | Resolved | Support, Admin | Requires a public comment describing the solution |
@@ -175,6 +177,7 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 | F-21 | Groups | Admins create groups of Support/Admin users, rename them, activate and deactivate them, and add or remove members. On the *Groups* page Support can ask to join a group; a member of the group or an admin accepts or declines, and the person asking can withdraw. Members can add people directly and leave. A ticket can be assigned to whole groups (a live link: the group's current members count as assignees), and groups can be @-mentioned like people, as can `@all`, `@Support` and `@Admin` | Should | 6 | Done |
 | F-22 | Profile statistics | Numbers on the profile page: for Support and Admin their active tickets, the tickets resolved and closed while they were on them (closed split by how they ended), average time to the first reply and to the solution, replies and notes written, and a weekly chart of closed tickets; for requesters their open tickets (with what waits for them) and how their tickets ended. Everyone sees their own; an admin sees anyone's by clicking their name anywhere in the app | Should | 6 | Done |
 | F-23 | Satisfaction rating | The requester rates a solved ticket once with 1 to 5 stars and an optional comment. Support and Admin see it on the ticket; the *Reports* page shows the average and how many per star; the profile statistics show each Support person's average | Could | 9 | Done |
+| F-24 | Team queues | A category can have a team (one of the groups): its new tickets are assigned to that team automatically. *My teams' queue* in the ticket list shows the active tickets of my teams that no person has taken yet, the most urgent first, with *Take it*. Queue sizes on the *Groups* page and the dashboard | Could | 9 | Done |
 
 ## 8. Permissions matrix
 
@@ -206,6 +209,8 @@ The UI hides what a user can't do, but **the API is the source of truth** and ch
 | Read notifications, mark them as read, switch emails on or off | Own | Own | Own |
 | Dashboard | Own tickets | Own work | Own work and the overview of all tickets |
 | View reports and export tickets as CSV | ❌ | ❌ (own statistics on the profile) | ✅ |
+| Take a ticket (assign oneself while no person is assigned, e.g. from a team's queue) | ❌ | ✅ | ✅ |
+| Give a category a team (where its new tickets go) | ❌ | ❌ | ✅ |
 | Rate the solution (once, 1–5 stars) | Own ticket while *Resolved* or up to 14 days after it was closed as solved | ❌ | ❌ |
 | See a ticket's rating | Own tickets | ✅ | ✅ |
 | Read help articles | Published public ones | All, also drafts and internal ones | All, also drafts and internal ones |
@@ -271,6 +276,14 @@ Follow-up decisions (2026-11-04):
     - The time line counts per day for up to 31 days, per week (from Monday) up to half a year, per month beyond. The first and the last week or month can cover fewer days than the others; the page says so. Days are calendar days in UTC, like the ticket list's date filter.
   - **CSV export:** one row per ticket created in the range, oldest first: number, title, status, priority, category, requester, assignees, groups, and when it was created, first replied to, resolved and closed (UTC), with the close reason. The file opens in Excel and other spreadsheets. Text a spreadsheet would run as a formula (a title starting with `=`, `+`, `-` or `@`) gets a single quote in front, so opening the file can't do anything.
   - **Charts** are our own: bars with every number printed next to them, and a line chart with a legend, a tooltip that follows the pointer (or the arrow keys) and the same numbers as a table. No chart library.
+- **Team queues** (F-24, 2026-11-15):
+  - **The groups are the teams.** No new kind of team: members, requests to join and @-mentions stay as they are, and the menu keeps calling them *Groups*.
+  - **Routing by category.** An admin can give each category a team (*Categories* page). A new ticket in that category is assigned to that team at once; the history shows it as done by the system. A category without a team, or whose team was deactivated or has no members, leaves new tickets unassigned as before (a team nobody is in would hide them: they would be in nobody's queue, and no longer *Unassigned*). Routing happens only when a ticket is created: changing a ticket's category later, or a category's team, doesn't move existing tickets.
+  - **My teams' queue** is a view of the ticket list for Support and Admin: the active tickets (New, In progress, Waiting on requester) assigned to a group I am in that no person has taken yet, the most urgent first and, among equally urgent ones, the one waiting longest. Each row has **Take it**: it assigns me personally, the team stays on the ticket, and the ticket opens. If someone was quicker, the row says who. The ticket page has the same button while no person is assigned.
+  - **Starting work takes the ticket** too: the person who starts work on a ticket that has no person yet becomes its assignee, also when a group is assigned. (Before, only a ticket with nobody at all, no person and no group, got the person starting it.)
+  - **Where the queue shows:** its size on each group's card on the *Groups* page, and a *My teams' queue* tile and short list on the dashboard of Support and Admin.
+  - **Notifications don't change:** a new ticket is still announced to every active Support user, routed or not.
+  - **Support still sees every ticket.** Queues only help to focus; the permission rules are unchanged.
 - **Satisfaction rating** (F-23, 2026-11-15):
   - **1 to 5 stars** ("Very unhappy" to "Very happy") and an optional comment of up to 1,000 characters.
   - **Who and when:** only the ticket's requester, and **once**: a rating can't be changed. It is offered on the ticket page while the ticket is *Resolved* (next to *Confirm solved* and *Reopen*) and after it was closed as solved (confirmed, or closed automatically after 7 days) for 14 more days. A ticket closed as a duplicate, invalid or cancelled had no solution and is never rated. A rating given while *Resolved* stays if the requester reopens the ticket afterwards.
