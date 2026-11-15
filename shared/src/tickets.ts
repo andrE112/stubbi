@@ -3,6 +3,7 @@ import { closeReasonSchema, ticketPrioritySchema, ticketStatusSchema } from './e
 import { attachmentSchema } from './attachments.ts';
 import { idQuerySchema, idSchema, oneOrMany } from './ids.ts';
 import { paginationQuerySchema } from './pagination.ts';
+import { ticketSlaSchema } from './sla.ts';
 import { defineSort, sortQueryFields } from './sorting.ts';
 
 // Request and response shapes for /api/tickets (F-06 to F-11, docs/api-conventions.md).
@@ -168,6 +169,14 @@ export const ticketListQuerySchema = paginationQuerySchema.extend({
   createdTo: z.iso.date().optional(),
   /** Searches the title, or finds a ticket by number ("42" or "#42"). */
   q: z.string().trim().max(TICKET_SEARCH_MAX_LENGTH).optional(),
+  /**
+   * `true` = only tickets past an SLA deadline (F-18): still open and past the response
+   * or the resolution deadline. Support and Admin only; it changes nothing for requesters.
+   */
+  overdue: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => value === 'true'),
   ...sortQueryFields(TICKET_SORT),
 });
 export type TicketListQuery = z.infer<typeof ticketListQuerySchema>;
@@ -213,6 +222,8 @@ export const ticketListItemSchema = z.object({
   groups: z.array(ticketGroupSchema),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** The SLA deadlines and whether they are missed (F-18). Null for requesters. */
+  sla: ticketSlaSchema.nullable(),
 });
 export type TicketListItem = z.infer<typeof ticketListItemSchema>;
 
