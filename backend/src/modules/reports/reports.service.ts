@@ -201,7 +201,7 @@ export function buildSeries(
 export async function getSummary(range: ReportRange, now = new Date()): Promise<ReportSummary> {
   const moments = rangeMoments(range);
 
-  const [created, resolved, closedWithoutSolution] = await Promise.all([
+  const [created, resolved, closedWithoutSolution, rated] = await Promise.all([
     prisma.ticket.findMany({
       where: { createdAt: moments },
       select: {
@@ -221,12 +221,12 @@ export async function getSummary(range: ReportRange, now = new Date()): Promise<
       select: { createdAt: true, resolvedAt: true, resolutionDueAt: true },
     }),
     prisma.ticket.count({ where: { closedAt: moments, closeReason: { not: null } } }),
+    // The ratings given in the range, whenever the ticket was created.
+    prisma.ticket.findMany({
+      where: { ratedAt: moments, rating: { not: null } },
+      select: { rating: true },
+    }),
   ]);
-  // The ratings given in the range, whenever the ticket was created.
-  const rated = await prisma.ticket.findMany({
-    where: { ratedAt: moments, rating: { not: null } },
-    select: { rating: true },
-  });
 
   const createdByPriority = { LOW: 0, MEDIUM: 0, HIGH: 0, URGENT: 0 };
   const perCategory = new Map<number, number>();

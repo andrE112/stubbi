@@ -9,7 +9,13 @@
 //   4. announce what happened on the event bus (lib/events.ts): the notifications module
 //      listens and tells the right people, without this file knowing about it,
 //   5. load the ticket again and return it in full.
-import { AUTO_CLOSE_AFTER_DAYS, MAX_ID, dueDates, slaState } from '@stubbi/shared';
+import {
+  AUTO_CLOSE_AFTER_DAYS,
+  MAX_ID,
+  RATING_WINDOW_DAYS,
+  dueDates,
+  slaState,
+} from '@stubbi/shared';
 import type {
   Attachment,
   ChangeStatusRequest,
@@ -864,7 +870,7 @@ export async function rateTicket(
     throw new ConflictError(
       ticket.ratedAt !== null
         ? 'This ticket has been rated already.'
-        : 'This ticket cannot be rated: only a solved ticket can, until 14 days after it was closed.',
+        : `This ticket cannot be rated: only a solved ticket can, until ${RATING_WINDOW_DAYS} days after it was closed.`,
     );
   }
 
