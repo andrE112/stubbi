@@ -10,14 +10,20 @@ export type DeadlineState =
   | { kind: 'met'; label: 'Met' }
   | { kind: 'missed'; label: 'Missed' }
   | { kind: 'running'; label: string }
+  | { kind: 'ended'; label: 'not counted: closed without it' }
   | { kind: 'none'; label: '' };
 
 // "in 3 hours", "in 2 days": the browser's own wording (Intl.RelativeTimeFormat).
 const relativeTime = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 
-/** How long until a moment in the future, roughly: "in 45 minutes", "in 3 hours", "in 2 days". */
+/**
+ * How long until a moment in the future, roughly: "in 45 minutes", "in 3 hours", "in 2 days",
+ * and "now" once it is here (the page may have been open for a while, or this computer's
+ * clock may be a little ahead of the server's).
+ */
 export function formatTimeUntil(isoDate: string, now = new Date()): string {
-  const minutes = Math.max(0, Math.round((Date.parse(isoDate) - now.getTime()) / 60_000));
+  const minutes = Math.round((Date.parse(isoDate) - now.getTime()) / 60_000);
+  if (minutes <= 0) return 'now';
   if (minutes < 60) return relativeTime.format(minutes, 'minute');
   const hours = Math.round(minutes / 60);
   if (hours < 48) return relativeTime.format(hours, 'hour');
@@ -29,7 +35,9 @@ export function formatTimeUntil(isoDate: string, now = new Date()): string {
  *   - met / missed: the thing it waits for happened (`doneAt`), before or after it;
  *   - overdue: it hasn't happened, and the deadline has passed (the API says so);
  *   - running: it hasn't happened yet, and there is still time ("due in 3 hours");
- *   - none: nothing to show (no deadline, or the ticket was closed without it).
+ *   - ended: the ticket was closed without it (a duplicate never answered, a cancelled
+ *     ticket never resolved): the deadline no longer counts;
+ *   - none: there is no deadline.
  */
 export function deadlineState(
   dueAt: string | null,
@@ -45,7 +53,7 @@ export function deadlineState(
       : { kind: 'missed', label: 'Missed' };
   }
   if (overdue) return { kind: 'overdue', label: 'Overdue' };
-  if (!stillOpen) return { kind: 'none', label: '' };
+  if (!stillOpen) return { kind: 'ended', label: 'not counted: closed without it' };
   return { kind: 'running', label: `due ${formatTimeUntil(dueAt, now)}` };
 }
 

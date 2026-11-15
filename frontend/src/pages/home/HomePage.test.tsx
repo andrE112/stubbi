@@ -231,6 +231,36 @@ describe('HomePage for an admin', () => {
   });
 });
 
+describe('HomePage Overdue tile', () => {
+  it('splits it by deadline for an admin, from the overview', async () => {
+    await renderDashboard(adminUser, {
+      'GET /api/tickets': ({ url }) =>
+        url.searchParams.get('overdue') === 'true'
+          ? ticketPage([makeListItem()], 3)
+          : ticketPage([]),
+      'GET /api/reports/overview': () => Response.json(overview),
+    });
+
+    expect(
+      screen.getByRole('link', {
+        name: '1 past the response deadline, 2 past the resolution deadline',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('is left out when its count could not be loaded, and the rest still shows', async () => {
+    await renderDashboard(supportUser, {
+      'GET /api/tickets': ({ url }) =>
+        url.searchParams.get('overdue') === 'true'
+          ? apiError(500, 'INTERNAL_ERROR', 'Boom.')
+          : ticketPage([makeListItem({ id: 5, title: 'Server down' })]),
+    });
+
+    expect(card(/^Assigned to me/).getByRole('link', { name: '#5 Server down' })).toBeTruthy();
+    expect(screen.queryByText('Overdue', { selector: 'dt' })).toBeNull();
+  });
+});
+
 describe('HomePage for an admin when something is off', () => {
   it('names the tickets that are assigned to nobody active, only when there are any', async () => {
     await renderDashboard(adminUser, {

@@ -554,14 +554,6 @@ export async function updateTicket(
   if (input.priority !== undefined && input.priority !== ticket.priority) {
     priorityChange = { from: ticket.priority, to: input.priority };
     data.priority = input.priority;
-
-    // New SLA deadlines (F-18): still counted from the ticket's creation, with the new
-    // priority's targets, so a ticket that waited long becomes overdue at once when raised.
-    // A deadline that was already met stays as it was: the first response was given, or
-    // the ticket was resolved, in time for the deadline it had then.
-    const deadlines = dueDates(ticket.createdAt, await targetFor(prisma, input.priority));
-    if (ticket.firstRespondedAt === null) data.responseDueAt = deadlines.responseDueAt;
-    if (ticket.resolvedAt === null) data.resolutionDueAt = deadlines.resolutionDueAt;
   }
 
   let categoryChange: { from: CategoryRef; to: CategoryRef } | undefined;
@@ -582,6 +574,24 @@ export async function updateTicket(
     // The condition on the status also makes sure nobody closed the ticket in the meantime.
     const { count } = await tx.ticket.updateMany({ where: { id, status: ticket.status }, data });
     if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
+
+    // New SLA deadlines (F-18): still counted from the ticket's creation, with the new
+    // priority's targets, so a ticket that waited long becomes overdue at once when raised.
+    // A deadline that was already met stays as it was: the first response was given, or
+    // the ticket was resolved, in time for the deadline it had then. This happens after the
+    // update above, which locked the ticket's row: a reply saved at the same moment either
+    // came before (and its firstRespondedAt is seen here) or waits until this is done.
+    if (input.priority !== undefined && priorityChange) {
+      const deadlines = dueDates(ticket.createdAt, await targetFor(tx, input.priority));
+      await tx.ticket.updateMany({
+        where: { id, firstRespondedAt: null },
+        data: { responseDueAt: deadlines.responseDueAt },
+      });
+      await tx.ticket.updateMany({
+        where: { id, resolvedAt: null },
+        data: { resolutionDueAt: deadlines.resolutionDueAt },
+      });
+    }
 
     // One history entry per kind of change.
     if (editedFields.length > 0) {

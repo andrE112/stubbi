@@ -9,6 +9,11 @@ describe('formatTimeUntil', () => {
     expect(formatTimeUntil('2026-11-15T15:00:00Z', now)).toBe('in 3 hours');
     expect(formatTimeUntil('2026-11-17T12:00:00Z', now)).toBe('in 2 days');
   });
+
+  it('says "now" once the moment is here or has passed', () => {
+    expect(formatTimeUntil('2026-11-15T12:00:00Z', now)).toBe('now');
+    expect(formatTimeUntil('2026-11-15T11:50:00Z', now)).toBe('now');
+  });
 });
 
 describe('deadlineState', () => {
@@ -31,9 +36,12 @@ describe('deadlineState', () => {
     });
   });
 
-  it('shows nothing without a deadline, or for a ticket closed without it', () => {
+  it('shows nothing without a deadline, and says so when the ticket was closed without it', () => {
     expect(deadlineState(null, null, false, true, now).kind).toBe('none');
-    expect(deadlineState(due, null, false, false, now).kind).toBe('none');
+    expect(deadlineState(due, null, false, false, now)).toEqual({
+      kind: 'ended',
+      label: 'not counted: closed without it',
+    });
   });
 });
 

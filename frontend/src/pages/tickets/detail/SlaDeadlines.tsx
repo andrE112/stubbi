@@ -11,6 +11,7 @@ const TONES: Record<DeadlineState['kind'], BadgeTone> = {
   missed: 'warning',
   met: 'success',
   running: 'neutral',
+  ended: 'neutral',
   none: 'neutral',
 };
 
@@ -51,6 +52,9 @@ export function SlaDeadlines({ ticket, sla }: { ticket: TicketDetail; sla: Ticke
 
 function State({ state }: { state: DeadlineState }) {
   if (state.kind === 'none') return null;
-  if (state.kind === 'running') return <span className={styles.left}>{`(${state.label})`}</span>;
+  // A deadline still running, or one that no longer counts: a short note, not a badge.
+  if (state.kind === 'running' || state.kind === 'ended') {
+    return <span className={styles.left}>{`(${state.label})`}</span>;
+  }
   return <Badge tone={TONES[state.kind]}>{state.label}</Badge>;
 }

@@ -13,18 +13,23 @@ async function tokenFor(request: APIRequestContext, email: string, password: str
   return ((await response.json()) as { accessToken: string }).accessToken;
 }
 
-const DEFAULTS = [
-  { priority: 'URGENT', responseMinutes: 60, resolutionMinutes: 480 },
-  { priority: 'HIGH', responseMinutes: 240, resolutionMinutes: 1440 },
-  { priority: 'MEDIUM', responseMinutes: 480, resolutionMinutes: 4320 },
-  { priority: 'LOW', responseMinutes: 1440, resolutionMinutes: 7200 },
-];
+// The targets are one setting for the whole app, and these tests run against the
+// development database: note the targets before the test, and put exactly those back.
+let targetsBefore: unknown;
+
+test.beforeEach(async ({ request }) => {
+  const token = await tokenFor(request, ADMIN.email, ADMIN.password);
+  const response = await request.get('/api/sla-targets', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(response.ok()).toBe(true);
+  targetsBefore = await response.json();
+});
 
 test.afterEach(async ({ request }) => {
-  // The targets are one setting for the whole app: put the defaults back.
   const token = await tokenFor(request, ADMIN.email, ADMIN.password);
   await request.put('/api/sla-targets', {
-    data: { targets: DEFAULTS },
+    data: { targets: targetsBefore },
     headers: { Authorization: `Bearer ${token}` },
   });
 });
