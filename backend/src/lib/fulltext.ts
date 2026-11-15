@@ -13,8 +13,15 @@
 const MAX_WORDS = 10;
 
 /**
- * Turns what someone typed into a tsquery text. Each word may be the start of a longer
- * one (`:*`), so "print jam" finds "printer jammed" while still being typed. With `&`
+ * Shorter words must match whole: as the start of a word, "a" or "pc" would match nearly
+ * every text and make the search slow without helping anyone.
+ */
+const MIN_PREFIX_LENGTH = 3;
+
+/**
+ * Turns what someone typed into a tsquery text. Each word of 3 or more characters may be
+ * the start of a longer one (`:*`), so "print jam" finds "printer jammed" while still
+ * being typed; shorter ones must match whole. With `&`
  * every word must appear; with `|` any one is enough. Only letters and digits are kept,
  * so the text can't carry any tsquery syntax of its own (`!`, `|`, `(`, quotes). Null
  * when no word is left.
@@ -27,6 +34,6 @@ export function toPrefixQuery(text: string, join: '&' | '|' = '&'): string | nul
   if (words.length === 0) return null;
   return words
     .slice(0, MAX_WORDS)
-    .map((word) => `${word}:*`)
+    .map((word) => (word.length >= MIN_PREFIX_LENGTH ? `${word}:*` : word))
     .join(` ${join} `);
 }

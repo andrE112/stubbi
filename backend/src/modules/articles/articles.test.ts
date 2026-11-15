@@ -296,7 +296,9 @@ describe('searching articles', () => {
 describe('toPrefixQuery', () => {
   it('keeps the words, each as a possible start, and nothing else', () => {
     expect(toPrefixQuery('Printer, 2nd floor!')).toBe('printer:* & 2nd:* & floor:*');
-    expect(toPrefixQuery("a' | b) & !c:*")).toBe('a:* & b:* & c:*');
+    expect(toPrefixQuery("ab' | cde) & !fgh:*")).toBe('ab & cde:* & fgh:*');
+    // Too short to be a useful start of a word: those must match whole.
+    expect(toPrefixQuery('a pc vpn')).toBe('a & pc & vpn:*');
     expect(toPrefixQuery('Übung café')).toBe('übung:* & café:*');
     expect(toPrefixQuery('  ?! ')).toBeNull();
     // Any of the words, to find the candidates first.

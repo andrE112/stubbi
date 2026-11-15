@@ -12,13 +12,18 @@ import { Prisma } from '../../generated/prisma/client.ts';
 import { prisma } from '../../db.ts';
 import { toPrefixQuery } from '../../lib/fulltext.ts';
 
+/** At most this many full-text matches, the best first: enough for anyone to look through. */
+export const MAX_SEARCH_MATCHES = 1000;
+
 /**
  * The tickets that match `text`, by id, with how well they match (a higher rank is a
  * better match). Null when the text has no word to search for (only signs, say).
  *
  * `withInternalNotes` decides whether internal notes are searched: only for Support and
  * Admin. A requester must not find a ticket by a word that only an internal note contains.
- * Who may see which ticket is still decided by the caller's own conditions.
+ * `requesterId` limits the search to that requester's tickets, so a requester's search
+ * doesn't do the work for everyone's. Who may see which ticket is still decided by the
+ * caller's own conditions; this only keeps the work and the list of ids small.
  *
  * In two steps, so the search indexes do the heavy lifting:
  *   1. candidates: tickets whose own text, or one of whose comments, contains ANY of the
@@ -29,7 +34,7 @@ import { toPrefixQuery } from '../../lib/fulltext.ts';
  */
 export async function searchTickets(
   text: string,
-  withInternalNotes: boolean,
+  { withInternalNotes, requesterId }: { withInternalNotes: boolean; requesterId?: number },
 ): Promise<Map<number, number> | null> {
   const allWords = toPrefixQuery(text, '&');
   const anyWord = toPrefixQuery(text, '|');
@@ -54,11 +59,14 @@ export async function searchTickets(
       JOIN candidates ON candidates."id" = t."id"
       LEFT JOIN "Comment" c
         ON c."ticketId" = t."id" AND (c."isInternal" = false OR ${withInternalNotes})
+      ${requesterId === undefined ? Prisma.empty : Prisma.sql`WHERE t."requesterId" = ${requesterId}`}
       GROUP BY t."id"
     )
     SELECT "id" AS id, ts_rank(document, to_tsquery('english', ${allWords}))::float8 AS rank
     FROM documents
     WHERE document @@ to_tsquery('english', ${allWords})
+    ORDER BY rank DESC, "id" DESC
+    LIMIT ${MAX_SEARCH_MATCHES}
   `);
   return new Map(rows.map((row) => [row.id, row.rank]));
 }

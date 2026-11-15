@@ -341,7 +341,10 @@ export async function listTickets(
     const found: Prisma.TicketWhereInput[] = [
       { title: { contains: escapeLikePattern(q), mode: 'insensitive' } },
     ];
-    ranks = await searchTickets(q, isStaff(actor.role));
+    ranks = await searchTickets(q, {
+      withInternalNotes: isStaff(actor.role),
+      requesterId: isStaff(actor.role) ? undefined : actor.userId,
+    });
     if (ranks) found.push({ id: { in: [...ranks.keys()] } });
     const number = Number(q.replace('#', ''));
     if (/^#?\d+$/.test(q) && number <= MAX_ID) found.push({ id: number });

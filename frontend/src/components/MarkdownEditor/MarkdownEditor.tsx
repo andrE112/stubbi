@@ -576,6 +576,9 @@ export function MarkdownEditor({
           // The cursor moved (arrow keys, a click), and may have left the "@word".
           onSelect={(event) => updateMention(event.currentTarget)}
           onBlur={() => setMention(null)}
+          // Back in the text, the article search closes: the place it saved for the link
+          // could change with what is typed now.
+          onFocus={() => setLinkingAt(null)}
           onKeyDown={handleKeyDown}
           hidden={tab === 'preview'}
           className={styles.textarea}

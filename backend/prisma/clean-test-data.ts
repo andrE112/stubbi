@@ -37,18 +37,29 @@ async function main() {
   await prisma.comment.deleteMany({ where: { author: testUser } });
   await prisma.attachment.deleteMany({ where: { uploadedBy: testUser } });
 
-  // Articles: the test ones, and any a test account wrote or edited (an article keeps its
-  // author and its category from being deleted).
+  // Articles: the test ones, those a test account wrote, and those in a test category (an
+  // article keeps its author and its category from being deleted).
   const { count: articles } = await prisma.article.deleteMany({
     where: {
       OR: [
         { title: { startsWith: 'E2E article ' } },
         { createdBy: testUser },
-        { updatedBy: testUser },
         { category: { name: { startsWith: 'E2E category ' } } },
       ],
     },
   });
+  // Someone else's article that a test account only edited stays; its author becomes its
+  // last editor again, so the test account can go.
+  const edited = await prisma.article.findMany({
+    where: { updatedBy: testUser },
+    select: { id: true, createdById: true },
+  });
+  for (const article of edited) {
+    await prisma.article.update({
+      where: { id: article.id },
+      data: { updatedById: article.createdById },
+    });
+  }
 
   // A group can't be deleted while a ticket is still assigned to it (onDelete: Restrict), so
   // first unassign the test groups from any ticket that is left. Their members and join
