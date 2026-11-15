@@ -258,8 +258,26 @@ describe('TicketsPage', () => {
 
     await screen.findByText('Printer on floor 2 is jammed');
     expect(callsTo(fetchStub, 'GET', '/api/tickets')[0][0]).toBe(
-      `/api/tickets?q=${'a'.repeat(100)}`,
+      `/api/tickets?q=${'a'.repeat(100)}&sort=relevance&order=desc`,
     );
+  });
+
+  it('sorts a search by relevance, unless a column was chosen', async () => {
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    renderTicketsPage('/tickets?q=printer');
+    await screen.findByText('Printer on floor 2 is jammed');
+    const asked = () =>
+      new URL(String(callsTo(fetchStub, 'GET', '/api/tickets').at(-1)![0]), 'http://localhost')
+        .searchParams;
+    expect(asked().get('sort')).toBe('relevance');
+    cleanup();
+
+    renderTicketsPage('/tickets?q=printer&sort=priority&order=desc');
+    await screen.findByText('Printer on floor 2 is jammed');
+    expect(asked().get('sort')).toBe('priority');
   });
 
   it('lets staff filter by a deactivated category, and requesters only by active ones', async () => {

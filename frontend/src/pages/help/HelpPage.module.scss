@@ -1,0 +1,99 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 820px;
+
+  h1 {
+    margin: 0;
+  }
+}
+
+// The title with "Write an article" at the other end of the line.
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.newLink {
+  font-weight: var(--font-weight-medium);
+}
+
+.intro,
+.empty,
+.count {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+// The search field and its button side by side, at the bottom of the field.
+.search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+
+  // The field takes the room that is left.
+  > :first-child {
+    flex: 1 1 16rem;
+  }
+}
+
+.clear {
+  align-self: center;
+  margin-bottom: var(--space-4);
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  transition: opacity 0.15s;
+}
+
+.loading {
+  opacity: 0.5;
+}
+
+.group h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-lg);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+
+  & + & {
+    border-top: 1px solid var(--color-border);
+  }
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--font-weight-medium);
+}
+
+.category,
+.summary {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}

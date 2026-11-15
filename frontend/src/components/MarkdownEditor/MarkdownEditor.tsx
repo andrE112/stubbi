@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import type { DragEvent, KeyboardEvent, ReactNode } from 'react';
 import { cleanFileName } from '@stubbi/shared';
+import { ArticleLinkPicker } from '../../articles/ArticleLinkPicker.tsx';
 import { isPictureFile, pictureToken } from '../../tickets/pictures.ts';
 import { Markdown } from '../Markdown/Markdown.tsx';
 import { applyFormat } from './formatting.ts';
@@ -32,6 +33,11 @@ type MarkdownEditorProps = {
    * the text at the cursor, and the preview shows it (tickets/pictures.ts).
    */
   files?: File[];
+  /**
+   * Shows a book button in the toolbar for linking a help article (F-19). `publicOnly`
+   * offers only articles everyone can read: set it for a public reply.
+   */
+  articleLinks?: { publicOnly: boolean };
 };
 
 // The same empty list every time, for editors without files: a new [] on each render would
@@ -206,9 +212,13 @@ export function MarkdownEditor({
   onAttachClick,
   mentionCandidates = [],
   files = NO_FILES,
+  articleLinks,
 }: MarkdownEditorProps) {
   const [text, setText] = useState(defaultValue);
   const [tab, setTab] = useState<'write' | 'preview'>('write');
+  // Where the cursor was when "Link an article" was opened: the search box takes the
+  // focus, and the link goes back to that place.
+  const [linkingAt, setLinkingAt] = useState<{ start: number; end: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   // Where the selection should be after a toolbar button changed the text. It can only be
@@ -491,6 +501,30 @@ export function MarkdownEditor({
                   {button.icon}
                 </button>
               ))}
+              {articleLinks && (
+                <button
+                  type="button"
+                  aria-label="Link a help article"
+                  title="Link a help article"
+                  aria-expanded={linkingAt !== null}
+                  className={styles.tool}
+                  onClick={() => {
+                    const textarea = textareaRef.current;
+                    if (linkingAt || !textarea) {
+                      setLinkingAt(null);
+                      return;
+                    }
+                    setLinkingAt({ start: textarea.selectionStart, end: textarea.selectionEnd });
+                  }}
+                >
+                  <Icon>
+                    <path
+                      d="M3 2.5h7.5a1.5 1.5 0 0 1 1.5 1.5v9.5H4.5A1.5 1.5 0 0 1 3 12V2.5ZM3 12a1.5 1.5 0 0 1 1.5-1.5H12M6 5.5h3.5"
+                      {...line}
+                    />
+                  </Icon>
+                </button>
+              )}
               {onAttachClick && (
                 <button
                   type="button"
@@ -510,6 +544,21 @@ export function MarkdownEditor({
             </div>
           )}
         </div>
+
+        {articleLinks && linkingAt && tab === 'write' && (
+          <ArticleLinkPicker
+            publicOnly={articleLinks.publicOnly}
+            onPick={(link) => {
+              const { start, end } = linkingAt;
+              setLinkingAt(null);
+              replaceRange(start, end, link, start + link.length, start + link.length);
+            }}
+            onClose={() => {
+              setLinkingAt(null);
+              textareaRef.current?.focus();
+            }}
+          />
+        )}
 
         {/* The textarea stays in the page while the preview shows (only hidden), so the form
             still sends its text. */}

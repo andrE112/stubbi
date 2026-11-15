@@ -179,7 +179,10 @@ export async function ticketsLoader({ request }: LoaderFunctionArgs): Promise<Ti
       createdFrom: filters.createdFrom || undefined,
       createdTo: filters.createdTo || undefined,
       overdue: filters.overdue || undefined,
-      ...sortForApi(readSort(params, TICKET_SORT), TICKET_SORT),
+      // A search is sorted by how well tickets match, unless a column was chosen.
+      ...(filters.q && !params.has('sort')
+        ? { sort: 'relevance' as const, order: 'desc' as const }
+        : sortForApi(readSort(params, TICKET_SORT), TICKET_SORT)),
       page: filters.page,
     }),
     // Staff may filter by a deactivated category too: older tickets keep their category.

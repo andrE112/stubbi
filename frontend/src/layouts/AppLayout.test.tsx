@@ -50,6 +50,7 @@ describe('AppLayout navigation', () => {
       '/admin/categories',
     );
     expect(nav.getByRole('link', { name: 'Reports' }).getAttribute('href')).toBe('/admin/reports');
+    expect(nav.getByRole('link', { name: 'Help' }).getAttribute('href')).toBe('/help');
     expect(nav.getByRole('link', { name: 'Profile' }).getAttribute('href')).toBe('/profile');
   });
 
