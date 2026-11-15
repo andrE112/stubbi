@@ -3,6 +3,7 @@ import type { ActionFunctionArgs } from 'react-router';
 import {
   changeStatusRequestSchema,
   createCommentRequestSchema,
+  rateTicketRequestSchema,
   setAssigneesRequestSchema,
   updateTicketRequestSchema,
 } from '@stubbi/shared';
@@ -13,6 +14,7 @@ import {
   addComment,
   changeTicketStatus,
   deleteTicket,
+  rateTicket,
   setAssignees,
   updateTicket,
   uploadTicketAttachments,
@@ -55,8 +57,8 @@ function files(formData: FormData): File[] {
 
 /**
  * The action of the ticket page. Every button and form on that page posts here, and a
- * hidden `intent` field says which one: 'edit', 'status', 'assign', 'delete', 'comment'
- * or 'attach' (files for the ticket itself).
+ * hidden `intent` field says which one: 'edit', 'status', 'assign', 'rate', 'delete',
+ * 'comment' or 'attach' (files for the ticket itself).
  * (React Router allows only one action per route, hence the switch; usersAction.ts
  * does the same.) The ticket's number comes from the address: /tickets/:id.
  */
@@ -120,6 +122,19 @@ export async function ticketAction({
         });
         if (!parsed.success) return failureFromDetails(zodIssuesToDetails(parsed.error.issues));
         await setAssignees(id, parsed.data);
+        return success;
+      }
+
+      case 'rate': {
+        // No star chosen sends no `rating` field at all.
+        const rating = formData.get('rating');
+        if (rating === null) return failure(null, { rating: 'Choose from 1 to 5 stars.' });
+        const parsed = rateTicketRequestSchema.safeParse({
+          rating: Number(rating),
+          comment: text(formData, 'comment'),
+        });
+        if (!parsed.success) return failureFromDetails(zodIssuesToDetails(parsed.error.issues));
+        await rateTicket(id, parsed.data);
         return success;
       }
 

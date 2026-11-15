@@ -33,6 +33,7 @@ import { TicketFiles } from './TicketFiles.tsx';
 import { TicketPictures, TicketText } from './TicketPictures.tsx';
 import { TicketTimeline } from './TicketTimeline.tsx';
 import { SlaDeadlines } from './SlaDeadlines.tsx';
+import { TicketRating } from './TicketRating.tsx';
 import styles from './TicketDetailPage.module.scss';
 
 type TicketLoaderData = {
@@ -204,6 +205,9 @@ export function TicketDetailPage() {
           </>
         )}
       </dl>
+
+      {/* The satisfaction rating (F-23): the form for the requester, or the rating given. */}
+      <TicketRating ticket={ticket} currentUserId={currentUserId} />
 
       {actions.canAssign && (
         <AssignControl

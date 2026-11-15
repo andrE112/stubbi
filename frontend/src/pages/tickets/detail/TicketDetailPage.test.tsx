@@ -40,6 +40,7 @@ const staffActions: TicketActions = {
   canComment: true,
   canAddInternalNote: true,
   canAttachToTicket: true,
+  canRate: false,
   transitions: [
     { to: 'WAITING_ON_REQUESTER', commentRequired: true, closeReasonRequired: false },
     { to: 'RESOLVED', commentRequired: true, closeReasonRequired: false },

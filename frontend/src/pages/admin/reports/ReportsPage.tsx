@@ -10,6 +10,7 @@ import { Button } from '../../../components/Button/Button.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
 import { LineChart } from '../../../components/LineChart/LineChart.tsx';
 import { StatTile } from '../../../components/StatTile/StatTile.tsx';
+import { Stars } from '../../../components/Stars/Stars.tsx';
 import { TextField } from '../../../components/TextField/TextField.tsx';
 import { formatHours } from '../../../tickets/format.ts';
 import { PRIORITY_LABELS } from '../../../tickets/labels.ts';
@@ -145,6 +146,7 @@ function Report({ report }: { report: ReportSummary }) {
       </div>
 
       <SlaCompliance sla={report.sla} />
+      <Satisfaction satisfaction={report.satisfaction} />
 
       <LineChart
         title={`Tickets created and resolved per ${STEP_HEADINGS[step].toLowerCase()}`}
@@ -212,6 +214,42 @@ function SlaCompliance({ sla }: { sla: ReportSummary['sla'] }) {
           label="Resolved on time"
           value={formatShare(sla.resolution.onTime, resolved)}
           hint={`of the tickets resolved in this range; ${sla.resolution.late} late`}
+        />
+      </div>
+    </section>
+  );
+}
+
+/** The requesters' ratings given in the range (F-23): the average and how many per star. */
+function Satisfaction({ satisfaction }: { satisfaction: ReportSummary['satisfaction'] }) {
+  const { count, average, byStars } = satisfaction;
+  return (
+    <section aria-labelledby="satisfaction-heading" className={styles.section}>
+      <h2 id="satisfaction-heading" className={styles.sectionHeading}>
+        Satisfaction
+      </h2>
+      <div className={styles.charts}>
+        <StatTile
+          label="Average rating"
+          value={
+            average === null ? (
+              '–'
+            ) : (
+              <>
+                <Stars value={average} /> {`${average} of 5`}
+              </>
+            )
+          }
+          hint={`from ${count} ${count === 1 ? 'rating' : 'ratings'} given in this range`}
+        />
+        <BarList
+          title="Ratings by stars"
+          // Five stars on top, like the priorities above.
+          items={[5, 4, 3, 2, 1].map((stars) => ({
+            key: String(stars),
+            label: stars === 1 ? '1 star' : `${stars} stars`,
+            value: byStars[stars - 1]!,
+          }))}
         />
       </div>
     </section>

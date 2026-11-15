@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import type { CloseBreakdown, RequesterStats, StaffStats, UserStats } from '@stubbi/shared';
 import { ColumnChart } from '../../components/ColumnChart/ColumnChart.tsx';
 import { StatTile } from '../../components/StatTile/StatTile.tsx';
+import { Stars } from '../../components/Stars/Stars.tsx';
 import { joinNodes } from '../../components/UserName/joinNodes.tsx';
 import { formatAge, formatHours } from '../../tickets/format.ts';
 import styles from './UserStats.module.scss';
@@ -41,7 +42,7 @@ const ACTIVE_STATUSES = [
 ] as const;
 
 function StaffStatsView({ stats, own }: { stats: StaffStats; own: boolean }) {
-  const { active, resolved, closed, speed, activity } = stats;
+  const { active, resolved, closed, speed, satisfaction, activity } = stats;
 
   return (
     <>
@@ -98,6 +99,27 @@ function StaffStatsView({ stats, own }: { stats: StaffStats; own: boolean }) {
           label="Average time to resolve"
           value={speed.resolutionHours === null ? '–' : formatHours(speed.resolutionHours)}
           hint="from creation to being resolved"
+        />
+      </div>
+
+      <h3>Satisfaction</h3>
+      <div className={styles.tiles}>
+        <StatTile
+          label="Average rating"
+          value={
+            satisfaction.average === null ? (
+              '–'
+            ) : (
+              <>
+                <Stars value={satisfaction.average} /> {`${satisfaction.average} of 5`}
+              </>
+            )
+          }
+          hint={
+            satisfaction.count === 0
+              ? 'no ratings yet for the tickets resolved while on them'
+              : `from ${satisfaction.count} ${satisfaction.count === 1 ? 'rating' : 'ratings'} of the tickets resolved while on them`
+          }
         />
       </div>
 
