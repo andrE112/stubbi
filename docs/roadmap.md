@@ -273,7 +273,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - Canned responses for Support
 - Ticket tags; linking related tickets
 - ~~Full-text search (PostgreSQL `tsvector`)~~: done with the knowledge base (2026-11-15)
-- Satisfaction rating after resolution
+- ~~Satisfaction rating after resolution~~: done (2026-11-15), see below
 - Two-factor authentication (TOTP)
 - Support teams / queues
 
@@ -286,6 +286,14 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [x] *Link a help article* in the comment editor (public replies: public articles only)
 
 **How it went** (2026-11-15): the author chose the six open points: Support and Admin both write, articles can be public or internal, English language rules, suggestions on the New ticket form plus a link in replies, articles grouped by the ticket categories, and the ticket search covering title, description and comments. No new package: PostgreSQL's own full-text search with hand-written GIN expression indexes (checked that Prisma's migrations leave them alone). Built on top of the SLA branch. 821 unit, component and integration tests and 26 end-to-end tests. The end-to-end test showed that suggestions found nothing for a real title, because every word had to be in the article; suggestions now need only some of the words. `/code-review` found 4 issues, all fixed: a search could never be sorted by *Created*, the ticket search did the work for every ticket and returned an unbounded list of IDs (now limited to the requester's own tickets and the 1,000 best matches; words under 3 letters match whole), a link could land in the wrong place if the text changed while the article search was open, and the test clean-up would have deleted real articles a test account had edited. `/security-review` found nothing.
+
+**Chosen: satisfaction rating (F-23)**
+
+- [x] The ticket columns `rating`, `ratingComment`, `ratedAt` and the history type `RATED`; `POST /api/tickets/:id/rating` with the rule in `canRate()`
+- [x] The star form and the given rating on the ticket page; the history entry
+- [x] *Satisfaction* on the *Reports* page, the rating in the CSV export, the average in the profile statistics
+
+**How it went** (2026-11-15): the author chose 1–5 stars, once, offered on a resolved ticket and for 14 days after it was closed as solved, and visible to the team, in the reports and in the profile statistics. No new package: the stars are radio buttons styled as stars, so the keyboard and screen readers work without extra code. The rating lives in three ticket columns rather than a table of its own, since a ticket has at most one; the database also checks the 1 to 5 range. Built on top of the knowledge base branch. 833 unit, component and integration tests and 27 end-to-end tests. The end-to-end test found that the hidden radio button sat right under the star's centre and caught the click; it now sits in the corner. `/code-review` found 3 small issues, all fixed: the ratings query ran after the report's other queries instead of with them, an error message repeated the 14 days instead of using the setting, and the new feature row was out of order. `/security-review` found nothing.
 
 ---
 
