@@ -259,10 +259,10 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 
 **Confirmed: simple SLA (F-18)**
 
-- [ ] `SlaTarget` model seeded with the default targets; admin page to edit them
-- [ ] Calculate `responseDueAt` and `resolutionDueAt` on creation and priority change; record `firstRespondedAt`
-- [ ] *Overdue* badges on lists and detail, plus an *overdue* filter
-- [ ] SLA compliance figures on the admin dashboard
+- [x] `SlaTarget` model seeded with the default targets (by the migration); admin page to edit them
+- [x] Calculate `responseDueAt` and `resolutionDueAt` on creation and priority change; record `firstRespondedAt`
+- [x] *Overdue* badges on lists and detail, plus an *overdue* filter
+- [x] SLA compliance figures: an *Overdue* tile on the dashboard of Support and Admin, and *first response* / *resolved on time* on the *Reports* page
 
 **Candidates** (each needs the author's go-ahead and its own spec and PR):
 

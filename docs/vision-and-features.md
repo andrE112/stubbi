@@ -133,10 +133,16 @@ Each priority has two targets that an admin can edit. The defaults are:
 | Medium | 8 hours | 3 days |
 | Low | 1 day | 5 days |
 
-- When a ticket is created, or its priority changes, Stubbi calculates the **response due** and **resolution due** times from the targets.
-- The clock runs on calendar time, 24/7. There are no business hours and the clock never pauses.
-- Tickets past a deadline show an **Overdue** badge. Support can filter lists by *overdue*.
-- No automatic escalation. Reports show how many tickets met their targets (Step 8/9).
+- When a ticket is created, Stubbi calculates its **response due** and **resolution due** times: the creation time plus the targets of its priority.
+- **A priority change** calculates them again with the new priority's targets, still **counted from the creation**: a ticket that waited two days and is then raised to *Urgent* is overdue at once. A deadline that was already met stays as it was (the first response was given, or the ticket was resolved).
+- **Editing the targets** changes only what later tickets get (and tickets whose priority changes afterwards). Existing tickets keep their deadlines, so past figures never change after the fact.
+- **The first response** is the first public reply by Support or Admin: a comment, or the note written with a status change. Internal notes don't count, nor does starting work without a word, nor a reply by the ticket's own requester (a Support user asking for help themself).
+- The clock runs on calendar time, 24/7. There are no business hours and the clock never pauses, also not while the ticket waits on the requester.
+- **Overdue** means: the ticket is still open (New, In progress or Waiting on requester), and either nobody has responded and the response deadline has passed, or the resolution deadline has passed. A resolved or closed ticket is never overdue: it has met or missed its deadlines already.
+- Overdue tickets show an **Overdue** badge in the lists (the tooltip says which deadline); the ticket page shows both deadlines with *Met*, *Missed*, *Overdue* or the time left. The ticket list has an *Overdue only* filter, and the dashboard of Support and Admin an *Overdue* tile that links to it.
+- **Only Support and Admin see deadlines.** For requesters they are a working tool of the team: the API leaves them out, and the *overdue* filter does nothing for them.
+- Admins edit the targets on the *SLA* page, in hours (quarter hours are the finest step). Each change is written to the audit log.
+- No automatic escalation. The *Reports* page shows how many tickets met their targets: *first response on time* for the tickets created in the range (an open ticket past its deadline without a response counts as late; one closed without any response, such as a duplicate, is not counted), and *resolved on time* for the tickets resolved in it. The CSV export has both deadlines.
 
 ## 7. Feature catalogue
 
@@ -161,7 +167,7 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 | F-15 | Email notifications | The same news as an email with a link to the ticket (never the text that was written), plus a confirmation to the requester for a new ticket. One switch on the profile page turns emails off; on by default. Sent over SMTP; in development and the demo Mailpit catches them | Should | 7 | Done |
 | F-16 | Dashboards | The page everyone lands on after logging in, different per role: a requester sees what waits for them and what changed lately; Support their work (assigned to me, unassigned, the oldest active tickets); an admin the same plus an overview of all tickets by status, priority, category and person. It updates live | Should | 8 | Done |
 | F-17 | Reports & export | A *Reports* page for admins: for a range of days (the last 7, 30 or 90 days, 12 months, or any two dates) the tickets created and resolved over time, totals, the average time to the first reply and to resolve, and the created tickets by priority and category. The range's tickets can be exported as a CSV file | Could | 8 | Done |
-| F-18 | SLA (simple) | Deadlines from priority, overdue badges and filter, editable targets | Should | 9 | Planned |
+| F-18 | SLA (simple) | Deadlines from priority, overdue badges and filter, editable targets, compliance in the reports (§6) | Should | 9 | Done |
 | F-19 | Knowledge base | Self-help articles for requesters | Could | 9 | Candidate |
 | F-20 | Dark mode | Light and dark UI theme. It follows the computer's setting until the sun/moon button in the header is clicked; the choice is kept in the browser | Could | 9 | Done |
 | F-21 | Groups | Admins create groups of Support/Admin users, rename them, activate and deactivate them, and add or remove members. On the *Groups* page Support can ask to join a group; a member of the group or an admin accepts or declines, and the person asking can withdraw. Members can add people directly and leave. A ticket can be assigned to whole groups (a live link: the group's current members count as assignees), and groups can be @-mentioned like people, as can `@all`, `@Support` and `@Admin` | Should | 6 | Done |
@@ -192,6 +198,7 @@ The UI hides what a user can't do, but **the API is the source of truth** and ch
 | Delete ticket | ❌ | ❌ | ✅ |
 | See deactivated categories (to filter older tickets) | ❌ | ✅ | ✅ |
 | Manage accounts, categories, SLA targets | ❌ | ❌ | ✅ |
+| See SLA deadlines, the Overdue badge and filter | ❌ | ✅ | ✅ |
 | See profile statistics | Own | Own | Own and everyone's (click a name) |
 | Read notifications, mark them as read, switch emails on or off | Own | Own | Own |
 | Dashboard | Own tickets | Own work | Own work and the overview of all tickets |
