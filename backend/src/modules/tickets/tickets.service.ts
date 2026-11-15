@@ -10,6 +10,7 @@
 //      listens and tells the right people, without this file knowing about it,
 //   5. load the ticket again and return it in full.
 import {
+  ACTIVE_STATUSES,
   AUTO_CLOSE_AFTER_DAYS,
   MAX_ID,
   RATING_WINDOW_DAYS,
@@ -333,6 +334,8 @@ export async function listTickets(
   // assigned themselves OR are a member of one of its groups.
   if (assignee === 'none') {
     conditions.push({ assignees: { none: {} }, groups: { none: {} } });
+  } else if (assignee === 'queue') {
+    conditions.push(inQueueOf(actor.userId));
   } else if (assignee !== undefined) {
     conditions.push(assignedTo(assignee === 'me' ? actor.userId : assignee));
   }
@@ -543,7 +546,10 @@ export async function createTicket(
   }
   const requesterId = input.requesterId ?? actor.userId;
 
-  const category = await prisma.category.findUnique({ where: { id: input.categoryId } });
+  const category = await prisma.category.findUnique({
+    where: { id: input.categoryId },
+    include: { team: { select: { id: true, name: true, isActive: true } } },
+  });
   if (!category || !category.isActive) {
     throw new ValidationError('The request contains invalid fields.', [
       { path: 'categoryId', message: 'Choose an existing, active category.' },
@@ -566,7 +572,7 @@ export async function createTicket(
   const ticket = await prisma.$transaction(async (tx) => {
     const createdAt = new Date();
     const deadlines = dueDates(createdAt, await targetFor(tx, input.priority));
-    return tx.ticket.create({
+    const created = await tx.ticket.create({
       data: {
         title: input.title,
         description: input.description,
@@ -579,6 +585,19 @@ export async function createTicket(
         events: { create: { type: 'CREATED', actorId: actor.userId } },
       },
     });
+    // Routing (F-24): a category with an active team sends the ticket to that team's queue.
+    // The history shows it as done by the system, since nobody chose it.
+    const team = category.team;
+    if (team?.isActive) {
+      await tx.ticketGroup.create({ data: { ticketId: created.id, groupId: team.id } });
+      await addEvent(tx, created.id, null, 'ASSIGNEES_CHANGED', {
+        added: [],
+        removed: [],
+        addedGroups: [{ id: team.id, name: team.name }],
+        removedGroups: [],
+      });
+    }
+    return created;
   });
 
   publish('ticket.created', { ticketId: ticket.id, actorId: actor.userId });
@@ -688,6 +707,19 @@ export async function updateTicket(
  * member of now. The ticket list's "Assigned to me" and the profile statistics both use it,
  * so the two always count the same tickets.
  */
+/**
+ * A person's teams' queue (F-24): the active tickets assigned to a group they are in that
+ * no person has taken yet. Taking one (or starting work on it) assigns someone personally,
+ * and it leaves the queue.
+ */
+export function inQueueOf(userId: number): Prisma.TicketWhereInput {
+  return {
+    status: { in: [...ACTIVE_STATUSES] },
+    assignees: { none: {} },
+    groups: { some: { group: { members: { some: { userId } } } } },
+  };
+}
+
 export function assignedTo(userId: number): Prisma.TicketWhereInput {
   return {
     OR: [
@@ -812,14 +844,14 @@ export async function changeStatus(
       comment?.id,
     );
 
-    // Starting work on a ticket nobody is responsible for (no person and no group) makes
-    // the person starting it responsible. Both are counted only now: the update above has
-    // locked the ticket's row until this transaction ends, and setAssignees locks it the same
-    // way before it changes anything, so nobody can be removed between the count and the start.
+    // Starting work on a ticket no person is assigned to makes the person starting it
+    // responsible: it takes the ticket out of its team's queue (F-24), and a ticket with
+    // nobody at all gets someone. The team stays. Counted only now: the update above has
+    // locked the ticket's row until this transaction ends, and setAssignees and takeTicket
+    // lock it the same way, so nobody can be added or removed between the count and the start.
     if (ticket.status === 'NEW' && input.status === 'IN_PROGRESS') {
       const people = await tx.ticketAssignee.count({ where: { ticketId: id } });
-      const groups = await tx.ticketGroup.count({ where: { ticketId: id } });
-      if (people === 0 && groups === 0) {
+      if (people === 0) {
         await tx.ticketAssignee.create({ data: { ticketId: id, userId: actor.userId } });
         const me = await tx.user.findUniqueOrThrow({
           where: { id: actor.userId },
@@ -1048,6 +1080,48 @@ export async function setAssignees(
   }
   publish('ticket.changed', { ticketId: id, requesterId: ticket.requesterId });
 
+  return loadDetail(id, actor);
+}
+
+/**
+ * Takes a ticket from a team's queue (F-24): the person becomes its personal assignee and
+ * the team stays on it. Only while no person is assigned yet: if someone was quicker, the
+ * answer says who, instead of quietly putting two people on it.
+ */
+export async function takeTicket(actor: Actor, id: number): Promise<TicketDetail> {
+  const ticket = await loadVisibleTicket(id, actor);
+  if (!isStaff(actor.role)) throw new ForbiddenError('Only Support and Admin can take a ticket.');
+  if (!canAssign(ticket, actor)) throw new ConflictError(TICKET_CLOSED);
+
+  await prisma.$transaction(async (tx) => {
+    // Locks the ticket's row, as in setAssignees, so two people taking it at the same
+    // moment are handled one after the other: the second one sees the first.
+    const { count } = await tx.ticket.updateMany({
+      where: { id, status: ticket.status },
+      data: { updatedAt: new Date() },
+    });
+    if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
+
+    const people = await tx.ticketAssignee.findMany({
+      where: { ticketId: id },
+      ...assigneesInclude,
+    });
+    if (people.length > 0) {
+      const names = people.map((row) => row.user.fullName).join(', ');
+      throw new ConflictError(`This ticket has been taken already: ${names}.`);
+    }
+    await tx.ticketAssignee.create({ data: { ticketId: id, userId: actor.userId } });
+    const me = await tx.user.findUniqueOrThrow({ where: { id: actor.userId }, ...personFields });
+    await addEvent(tx, id, actor.userId, 'ASSIGNEES_CHANGED', {
+      added: [me],
+      removed: [],
+      addedGroups: [],
+      removedGroups: [],
+    });
+  });
+
+  // Nobody is told: the only person added is the one who did it.
+  publish('ticket.changed', { ticketId: id, requesterId: ticket.requesterId });
   return loadDetail(id, actor);
 }
 

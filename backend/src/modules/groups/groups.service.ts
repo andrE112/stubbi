@@ -14,6 +14,7 @@ import type {
   Role,
   UpdateGroupRequest,
 } from '@stubbi/shared';
+import { ACTIVE_STATUSES } from '@stubbi/shared';
 import { prisma } from '../../db.ts';
 import { recordAudit } from '../../lib/audit.ts';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../lib/errors.ts';
@@ -46,6 +47,14 @@ const groupInclude = {
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     select: { id: true, createdAt: true, user: personFields },
   },
+  // The queue (F-24): the group's active tickets that no person has taken yet.
+  _count: {
+    select: {
+      tickets: {
+        where: { ticket: { status: { in: [...ACTIVE_STATUSES] }, assignees: { none: {} } } },
+      },
+    },
+  },
 } satisfies Prisma.GroupInclude;
 
 type GroupRow = Prisma.GroupGetPayload<{ include: typeof groupInclude }>;
@@ -77,6 +86,7 @@ function toGroup(group: GroupRow, actor: Actor): Group {
         }))
       : [],
     myJoinRequestId: myRequest?.id ?? null,
+    queueSize: group._count.tickets,
     actions: groupActions(forRules, actor),
   };
 }

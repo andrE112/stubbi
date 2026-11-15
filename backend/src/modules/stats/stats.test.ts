@@ -208,9 +208,12 @@ describe('staff statistics', () => {
     const requester = await createTestUser({ role: 'REQUESTER' });
     const group = await createTestGroup({ memberIds: [support.id] });
 
+    // Someone else starts the work (and so is assigned personally): this person is on the
+    // ticket only through the group.
+    const starter = await createTestUser({ role: 'SUPPORT' });
     const ticket = await createTicket(requester);
     await assign(ticket.id, [], [group.id]);
-    await setStatus(support, ticket.id, 'IN_PROGRESS');
+    await setStatus(starter, ticket.id, 'IN_PROGRESS');
     await resolve(support, ticket.id);
 
     // They leave the group; the ticket then closes by itself after 7 days.

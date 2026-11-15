@@ -221,9 +221,13 @@ export const ticketListQuerySchema = paginationQuerySchema.extend({
   categoryId: oneOrMany(idQuerySchema),
   /**
    * `me` = I am one of the assignees (myself, or as a member of an assigned group),
-   * `none` = no person and no group is assigned, a number = that user is one of them.
+   * `none` = no person and no group is assigned, a number = that user is one of them,
+   * `queue` = my teams' queue (F-24): active tickets assigned to a group I am in that no
+   * person has taken yet.
    */
-  assignee: z.union([z.literal('me'), z.literal('none'), idQuerySchema]).optional(),
+  assignee: z
+    .union([z.literal('me'), z.literal('none'), z.literal('queue'), idQuerySchema])
+    .optional(),
   /** Calendar days (YYYY-MM-DD); both days are included. */
   createdFrom: z.iso.date().optional(),
   createdTo: z.iso.date().optional(),
@@ -389,6 +393,8 @@ export const ticketActionsSchema = z.object({
   canAttachToTicket: z.boolean(),
   /** May rate the solution now (the requester, once, on a solved ticket; F-23). */
   canRate: z.boolean(),
+  /** May take the ticket from a team's queue: Support and Admin, while no person has (F-24). */
+  canTake: z.boolean(),
   transitions: z.array(ticketTransitionOptionSchema),
 });
 export type TicketActions = z.infer<typeof ticketActionsSchema>;
