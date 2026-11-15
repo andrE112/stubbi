@@ -14,13 +14,13 @@ import type {
   Role,
   UpdateGroupRequest,
 } from '@stubbi/shared';
-import { ACTIVE_STATUSES } from '@stubbi/shared';
 import { prisma } from '../../db.ts';
 import { recordAudit } from '../../lib/audit.ts';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../lib/errors.ts';
 import { isUniqueConstraintError } from '../../lib/prisma-errors.ts';
 import type { Prisma } from '../../generated/prisma/client.ts';
 import { isStaff } from '../tickets/ticket-status.ts';
+import { WAITING_TO_BE_TAKEN } from '../tickets/tickets.service.ts';
 import type { Actor } from '../tickets/ticket-status.ts';
 import { canAddMembers, canAnswerRequests, groupActions } from './groups.policy.ts';
 import type { GroupForRules } from './groups.policy.ts';
@@ -51,7 +51,7 @@ const groupInclude = {
   _count: {
     select: {
       tickets: {
-        where: { ticket: { status: { in: [...ACTIVE_STATUSES] }, assignees: { none: {} } } },
+        where: { ticket: WAITING_TO_BE_TAKEN },
       },
     },
   },

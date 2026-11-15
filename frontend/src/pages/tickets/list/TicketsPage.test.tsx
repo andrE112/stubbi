@@ -146,6 +146,14 @@ describe('TicketsPage', () => {
     );
     expect(screen.getByText(/no one has taken yet/)).toBeTruthy();
 
+    // Back on All, the queue's sort is gone again.
+    fireEvent.click(tabs.getByRole('link', { name: 'All' }));
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    fireEvent.click(tabs.getByRole('link', { name: "My teams' queue" }));
+    await waitFor(() =>
+      expect(router.state.location.search).toBe('?assignee=queue&sort=priority&order=desc'),
+    );
+
     // Taking a ticket opens it.
     fireEvent.click(
       await screen.findByRole('button', { name: 'Take #12 Printer on floor 2 is jammed' }),

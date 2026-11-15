@@ -275,9 +275,14 @@ export function TicketsPage() {
       next.delete('assignee');
     }
     // The queue starts with the most urgent tickets, unless a column was chosen already.
+    // Leaving it drops that sort again, so the other tabs keep their own (newest first).
+    const queueSort = next.get('sort') === 'priority' && next.get('order') === 'desc';
     if (view === 'queue' && !next.has('sort')) {
       next.set('sort', 'priority');
       next.set('order', 'desc');
+    } else if (view !== 'queue' && filters.assignee === 'queue' && queueSort) {
+      next.delete('sort');
+      next.delete('order');
     }
     return next.toString();
   }

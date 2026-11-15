@@ -189,6 +189,26 @@ describe("my teams' queue", () => {
     expect(await queueOf(nina)).not.toContain(resolved.id);
   });
 
+  it('leaves a ticket unassigned when its team has no members', async () => {
+    const empty = await createTestGroup({ name: `Empty ${randomUUID()}`, memberIds: [] });
+    const category = await createTestCategory({ name: `Phones ${randomUUID()}` });
+    await call(ada, 'PATCH', `/api/categories/${category.id}`, { teamId: empty.id });
+    // Otherwise it would have a group (so not "Unassigned") and be in nobody's queue.
+    expect((await newTicket(category.id)).groups).toEqual([]);
+  });
+
+  it('lists the most urgent first, and among equals the one waiting longest', async () => {
+    const older = await newTicket(routed.id, 'Older');
+    const newer = await newTicket(routed.id, 'Newer');
+    const response = await call(
+      nina,
+      'GET',
+      '/api/tickets?assignee=queue&sort=priority&order=desc&pageSize=100',
+    );
+    const ids = ticketPageSchema.parse(response.body).items.map((ticket) => ticket.id);
+    expect(ids.indexOf(older.id)).toBeLessThan(ids.indexOf(newer.id));
+  });
+
   it('is only for Support and Admin, and not for closed tickets', async () => {
     const ticket = await newTicket(routed.id);
     expectApiError(await take(rita, ticket.id), 403, 'FORBIDDEN');

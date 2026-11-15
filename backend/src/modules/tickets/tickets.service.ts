@@ -379,11 +379,13 @@ export async function listTickets(
     return listByRelevance(where, ranks, page, pageSize, actor, now);
   }
 
-  // The id breaks ties, so tickets with the same value never jump between pages.
+  // The id breaks ties, so tickets with the same value never jump between pages. In a
+  // queue (F-24) the one that has waited longest comes first among equals.
+  const tieBreak = assignee === 'queue' ? 'asc' : query.order;
   const orderBy: Prisma.TicketOrderByWithRelationInput[] =
     query.sort === 'id'
       ? [{ id: query.order }]
-      : [ticketOrder(query.sort, query.order), { id: query.order }];
+      : [ticketOrder(query.sort, query.order), { id: tieBreak }];
 
   const [total, tickets] = await Promise.all([
     prisma.ticket.count({ where }),
@@ -548,7 +550,11 @@ export async function createTicket(
 
   const category = await prisma.category.findUnique({
     where: { id: input.categoryId },
-    include: { team: { select: { id: true, name: true, isActive: true } } },
+    include: {
+      team: {
+        select: { id: true, name: true, isActive: true, _count: { select: { members: true } } },
+      },
+    },
   });
   if (!category || !category.isActive) {
     throw new ValidationError('The request contains invalid fields.', [
@@ -586,9 +592,11 @@ export async function createTicket(
       },
     });
     // Routing (F-24): a category with an active team sends the ticket to that team's queue.
-    // The history shows it as done by the system, since nobody chose it.
+    // The history shows it as done by the system, since nobody chose it. A team without
+    // members would hide the ticket (it has a group, so it isn't "Unassigned", and it is in
+    // nobody's queue), so then the ticket stays unassigned as without a team.
     const team = category.team;
-    if (team?.isActive) {
+    if (team?.isActive && team._count.members > 0) {
       await tx.ticketGroup.create({ data: { ticketId: created.id, groupId: team.id } });
       await addEvent(tx, created.id, null, 'ASSIGNEES_CHANGED', {
         added: [],
@@ -714,11 +722,16 @@ export async function updateTicket(
  */
 export function inQueueOf(userId: number): Prisma.TicketWhereInput {
   return {
-    status: { in: [...ACTIVE_STATUSES] },
-    assignees: { none: {} },
+    ...WAITING_TO_BE_TAKEN,
     groups: { some: { group: { members: { some: { userId } } } } },
   };
 }
+
+/** Active, and no person assigned: what makes a ticket of a group wait in its queue. */
+export const WAITING_TO_BE_TAKEN = {
+  status: { in: [...ACTIVE_STATUSES] },
+  assignees: { none: {} },
+} satisfies Prisma.TicketWhereInput;
 
 export function assignedTo(userId: number): Prisma.TicketWhereInput {
   return {
