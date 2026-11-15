@@ -78,3 +78,28 @@
   flex-wrap: wrap;
   gap: var(--space-1);
 }
+
+// The note above my teams' queue (F-24).
+.hint {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+// "Take it" in a queue row, with the reason underneath if it didn't work.
+.take {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+
+  button {
+    white-space: nowrap;
+  }
+}
+
+.takeError {
+  max-width: 16rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-danger);
+}

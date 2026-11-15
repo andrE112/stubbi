@@ -91,3 +91,10 @@
   align-items: center;
   gap: var(--space-3);
 }
+
+// How many of the group's tickets wait in its queue (F-24).
+.queue {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}

@@ -23,10 +23,16 @@ function failure(
   return { ok: false, generalError, fieldErrors };
 }
 
+/** The team field: a group's id, or '' for "no team" (F-24). */
+function teamIdOf(formData: FormData): number | null {
+  const value = String(formData.get('teamId') ?? '');
+  return value === '' ? null : Number(value);
+}
+
 /**
  * The action of the categories page. A hidden `intent` field says what the form
- * wants: 'create', 'rename' or 'set-active' (see usersAction.ts for why one action
- * handles several intents).
+ * wants: 'create', 'edit' (name and team) or 'set-active' (see usersAction.ts for why
+ * one action handles several intents).
  */
 export async function categoriesAction({
   request,
@@ -39,7 +45,7 @@ export async function categoriesAction({
   try {
     switch (intent) {
       case 'create': {
-        const parsed = createCategoryRequestSchema.safeParse({ name });
+        const parsed = createCategoryRequestSchema.safeParse({ name, teamId: teamIdOf(formData) });
         if (!parsed.success) {
           return failure(null, toFieldErrors(zodIssuesToDetails(parsed.error.issues)));
         }
@@ -47,8 +53,8 @@ export async function categoriesAction({
         return success;
       }
 
-      case 'rename': {
-        const parsed = updateCategoryRequestSchema.safeParse({ name });
+      case 'edit': {
+        const parsed = updateCategoryRequestSchema.safeParse({ name, teamId: teamIdOf(formData) });
         if (!parsed.success) {
           return failure(null, toFieldErrors(zodIssuesToDetails(parsed.error.issues)));
         }

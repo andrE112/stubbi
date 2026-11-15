@@ -49,6 +49,8 @@ type StaffDashboard = {
    */
   overdue: TicketPage | null;
   assigned: TicketPage;
+  /** My teams' queue (F-24): active tickets of my groups that nobody has taken. */
+  queue: TicketPage;
   unassigned: TicketPage;
   /** The active tickets, oldest first; its `total` is how many are active in all. */
   oldest: TicketPage;
@@ -85,11 +87,12 @@ export async function homeLoader({ request }: LoaderFunctionArgs): Promise<HomeD
   }
 
   const active = { status: ACTIVE_STATUSES, pageSize: LIST_SIZE };
-  const [health, overdue, assigned, unassigned, oldest, overview] = await Promise.all([
+  const [health, overdue, assigned, queue, unassigned, oldest, overview] = await Promise.all([
     getHealth(),
     listTickets({ overdue: true, pageSize: 1 }).catch(() => null),
     // The most urgent first.
     listTickets({ ...active, assignee: 'me', sort: 'priority', order: 'desc' }),
+    listTickets({ ...active, assignee: 'queue', sort: 'priority', order: 'desc' }),
     listTickets({ ...active, assignee: 'none', sort: 'createdAt', order: 'asc' }),
     listTickets({ ...active, sort: 'createdAt', order: 'asc' }),
     // If the overview can't be loaded, the admin still gets their dashboard: that part is
@@ -99,7 +102,7 @@ export async function homeLoader({ request }: LoaderFunctionArgs): Promise<HomeD
   return {
     user,
     health,
-    dashboard: { kind: 'staff', overdue, assigned, unassigned, oldest, overview },
+    dashboard: { kind: 'staff', overdue, assigned, queue, unassigned, oldest, overview },
   };
 }
 
@@ -172,7 +175,7 @@ function RequesterView({ dashboard }: { dashboard: RequesterDashboard }) {
 // ---------------------------------------------------------------------------
 
 function StaffView({ dashboard, isAdmin }: { dashboard: StaffDashboard; isAdmin: boolean }) {
-  const { overdue, assigned, unassigned, oldest, overview } = dashboard;
+  const { overdue, assigned, queue, unassigned, oldest, overview } = dashboard;
 
   return (
     <>
@@ -190,6 +193,14 @@ function StaffView({ dashboard, isAdmin }: { dashboard: StaffDashboard; isAdmin:
             hint={
               unassigned.total > 0 ? 'active tickets without anyone' : 'every ticket has someone'
             }
+          />
+        </div>
+        {/* Waiting in my teams' queue (F-24): highlighted when there are any. */}
+        <div className={queue.total > 0 ? styles.attention : undefined}>
+          <StatTile
+            label="My teams' queue"
+            value={queue.total}
+            hint={queue.total > 0 ? 'waiting for someone to take them' : 'nothing waiting'}
           />
         </div>
         <StatTile label="Active tickets" value={oldest.total} hint="new, in progress or waiting" />
@@ -218,6 +229,13 @@ function StaffView({ dashboard, isAdmin }: { dashboard: StaffDashboard; isAdmin:
           allHref="/tickets?assignee=me&status=ACTIVE"
           emptyText="No active ticket is assigned to you."
           time="updated"
+        />
+        <TicketShortList
+          title="My teams' queue"
+          tickets={queue}
+          allHref="/tickets?assignee=queue&sort=priority&order=desc"
+          emptyText="Nothing is waiting in your teams' queue."
+          time="created"
         />
         <TicketShortList
           title="Unassigned"

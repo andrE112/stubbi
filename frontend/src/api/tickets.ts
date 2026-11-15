@@ -32,7 +32,8 @@ export type TicketFilters = {
   priority?: TicketPriority;
   categoryId?: number;
   /** `me`, `none` or a user's id. */
-  assignee?: 'me' | 'none' | number;
+  /** `queue`: my teams' queue (F-24). */
+  assignee?: 'me' | 'none' | 'queue' | number;
   /** Calendar days, YYYY-MM-DD. */
   createdFrom?: string;
   createdTo?: string;
@@ -92,6 +93,11 @@ export function updateTicket(id: number, data: UpdateTicketRequest): Promise<Tic
 /** POST /api/tickets/:id/status. */
 export function changeTicketStatus(id: number, data: ChangeStatusRequest): Promise<TicketDetail> {
   return apiFetch(`/tickets/${id}/status`, ticketDetailSchema, sendJson('POST', data));
+}
+
+/** POST /api/tickets/:id/take: assigns me personally, from a team's queue (F-24). */
+export function takeTicket(id: number): Promise<TicketDetail> {
+  return apiFetch(`/tickets/${id}/take`, ticketDetailSchema, { method: 'POST' });
 }
 
 /** POST /api/tickets/:id/rating: the requester rates the solution, once (F-23). */

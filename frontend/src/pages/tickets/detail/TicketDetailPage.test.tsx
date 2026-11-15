@@ -21,8 +21,8 @@ afterEach(async () => {
 
 const categories = () =>
   Response.json([
-    { id: 1, name: 'Hardware', isActive: true },
-    { id: 2, name: 'Software', isActive: true },
+    { id: 1, name: 'Hardware', isActive: true, team: null },
+    { id: 2, name: 'Software', isActive: true, team: null },
   ]);
 
 const assigneeOptions = () =>
@@ -41,6 +41,7 @@ const staffActions: TicketActions = {
   canAddInternalNote: true,
   canAttachToTicket: true,
   canRate: false,
+  canTake: false,
   transitions: [
     { to: 'WAITING_ON_REQUESTER', commentRequired: true, closeReasonRequired: false },
     { to: 'RESOLVED', commentRequired: true, closeReasonRequired: false },
@@ -177,6 +178,23 @@ describe('TicketDetailPage', () => {
 
     await screen.findByRole('heading', { level: 1 });
     expect(actionButtons()).toEqual(['Edit ticket', 'Ask requester', 'Resolve', 'Close as…']);
+  });
+
+  it('offers Take it while no one is assigned, and sends it', async () => {
+    let ticket = ticketWith({ ...noActions, canTake: true });
+    const fetchStub = await stubTicketApiAs(adminUser, {
+      'GET /api/tickets/12': () => Response.json(ticket),
+      'POST /api/tickets/12/take': () => {
+        ticket = ticketWith(noActions, { assignees: [{ id: 1, fullName: 'Ada Admin' }] });
+        return Response.json(ticket);
+      },
+    });
+    renderTicketPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Take it' }));
+    await waitFor(() => expect(detailValues()).toContain('Ada Admin'));
+    expect(callsTo(fetchStub, 'POST', '/api/tickets/12/take')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Take it' })).toBeNull();
   });
 
   it('words the requester buttons for a resolved ticket', async () => {

@@ -139,14 +139,18 @@ describe('HomePage for Support', () => {
       return ticketPage([makeListItem({ id: 5, title: 'Server down', priority: 'URGENT' })], 7);
     }
     if (assignee === 'none') return ticketPage([makeListItem({ id: 8, title: 'New laptop' })], 2);
+    if (assignee === 'queue') {
+      return ticketPage([makeListItem({ id: 9, title: 'Wi-Fi drops', priority: 'HIGH' })], 4);
+    }
     return ticketPage([makeListItem({ id: 1, title: 'Oldest one' })], 12);
   }
 
-  it('shows their work: assigned, unassigned and the oldest active tickets', async () => {
+  it("shows their work: assigned, their teams' queue, unassigned and the oldest active tickets", async () => {
     const fetchStub = await renderDashboard(supportUser, { 'GET /api/tickets': staffTickets });
 
     expect(tile('Assigned to me')).toBe('7');
     expect(tile('Unassigned')).toBe('2');
+    expect(tile("My teams' queue")).toBe('4');
     expect(tile('Active tickets')).toBe('12');
     // Past an SLA deadline: highlighted, and a link to exactly those tickets.
     expect(tile('Overdue')).toMatch(/^3/);
@@ -174,6 +178,12 @@ describe('HomePage for Support', () => {
         .getAttribute('href'),
     ).toBe('/tickets?status=ACTIVE&sort=createdAt&order=asc');
     expect(card(/^Unassigned/).getByRole('link', { name: '#8 New laptop' })).toBeTruthy();
+    // My teams' queue (F-24): the most urgent first, and "Show all" opens the queue view.
+    const queue = card(/^My teams' queue/);
+    expect(queue.getByRole('link', { name: '#9 Wi-Fi drops' })).toBeTruthy();
+    expect(queue.getByRole('link', { name: 'Show all 4' }).getAttribute('href')).toBe(
+      '/tickets?assignee=queue&sort=priority&order=desc',
+    );
     expect(
       card(/^Oldest active tickets/).getByRole('link', { name: '#1 Oldest one' }),
     ).toBeTruthy();
@@ -183,7 +193,7 @@ describe('HomePage for Support', () => {
     const lists = callsTo(fetchStub, 'GET', '/api/tickets')
       .map(([input]) => new URL(input, 'http://localhost').searchParams)
       .filter((params) => params.get('overdue') !== 'true');
-    expect(lists).toHaveLength(3);
+    expect(lists).toHaveLength(4);
     for (const params of lists) {
       expect(params.getAll('status')).toEqual(['NEW', 'IN_PROGRESS', 'WAITING_ON_REQUESTER']);
       expect(params.get('pageSize')).toBe('5');

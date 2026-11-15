@@ -16,6 +16,7 @@ import {
   deleteTicket,
   rateTicket,
   setAssignees,
+  takeTicket,
   updateTicket,
   uploadTicketAttachments,
 } from '../../../api/tickets.ts';
@@ -57,8 +58,8 @@ function files(formData: FormData): File[] {
 
 /**
  * The action of the ticket page. Every button and form on that page posts here, and a
- * hidden `intent` field says which one: 'edit', 'status', 'assign', 'rate', 'delete',
- * 'comment' or 'attach' (files for the ticket itself).
+ * hidden `intent` field says which one: 'edit', 'status', 'assign', 'take', 'rate',
+ * 'delete', 'comment' or 'attach' (files for the ticket itself).
  * (React Router allows only one action per route, hence the switch; usersAction.ts
  * does the same.) The ticket's number comes from the address: /tickets/:id.
  */
@@ -122,6 +123,12 @@ export async function ticketAction({
         });
         if (!parsed.success) return failureFromDetails(zodIssuesToDetails(parsed.error.issues));
         await setAssignees(id, parsed.data);
+        return success;
+      }
+
+      case 'take': {
+        // From a team's queue (F-24): I become the ticket's assignee; the team stays.
+        await takeTicket(id);
         return success;
       }
 

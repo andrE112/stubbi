@@ -73,6 +73,13 @@ export function GroupCard({ group, staff, currentUserId }: GroupCardProps) {
         )}
       </div>
 
+      {/* F-24: the group's tickets waiting for someone to take them. */}
+      <p className={styles.queue}>
+        {group.queueSize === 0
+          ? 'Queue: nothing waiting'
+          : `Queue: ${group.queueSize} ${group.queueSize === 1 ? 'ticket' : 'tickets'} waiting to be taken`}
+      </p>
+
       {fetcher.data?.generalError && <FormError>{fetcher.data.generalError}</FormError>}
 
       <h3 id={membersId} className={styles.subheading}>
