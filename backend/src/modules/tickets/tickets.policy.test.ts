@@ -10,6 +10,7 @@ import {
   canView,
   canAddInternalNote,
   canAttachToTicket,
+  canRate,
   canComment,
   canSeeInternal,
   ticketActions,
@@ -23,7 +24,7 @@ const support: Actor = { userId: 20, role: 'SUPPORT' };
 const admin: Actor = { userId: 30, role: 'ADMIN' };
 
 function ticket(status: TicketStatus) {
-  return { status, requesterId: REQUESTER_ID };
+  return { status, requesterId: REQUESTER_ID, closeReason: null, closedAt: null, ratedAt: null };
 }
 
 const OPEN: TicketStatus[] = ['NEW', 'IN_PROGRESS', 'WAITING_ON_REQUESTER', 'RESOLVED'];
@@ -131,6 +132,30 @@ describe('comments and internal notes', () => {
   });
 });
 
+describe('rating the solution', () => {
+  const now = new Date('2026-11-20T12:00:00Z');
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+
+  it('is for the requester, once, while resolved or up to 14 days after closing as solved', () => {
+    expect(canRate(ticket('RESOLVED'), owner, now)).toBe(true);
+    expect(canRate(ticket('RESOLVED'), support, now)).toBe(false);
+    expect(canRate(ticket('RESOLVED'), otherRequester, now)).toBe(false);
+    expect(canRate({ ...ticket('RESOLVED'), ratedAt: daysAgo(1) }, owner, now)).toBe(false);
+
+    const closed = (days: number, closeReason: 'DUPLICATE' | null = null) => ({
+      ...ticket('CLOSED'),
+      closedAt: daysAgo(days),
+      closeReason,
+    });
+    expect(canRate(closed(14), owner, now)).toBe(true);
+    expect(canRate(closed(14.01), owner, now)).toBe(false);
+    expect(canRate(closed(1, 'DUPLICATE'), owner, now)).toBe(false);
+    for (const status of ['NEW', 'IN_PROGRESS', 'WAITING_ON_REQUESTER'] as const) {
+      expect(canRate(ticket(status), owner, now)).toBe(false);
+    }
+  });
+});
+
 describe('the actions sent to the ticket page', () => {
   it('match the individual rules', () => {
     expect(ticketActions(ticket('NEW'), owner)).toEqual({
@@ -141,6 +166,7 @@ describe('the actions sent to the ticket page', () => {
       canComment: true,
       canAddInternalNote: false,
       canAttachToTicket: true,
+      canRate: false,
       transitions: [],
     });
 

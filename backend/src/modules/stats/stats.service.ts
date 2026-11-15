@@ -10,7 +10,7 @@
 // Everything is counted with a few plain queries and then summed up here in TypeScript,
 // which keeps each number easy to follow. A help desk's few thousand tickets are no
 // problem for that; Step 8's dashboards can move heavy sums into SQL if ever needed.
-import { STATS_WEEKS } from '@stubbi/shared';
+import { STATS_WEEKS, summarizeRatings } from '@stubbi/shared';
 import type {
   CloseBreakdown,
   RequesterStats,
@@ -71,7 +71,11 @@ async function staffStats(user: StatsUser, now: Date): Promise<StaffStats> {
     // Resolved and closed while they were on the ticket (recorded at that moment).
     prisma.ticketOutcomeMember.findMany({
       where: { userId, outcome: 'RESOLVED' },
-      select: { ticketId: true, recordedAt: true, ticket: { select: { createdAt: true } } },
+      select: {
+        ticketId: true,
+        recordedAt: true,
+        ticket: { select: { createdAt: true, rating: true } },
+      },
     }),
     prisma.ticketOutcomeMember.findMany({
       where: { userId, outcome: 'CLOSED' },
@@ -117,6 +121,9 @@ async function staffStats(user: StatsUser, now: Date): Promise<StaffStats> {
         resolved.map((row) => row.recordedAt.getTime() - row.ticket.createdAt.getTime()),
       ),
     },
+    satisfaction: summarizeRatings(
+      resolved.flatMap((row) => (row.ticket.rating === null ? [] : [row.ticket.rating])),
+    ),
     activity: {
       publicReplies: writtenCount(false),
       internalNotes: writtenCount(true),

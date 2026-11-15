@@ -13,6 +13,7 @@ import {
   SLA_RUNNING_STATUSES,
   STATUS_LABELS,
   daysInRange,
+  summarizeRatings,
 } from '@stubbi/shared';
 import type {
   ReportOverview,
@@ -221,6 +222,11 @@ export async function getSummary(range: ReportRange, now = new Date()): Promise<
     }),
     prisma.ticket.count({ where: { closedAt: moments, closeReason: { not: null } } }),
   ]);
+  // The ratings given in the range, whenever the ticket was created.
+  const rated = await prisma.ticket.findMany({
+    where: { ratedAt: moments, rating: { not: null } },
+    select: { rating: true },
+  });
 
   const createdByPriority = { LOW: 0, MEDIUM: 0, HIGH: 0, URGENT: 0 };
   const perCategory = new Map<number, number>();
@@ -254,6 +260,7 @@ export async function getSummary(range: ReportRange, now = new Date()): Promise<
       [...perCategory].map(([categoryId, count]) => ({ categoryId, _count: { _all: count } })),
     ),
     sla: { response: responseCompliance(created, now), resolution: resolutionCompliance(resolved) },
+    satisfaction: summarizeRatings(rated.map((ticket) => ticket.rating!)),
   };
 }
 
@@ -318,6 +325,8 @@ const CSV_HEADER = [
   'Close reason',
   'Response due (UTC)',
   'Resolution due (UTC)',
+  'Rating (1-5)',
+  'Rating comment',
 ];
 
 /** "2026-11-14 09:30": a moment as spreadsheets read it, in UTC. Empty when there is none. */
@@ -346,6 +355,8 @@ export async function exportTickets(
       closedAt: true,
       responseDueAt: true,
       resolutionDueAt: true,
+      rating: true,
+      ratingComment: true,
       category: { select: { name: true } },
       requester: { select: { fullName: true } },
       assignees: {
@@ -376,6 +387,8 @@ export async function exportTickets(
     ticket.closeReason ? CLOSE_REASON_LABELS[ticket.closeReason] : '',
     csvMoment(ticket.responseDueAt),
     csvMoment(ticket.resolutionDueAt),
+    ticket.rating ?? '',
+    ticket.ratingComment ?? '',
   ]);
 
   return {

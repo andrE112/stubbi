@@ -84,6 +84,63 @@ export const changeStatusRequestSchema = z.object({
 });
 export type ChangeStatusRequest = z.infer<typeof changeStatusRequestSchema>;
 
+// Satisfaction rating (F-23, docs/vision-and-features.md "Satisfaction rating"): the
+// requester rates the solution once, with 1 to 5 stars and an optional comment.
+
+/** How many days after a solved ticket is closed its requester may still rate it. */
+export const RATING_WINDOW_DAYS = 14;
+export const RATING_COMMENT_MAX_LENGTH = 1000;
+
+/** `POST /api/tickets/:id/rating`. */
+export const rateTicketRequestSchema = z.object({
+  rating: z
+    .number()
+    .int('Choose from 1 to 5 stars.')
+    .min(1, 'Choose from 1 to 5 stars.')
+    .max(5, 'Choose from 1 to 5 stars.'),
+  // An empty comment is no comment.
+  comment: z
+    .string()
+    .trim()
+    .max(
+      RATING_COMMENT_MAX_LENGTH,
+      `The comment may be at most ${RATING_COMMENT_MAX_LENGTH} characters long.`,
+    )
+    .refine((text) => !text.includes('\0'), 'The comment contains characters that are not allowed.')
+    .optional()
+    .transform((text) => text || undefined),
+});
+export type RateTicketRequest = z.infer<typeof rateTicketRequestSchema>;
+
+/** A rating as the ticket page shows it. */
+export const ticketRatingSchema = z.object({
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().nullable(),
+  ratedAt: z.string(),
+});
+export type TicketRating = z.infer<typeof ticketRatingSchema>;
+
+/** Several ratings summed up: how many, their average, and how many got 1, 2, … 5 stars. */
+export const ratingSummarySchema = z.object({
+  count: z.number().int().nonnegative(),
+  /** Rounded to one decimal; null without ratings. */
+  average: z.number().nullable(),
+  /** `byStars[0]` is the number of 1-star ratings, `byStars[4]` of 5-star ones. */
+  byStars: z.array(z.number().int().nonnegative()).length(5),
+});
+export type RatingSummary = z.infer<typeof ratingSummarySchema>;
+
+/** Sums up ratings (each 1 to 5) for the reports and the profile statistics. */
+export function summarizeRatings(ratings: number[]): RatingSummary {
+  const byStars = [0, 0, 0, 0, 0];
+  for (const rating of ratings) byStars[rating - 1]! += 1;
+  const average =
+    ratings.length === 0
+      ? null
+      : Math.round((ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length) * 10) / 10;
+  return { count: ratings.length, average, byStars };
+}
+
 /**
  * Most people one request may assign. Not a rule of the help desk (there is no limit on
  * assignees), only a safety bound, so one request can't carry thousands of ids.
@@ -284,6 +341,11 @@ export const ticketEventSchema = z.discriminatedUnion('type', [
       closeReason: closeReasonSchema.nullable(),
     }),
   }),
+  z.object({
+    ...eventBase,
+    type: z.literal('RATED'),
+    details: z.object({ rating: z.number().int().min(1).max(5) }),
+  }),
 ]);
 export type TicketEvent = z.infer<typeof ticketEventSchema>;
 
@@ -325,6 +387,8 @@ export const ticketActionsSchema = z.object({
   canAddInternalNote: z.boolean(),
   /** May attach files to the ticket itself (the same people who may edit its description). */
   canAttachToTicket: z.boolean(),
+  /** May rate the solution now (the requester, once, on a solved ticket; F-23). */
+  canRate: z.boolean(),
   transitions: z.array(ticketTransitionOptionSchema),
 });
 export type TicketActions = z.infer<typeof ticketActionsSchema>;
@@ -342,6 +406,8 @@ export const ticketDetailSchema = ticketListItemSchema.extend({
   comments: z.array(ticketCommentSchema),
   /** Files attached to the ticket itself (e.g. when it was created), oldest first. */
   attachments: z.array(attachmentSchema),
+  /** The requester's rating of the solution, once given (F-23). */
+  rating: ticketRatingSchema.nullable(),
   actions: ticketActionsSchema,
 });
 export type TicketDetail = z.infer<typeof ticketDetailSchema>;
