@@ -253,6 +253,15 @@ describe('searching articles', () => {
     ]);
   });
 
+  it('with anyWord, finds articles sharing some words, the ones sharing most first', async () => {
+    // A sentence as typed into a ticket's title: no article has all of these words.
+    const sentence = `my ${word} printer is completely jammed again`;
+    expect(titles(await listOf(sam, `q=${sentence}&publicOnly=true`))).toEqual([]);
+    const found = titles(await listOf(sam, `q=${sentence}&publicOnly=true&anyWord=true`));
+    // Both public articles share some words; the jammed printer shares the most.
+    expect(found).toEqual([`Printer ${word} is jammed`, `Connecting to the ${word} network`]);
+  });
+
   it('puts a match in the title above one only in the text', async () => {
     const found = titles(await listOf(sam, `q=${word} printer&publicOnly=true`));
     expect(found).toEqual([`Printer ${word} is jammed`, `Connecting to the ${word} network`]);

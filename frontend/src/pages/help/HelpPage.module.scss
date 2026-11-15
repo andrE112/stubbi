@@ -40,6 +40,11 @@
   > :first-child {
     flex: 1 1 16rem;
   }
+
+  // A field keeps room for an error message under it; the button lines up with the box.
+  > button {
+    margin-bottom: var(--space-4);
+  }
 }
 
 .clear {

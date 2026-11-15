@@ -73,6 +73,12 @@ export const articleListQuerySchema = paginationQuerySchema.extend({
   publishedOnly: flagSchema,
   /** Leave out internal articles (a link in a public comment: the requester must be able to read it). */
   publicOnly: flagSchema,
+  /**
+   * Any of the words is enough, the articles with the most of them first. For suggestions
+   * while a ticket's title is typed: a sentence ("my keyboard repeats every key") rarely
+   * has all its words in one article. Without it, every word must appear.
+   */
+  anyWord: flagSchema,
 });
 export type ArticleListQuery = z.infer<typeof articleListQuerySchema>;
 

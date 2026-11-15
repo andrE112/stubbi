@@ -73,7 +73,8 @@ export async function listArticles(
   actor: Actor,
   query: ArticleListQuery,
 ): Promise<Page<ArticleListItem>> {
-  const { page, pageSize, q, categoryId, preferCategoryId, publishedOnly, publicOnly } = query;
+  const { page, pageSize, q, categoryId, preferCategoryId, publishedOnly, publicOnly, anyWord } =
+    query;
 
   const where: Prisma.ArticleWhereInput = {
     AND: [
@@ -99,7 +100,7 @@ export async function listArticles(
   }
 
   // A search: the matching ids with their rank, then only those this person may see.
-  const ranks = await searchArticles(q);
+  const ranks = await searchArticles(q, anyWord ? '|' : '&');
   const matching = await prisma.article.findMany({
     where: { AND: [where, { id: { in: [...ranks.keys()] } }] },
     select: { id: true, categoryId: true },
@@ -122,12 +123,13 @@ export async function listArticles(
 }
 
 /**
- * The articles whose title or text contain all the words of `text`, with how well each
- * matches (the title counts more). The expression is the one of the migration's index.
- * `$queryRaw` sends `${query}` as a parameter, never as part of the SQL.
+ * The articles whose title or text contain all the words of `text` (`join` '&'), or any
+ * of them ('|'), with how well each matches: more of the words, and words in the title,
+ * rank higher. The expression is the one of the migration's index. `$queryRaw` sends
+ * `${query}` as a parameter, never as part of the SQL.
  */
-async function searchArticles(text: string): Promise<Map<number, number>> {
-  const query = toPrefixQuery(text);
+async function searchArticles(text: string, join: '&' | '|'): Promise<Map<number, number>> {
+  const query = toPrefixQuery(text, join);
   if (query === null) return new Map();
   const rows = await prisma.$queryRaw<{ id: number; rank: number }[]>(Prisma.sql`
     SELECT a."id" AS id,

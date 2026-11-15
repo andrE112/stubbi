@@ -18,7 +18,15 @@ type ArticleSuggestionsProps = {
 export function ArticleSuggestions({ title, categoryId }: ArticleSuggestionsProps) {
   // A stable object (see useArticleSearch): it only changes with the category.
   const filters = useMemo(
-    () => ({ publishedOnly: true, publicOnly: true, preferCategoryId: categoryId, pageSize: 3 }),
+    // A title is a sentence, not search words: any of its words is enough, and the
+    // articles sharing the most of them come first.
+    () => ({
+      publishedOnly: true,
+      publicOnly: true,
+      anyWord: true,
+      preferCategoryId: categoryId,
+      pageSize: 3,
+    }),
     [categoryId],
   );
   const articles = useArticleSearch(title, filters);

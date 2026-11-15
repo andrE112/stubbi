@@ -45,6 +45,7 @@ describe('ArticleSuggestions', () => {
     expect(params!.get('publishedOnly')).toBe('true');
     expect(params!.get('publicOnly')).toBe('true');
     expect(params!.get('preferCategoryId')).toBe('4');
+    expect(params!.get('anyWord')).toBe('true');
     expect(params!.get('pageSize')).toBe('3');
   });
 

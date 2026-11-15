@@ -21,6 +21,8 @@ export type ArticleFilters = {
   publishedOnly?: boolean;
   /** Leave out internal articles. */
   publicOnly?: boolean;
+  /** Any of the words is enough (suggestions); otherwise all must appear. */
+  anyWord?: boolean;
   page?: number;
   pageSize?: number;
 };
@@ -36,6 +38,7 @@ export function listArticles(
   if (filters.preferCategoryId) params.set('preferCategoryId', String(filters.preferCategoryId));
   if (filters.publishedOnly) params.set('publishedOnly', 'true');
   if (filters.publicOnly) params.set('publicOnly', 'true');
+  if (filters.anyWord) params.set('anyWord', 'true');
   if (filters.page && filters.page > 1) params.set('page', String(filters.page));
   if (filters.pageSize) params.set('pageSize', String(filters.pageSize));
   const query = params.toString();
