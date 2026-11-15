@@ -41,6 +41,8 @@ export type TicketFilters = {
   page?: number;
   /** How many tickets per page; the API's own default (20) when left out. */
   pageSize?: number;
+  /** Only tickets past an SLA deadline (Support and Admin). */
+  overdue?: boolean;
 };
 
 /** GET /api/tickets, e.g. `/tickets?status=NEW&assignee=me&page=2`. */
@@ -60,6 +62,7 @@ export function listTickets(filters: TicketFilters = {}): Promise<Page<TicketLis
   // Page 1 is what the API assumes when `page` is missing, so it is left out.
   if (filters.page && filters.page > 1) params.set('page', String(filters.page));
   if (filters.pageSize) params.set('pageSize', String(filters.pageSize));
+  if (filters.overdue) params.set('overdue', 'true');
 
   const query = params.toString();
   return apiFetch(query ? `/tickets?${query}` : '/tickets', ticketPageSchema);

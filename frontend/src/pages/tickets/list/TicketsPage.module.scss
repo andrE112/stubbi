@@ -51,3 +51,30 @@
   gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
+
+// "Overdue only": a checkbox in the filter grid, level with the bottom of the fields.
+.checkbox {
+  display: flex;
+  align-items: center;
+  align-self: end;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  // As tall as a text field, so it lines up with them.
+  min-height: 2.5rem;
+  cursor: pointer;
+
+  input {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0;
+    accent-color: var(--color-primary);
+    cursor: pointer;
+  }
+}
+
+// The status and the "Overdue" badge side by side, wrapping in a narrow column.
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}

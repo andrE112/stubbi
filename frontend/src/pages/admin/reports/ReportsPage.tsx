@@ -144,6 +144,8 @@ function Report({ report }: { report: ReportSummary }) {
         />
       </div>
 
+      <SlaCompliance sla={report.sla} />
+
       <LineChart
         title={`Tickets created and resolved per ${STEP_HEADINGS[step].toLowerCase()}`}
         series={['Created', 'Resolved']}
@@ -183,6 +185,36 @@ function Report({ report }: { report: ReportSummary }) {
 
       <ExportButton report={report} />
     </>
+  );
+}
+
+/** "85% (17 of 20)", or a dash when there is nothing to count. */
+export function formatShare(part: number, total: number): string {
+  return total === 0 ? '–' : `${Math.round((part / total) * 100)}% (${part} of ${total})`;
+}
+
+/** How many tickets kept their SLA deadlines (F-18), for the range. */
+function SlaCompliance({ sla }: { sla: ReportSummary['sla'] }) {
+  const responded = sla.response.onTime + sla.response.late;
+  const resolved = sla.resolution.onTime + sla.resolution.late;
+  return (
+    <section aria-labelledby="sla-heading" className={styles.section}>
+      <h2 id="sla-heading" className={styles.sectionHeading}>
+        SLA
+      </h2>
+      <div className={styles.tiles}>
+        <StatTile
+          label="First response on time"
+          value={formatShare(sla.response.onTime, responded)}
+          hint={`of the tickets created in this range; ${sla.response.late} late`}
+        />
+        <StatTile
+          label="Resolved on time"
+          value={formatShare(sla.resolution.onTime, resolved)}
+          hint={`of the tickets resolved in this range; ${sla.resolution.late} late`}
+        />
+      </div>
+    </section>
   );
 }
 

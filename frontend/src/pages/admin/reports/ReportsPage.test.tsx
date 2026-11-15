@@ -37,6 +37,7 @@ function reportFor(url: URL): ReportSummary {
       { category: { id: 1, name: 'Hardware' }, count: 8 },
       { category: { id: 2, name: 'Software' }, count: 4 },
     ],
+    sla: { response: { onTime: 17, late: 3 }, resolution: { onTime: 0, late: 0 } },
   };
 }
 
@@ -98,6 +99,10 @@ describe('ReportsPage', () => {
         .map((row) => row.textContent);
     expect(bars('Created tickets by priority')).toEqual(['Urgent1', 'High3', 'Medium6', 'Low2']);
     expect(bars('Created tickets by category')).toEqual(['Hardware8', 'Software4']);
+
+    // SLA compliance: a share with its count, and a dash when there is nothing to count.
+    expect(tile('First response on time')).toBe('85% (17 of 20)');
+    expect(tile('Resolved on time')).toBe('–');
 
     // The two date fields show the range in use; no preset is marked.
     expect(screen.getByLabelText<HTMLInputElement>('From').value).toBe('2026-10-01');

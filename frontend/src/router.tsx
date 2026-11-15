@@ -18,6 +18,11 @@ import { skipReloadOnSort } from './lists/sorting.ts';
 import { UsersPage, usersLoader } from './pages/admin/users/UsersPage.tsx';
 import { usersAction } from './pages/admin/users/usersAction.ts';
 import { ReportsPage, reportsLoader } from './pages/admin/reports/ReportsPage.tsx';
+import {
+  SlaTargetsPage,
+  slaTargetsAction,
+  slaTargetsLoader,
+} from './pages/admin/sla/SlaTargetsPage.tsx';
 import { GroupsPage, groupsLoader } from './pages/groups/GroupsPage.tsx';
 import { groupsAction } from './pages/groups/groupsAction.ts';
 import { TicketsPage, ticketsLoader } from './pages/tickets/list/TicketsPage.tsx';
@@ -112,6 +117,12 @@ export const routes: RouteObject[] = [
           // Admin only: the loaders send everybody else to /forbidden.
           { path: 'admin/users', element: <UsersPage />, loader: usersLoader, action: usersAction },
           { path: 'admin/reports', element: <ReportsPage />, loader: reportsLoader },
+          {
+            path: 'admin/sla',
+            element: <SlaTargetsPage />,
+            loader: slaTargetsLoader,
+            action: slaTargetsAction,
+          },
           {
             path: 'admin/categories',
             element: <CategoriesPage />,
