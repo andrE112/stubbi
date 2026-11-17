@@ -1,6 +1,7 @@
 import { pageSchema, ticketDetailSchema, ticketListItemSchema } from '@stubbi/shared';
 import type {
   ChangeStatusRequest,
+  RateTicketRequest,
   CreateTicketRequest,
   Page,
   SetAssigneesRequest,
@@ -26,11 +27,13 @@ const noContent = { parse: (): void => undefined };
  * (The API accepts several statuses or priorities at once; the screen offers one.)
  */
 export type TicketFilters = {
-  status?: TicketStatus;
+  /** One status, or several for "any of these" (the dashboards ask for all active ones). */
+  status?: TicketStatus | readonly TicketStatus[];
   priority?: TicketPriority;
   categoryId?: number;
   /** `me`, `none` or a user's id. */
-  assignee?: 'me' | 'none' | number;
+  /** `queue`: my teams' queue (F-24). */
+  assignee?: 'me' | 'none' | 'queue' | number;
   /** Calendar days, YYYY-MM-DD. */
   createdFrom?: string;
   createdTo?: string;
@@ -38,13 +41,18 @@ export type TicketFilters = {
   sort?: TicketListQuery['sort'];
   order?: TicketListQuery['order'];
   page?: number;
+  /** How many tickets per page; the API's own default (20) when left out. */
+  pageSize?: number;
+  /** Only tickets past an SLA deadline (Support and Admin). */
+  overdue?: boolean;
 };
 
 /** GET /api/tickets, e.g. `/tickets?status=NEW&assignee=me&page=2`. */
 export function listTickets(filters: TicketFilters = {}): Promise<Page<TicketListItem>> {
   // URLSearchParams takes care of escaping, so a search text like "a&b" stays safe.
   const params = new URLSearchParams();
-  if (filters.status) params.set('status', filters.status);
+  // A parameter given several times means "any of these": status=NEW&status=IN_PROGRESS.
+  for (const status of [filters.status ?? []].flat()) params.append('status', status);
   if (filters.priority) params.set('priority', filters.priority);
   if (filters.categoryId) params.set('categoryId', String(filters.categoryId));
   if (filters.assignee !== undefined) params.set('assignee', String(filters.assignee));
@@ -55,6 +63,8 @@ export function listTickets(filters: TicketFilters = {}): Promise<Page<TicketLis
   if (filters.order) params.set('order', filters.order);
   // Page 1 is what the API assumes when `page` is missing, so it is left out.
   if (filters.page && filters.page > 1) params.set('page', String(filters.page));
+  if (filters.pageSize) params.set('pageSize', String(filters.pageSize));
+  if (filters.overdue) params.set('overdue', 'true');
 
   const query = params.toString();
   return apiFetch(query ? `/tickets?${query}` : '/tickets', ticketPageSchema);
@@ -83,6 +93,16 @@ export function updateTicket(id: number, data: UpdateTicketRequest): Promise<Tic
 /** POST /api/tickets/:id/status. */
 export function changeTicketStatus(id: number, data: ChangeStatusRequest): Promise<TicketDetail> {
   return apiFetch(`/tickets/${id}/status`, ticketDetailSchema, sendJson('POST', data));
+}
+
+/** POST /api/tickets/:id/take: assigns me personally, from a team's queue (F-24). */
+export function takeTicket(id: number): Promise<TicketDetail> {
+  return apiFetch(`/tickets/${id}/take`, ticketDetailSchema, { method: 'POST' });
+}
+
+/** POST /api/tickets/:id/rating: the requester rates the solution, once (F-23). */
+export function rateTicket(id: number, data: RateTicketRequest): Promise<TicketDetail> {
+  return apiFetch(`/tickets/${id}/rating`, ticketDetailSchema, sendJson('POST', data));
 }
 
 /**

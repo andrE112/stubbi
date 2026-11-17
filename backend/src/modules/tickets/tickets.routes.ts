@@ -3,6 +3,7 @@
 import { Router } from 'express';
 import type {
   ChangeStatusRequest,
+  RateTicketRequest,
   CreateCommentRequest,
   CreateTicketRequest,
   SetAssigneesRequest,
@@ -11,6 +12,7 @@ import type {
 } from '@stubbi/shared';
 import {
   changeStatusRequestSchema,
+  rateTicketRequestSchema,
   createCommentRequestSchema,
   createTicketRequestSchema,
   setAssigneesRequestSchema,
@@ -76,6 +78,23 @@ ticketsRouter.post(
     res.status(200).json(await ticketsService.changeStatus(req.auth!, id, input));
   },
 );
+
+ticketsRouter.post(
+  '/tickets/:id/rating',
+  ...loggedIn,
+  validate(rateTicketRequestSchema),
+  async (req, res) => {
+    const id = parseIdParam(req.params.id, 'Ticket');
+    const input = req.body as RateTicketRequest;
+    res.status(200).json(await ticketsService.rateTicket(req.auth!, id, input));
+  },
+);
+
+// Takes a ticket from a team's queue (F-24): no body, the person is the one logged in.
+ticketsRouter.post('/tickets/:id/take', ...loggedIn, async (req, res) => {
+  const id = parseIdParam(req.params.id, 'Ticket');
+  res.status(200).json(await ticketsService.takeTicket(req.auth!, id));
+});
 
 // PUT because the body is the complete new list of assignees, which replaces the old one.
 ticketsRouter.put(

@@ -48,6 +48,7 @@ const samStats: StaffStats = {
   resolved: { total: 10, reopened: 2 },
   closed: { ...noClosed, total: 9, solvedConfirmed: 6, solvedAutomatically: 1, duplicate: 2 },
   speed: { firstReplyHours: 5.46, resolutionHours: 77 },
+  satisfaction: { count: 3, average: 4.7, byStars: [0, 0, 0, 1, 2] },
   activity: {
     publicReplies: 31,
     internalNotes: 7,
@@ -187,6 +188,7 @@ describe('UserProfilePage (admins)', () => {
     expect(screen.getByText('Duplicate').nextElementSibling?.textContent).toBe('2');
     expect(tile('Average time to the first reply')).toBe('5.5 hours');
     expect(tile('Average time to resolve')).toBe('3.2 days');
+    expect(tile('Average rating')).toBe('★★★★★ 4.7 of 5');
     expect(tile('Internal notes written')).toBe('7');
     expect(screen.getByText(/1 new · 2 in progress · 1 waiting on requester/)).toBeTruthy();
     // Not their own profile: no links into the admin's own ticket list.

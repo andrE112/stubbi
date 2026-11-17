@@ -164,3 +164,5 @@ These are proposed above; changing any of them changes this ADR before it is acc
 2. **QR code:** a small frontend QR library after the ADR-002 checks (proposed), or only the setup key as text.
 3. **Admin reset:** admins may reset another person's two-factor login, audit-logged, never their own (proposed).
 4. **Demo accounts:** the seed switches it on for the demo staff accounts with a fixed, documented secret (proposed), or the demo accounts stay without it.
+
+The author's answers (2026-11-17): all four as proposed above. The ADR itself is still waiting for the author's decision.

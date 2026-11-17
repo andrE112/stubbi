@@ -15,6 +15,7 @@ import { FormError } from '../../../components/FormError/FormError.tsx';
 import { Select } from '../../../components/Select/Select.tsx';
 import { TextField } from '../../../components/TextField/TextField.tsx';
 import { PRIORITY_LABELS } from '../../../tickets/labels.ts';
+import { ArticleSuggestions } from './ArticleSuggestions.tsx';
 import type { newTicketAction } from './newTicketAction.ts';
 import styles from './NewTicketPage.module.scss';
 
@@ -47,6 +48,9 @@ export function NewTicketPage() {
   const navigation = useNavigation();
   const saving = navigation.state !== 'idle';
   const [files, setFiles] = useState<File[]>([]);
+  // The title and category typed so far, for the help articles suggested under the title.
+  const [title, setTitle] = useState('');
+  const [categoryId, setCategoryId] = useState<number | undefined>(undefined);
   // The file picker's <input>, so the editor's paperclip button can open its dialog.
   const fileInputRef = useRef<HTMLInputElement>(null);
   const submit = useSubmit();
@@ -95,7 +99,9 @@ export function NewTicketPage() {
           autoComplete="off"
           placeholder="A short summary of the problem"
           error={result?.fieldErrors.title}
+          onChange={(event) => setTitle(event.target.value)}
         />
+        <ArticleSuggestions title={title} categoryId={categoryId} />
         <MarkdownEditor
           id="ticket-description"
           name="description"
@@ -113,6 +119,7 @@ export function NewTicketPage() {
           label="Category"
           defaultValue=""
           error={result?.fieldErrors.categoryId}
+          onChange={(event) => setCategoryId(Number(event.target.value) || undefined)}
         >
           <option value="">Choose a category…</option>
           {categories.map((category) => (

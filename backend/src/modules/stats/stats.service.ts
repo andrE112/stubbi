@@ -10,7 +10,7 @@
 // Everything is counted with a few plain queries and then summed up here in TypeScript,
 // which keeps each number easy to follow. A help desk's few thousand tickets are no
 // problem for that; Step 8's dashboards can move heavy sums into SQL if ever needed.
-import { STATS_WEEKS } from '@stubbi/shared';
+import { STATS_WEEKS, summarizeRatings } from '@stubbi/shared';
 import type {
   CloseBreakdown,
   RequesterStats,
@@ -71,7 +71,11 @@ async function staffStats(user: StatsUser, now: Date): Promise<StaffStats> {
     // Resolved and closed while they were on the ticket (recorded at that moment).
     prisma.ticketOutcomeMember.findMany({
       where: { userId, outcome: 'RESOLVED' },
-      select: { ticketId: true, recordedAt: true, ticket: { select: { createdAt: true } } },
+      select: {
+        ticketId: true,
+        recordedAt: true,
+        ticket: { select: { createdAt: true, rating: true } },
+      },
     }),
     prisma.ticketOutcomeMember.findMany({
       where: { userId, outcome: 'CLOSED' },
@@ -117,6 +121,9 @@ async function staffStats(user: StatsUser, now: Date): Promise<StaffStats> {
         resolved.map((row) => row.recordedAt.getTime() - row.ticket.createdAt.getTime()),
       ),
     },
+    satisfaction: summarizeRatings(
+      resolved.flatMap((row) => (row.ticket.rating === null ? [] : [row.ticket.rating])),
+    ),
     activity: {
       publicReplies: writtenCount(false),
       internalNotes: writtenCount(true),
@@ -146,13 +153,17 @@ async function countReopenedAfter(
 }
 
 /**
- * The average time from a ticket's creation to its first public reply by Support or Admin,
- * over these tickets, in hours. A reply by the requester themselves doesn't count, even
- * when they are Support (someone asking for help as a requester). Tickets nobody has
- * replied to yet are left out. The role is the author's role today.
+ * When each of these tickets got its first public reply by Support or Admin, by ticket id.
+ * A reply by the requester themselves doesn't count, even when they are Support (someone
+ * asking for help as a requester). Tickets nobody has replied to yet are not in the
+ * result. The role is the author's role today. The reports use this too (F-17).
  */
-async function averageFirstReplyHours(ticketIds: number[]): Promise<number | null> {
-  if (ticketIds.length === 0) return null;
+export async function firstReplyTimes(
+  ticketIds: number[],
+): Promise<Map<number, { createdAt: Date; repliedAt: Date }>> {
+  const firstReply = new Map<number, { createdAt: Date; repliedAt: Date }>();
+  if (ticketIds.length === 0) return firstReply;
+
   const replies = await prisma.comment.findMany({
     where: {
       ticketId: { in: ticketIds },
@@ -169,12 +180,25 @@ async function averageFirstReplyHours(ticketIds: number[]): Promise<number | nul
   });
 
   // Oldest first, so the first reply seen for a ticket is its first reply.
-  const firstReply = new Map<number, number>();
   for (const reply of replies) {
     if (reply.authorId === reply.ticket.requesterId || firstReply.has(reply.ticketId)) continue;
-    firstReply.set(reply.ticketId, reply.createdAt.getTime() - reply.ticket.createdAt.getTime());
+    firstReply.set(reply.ticketId, {
+      createdAt: reply.ticket.createdAt,
+      repliedAt: reply.createdAt,
+    });
   }
-  return averageHours([...firstReply.values()]);
+  return firstReply;
+}
+
+/**
+ * The average time from a ticket's creation to its first reply (see firstReplyTimes), over
+ * these tickets, in hours. Null when none of them has been replied to.
+ */
+export async function averageFirstReplyHours(ticketIds: number[]): Promise<number | null> {
+  const replies = await firstReplyTimes(ticketIds);
+  return averageHours(
+    [...replies.values()].map((reply) => reply.repliedAt.getTime() - reply.createdAt.getTime()),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -260,7 +284,7 @@ async function closeBreakdown(
 }
 
 /** The average of these durations (milliseconds) in hours, to one decimal; null if none. */
-function averageHours(durationsMs: number[]): number | null {
+export function averageHours(durationsMs: number[]): number | null {
   if (durationsMs.length === 0) return null;
   const average = durationsMs.reduce((sum, ms) => sum + ms, 0) / durationsMs.length;
   return Math.round((average / ONE_HOUR_MS) * 10) / 10;

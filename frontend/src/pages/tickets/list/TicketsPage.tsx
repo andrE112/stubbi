@@ -3,13 +3,21 @@ import type { FormEvent } from 'react';
 import { Link, useLoaderData, useSearchParams } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import {
+  ACTIVE_STATUSES,
   MAX_ID,
   TICKET_PRIORITIES,
   TICKET_SEARCH_MAX_LENGTH,
   TICKET_SORT,
   TICKET_STATUSES,
 } from '@stubbi/shared';
-import type { Category, Page, TicketListItem, TicketPriority, TicketStatus } from '@stubbi/shared';
+import type {
+  Category,
+  Page,
+  TicketListItem,
+  TicketPriority,
+  TicketSortField,
+  TicketStatus,
+} from '@stubbi/shared';
 import { listCategories } from '../../../api/categories.ts';
 import { listTickets } from '../../../api/tickets.ts';
 import { requireUser } from '../../../auth/guards.ts';
@@ -19,9 +27,12 @@ import { Select } from '../../../components/Select/Select.tsx';
 import { Table } from '../../../components/Table/Table.tsx';
 import type { TableColumn } from '../../../components/Table/Table.tsx';
 import { readSort, sortForApi, useUrlSort, writeSort } from '../../../lists/sorting.ts';
+import type { Sort } from '../../../lists/sorting.ts';
 import { TextField } from '../../../components/TextField/TextField.tsx';
 import { TicketPriorityBadge } from '../../../components/TicketPriorityBadge/TicketPriorityBadge.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
+import { OverdueBadge } from '../../../components/OverdueBadge/OverdueBadge.tsx';
+import { TakeButton } from './TakeButton.tsx';
 import { formatDate } from '../../../tickets/format.ts';
 import { AssigneeNames } from '../../../components/UserName/AssigneeNames.tsx';
 import { UserName } from '../../../components/UserName/UserName.tsx';
@@ -33,19 +44,28 @@ import styles from './TicketsPage.module.scss';
 // Everything is a string here (an empty string means "no filter"), because that is what
 // the text boxes and the dropdowns work with. Keeping the filters in the URL means a
 // reload, the back button and a shared link all show the same list (same idea as UsersPage).
-type View = 'me' | 'none' | '';
+type View = 'me' | 'none' | 'queue' | '';
 
 type Filters = {
   /** The view tab: '' = all tickets, 'me' = assigned to me, 'none' = unassigned. */
   assignee: View;
   q: string;
-  status: TicketStatus | '';
+  /** One status, or 'ACTIVE' for every status still to be worked on. */
+  status: StatusFilter;
   priority: TicketPriority | '';
   categoryId: string;
   createdFrom: string;
   createdTo: string;
+  /** Only tickets past an SLA deadline (staff only; F-18). */
+  overdue: boolean;
   page: number;
 };
+
+/**
+ * The status filter: no filter, one status, or 'ACTIVE' (New, In progress and Waiting on
+ * requester together), which the dashboards link to (/tickets?status=ACTIVE).
+ */
+type StatusFilter = TicketStatus | 'ACTIVE' | '';
 
 // What the filter form is holding: the same as the filters, minus the tab and the page.
 // (The sort is chosen by clicking a column heading: lists/sorting.ts.)
@@ -69,15 +89,18 @@ const VIEW_TABS: { view: View; label: string }[] = [
   { view: '', label: 'All' },
   { view: 'me', label: 'Assigned to me' },
   { view: 'none', label: 'Unassigned' },
+  // F-24: the active tickets of my teams that nobody has taken yet.
+  { view: 'queue', label: "My teams' queue" },
 ];
 
 // Values that make no sense (an unknown status, a page like "abc") are turned into "no
 // filter" instead of causing an error: anyone can type anything into the address bar.
 function toView(value: string | null): View {
-  return value === 'me' || value === 'none' ? value : '';
+  return value === 'me' || value === 'none' || value === 'queue' ? value : '';
 }
 
-function toStatus(value: string | null): TicketStatus | '' {
+function toStatus(value: string | null): StatusFilter {
+  if (value === 'ACTIVE') return value;
   return TICKET_STATUSES.find((status) => status === value) ?? '';
 }
 
@@ -110,6 +133,8 @@ function readFilters(params: URLSearchParams, isStaff: boolean): Filters {
     categoryId: toCategoryId(params.get('categoryId')),
     createdFrom: toDay(params.get('createdFrom')),
     createdTo: toDay(params.get('createdTo')),
+    // Requesters don't see deadlines, so they have no such filter either.
+    overdue: isStaff && params.get('overdue') === 'true',
     page: Number.isInteger(page) && page > 0 ? page : 1,
   };
 }
@@ -122,6 +147,7 @@ function toDraft(filters: Filters): Draft {
     categoryId: filters.categoryId,
     createdFrom: filters.createdFrom,
     createdTo: filters.createdTo,
+    overdue: filters.overdue,
   };
 }
 
@@ -133,7 +159,8 @@ function hasActiveFilters(filters: Filters): boolean {
     filters.priority !== '' ||
     filters.categoryId !== '' ||
     filters.createdFrom !== '' ||
-    filters.createdTo !== ''
+    filters.createdTo !== '' ||
+    filters.overdue
   );
 }
 
@@ -156,11 +183,13 @@ export async function ticketsLoader({ request }: LoaderFunctionArgs): Promise<Ti
     listTickets({
       assignee: filters.assignee || undefined,
       q: filters.q || undefined,
-      status: filters.status || undefined,
+      // "Active" is not a status of its own: it asks for the three that are.
+      status: filters.status === 'ACTIVE' ? ACTIVE_STATUSES : filters.status || undefined,
       priority: filters.priority || undefined,
       categoryId: filters.categoryId ? Number(filters.categoryId) : undefined,
       createdFrom: filters.createdFrom || undefined,
       createdTo: filters.createdTo || undefined,
+      overdue: filters.overdue || undefined,
       ...sortForApi(readSort(params, TICKET_SORT), TICKET_SORT),
       page: filters.page,
     }),
@@ -168,6 +197,21 @@ export async function ticketsLoader({ request }: LoaderFunctionArgs): Promise<Ti
     listCategories({ includeInactive: isStaff }),
   ]);
   return { tickets, categories, filters, isStaff };
+}
+
+/**
+ * The sort that goes with a newly applied search. Searched tickets are listed best match
+ * first (`sort=relevance` in the address, so no column heading shows as sorted), unless a
+ * column was chosen. Without search words there is nothing to be relevant to, so the list
+ * goes back to the usual order. A click on a heading replaces relevance like any sort.
+ */
+function sortForSearch(q: string, sort: Sort<TicketSortField>): Sort<TicketSortField> {
+  const usual = { key: TICKET_SORT.defaults.sort, order: TICKET_SORT.defaults.order };
+  const columnChosen =
+    sort.key !== 'relevance' && (sort.key !== usual.key || sort.order !== usual.order);
+  if (q && !columnChosen) return { key: 'relevance', order: 'desc' };
+  if (!q && sort.key === 'relevance') return usual;
+  return sort;
 }
 
 export function TicketsPage() {
@@ -208,7 +252,8 @@ export function TicketsPage() {
     if (draft.categoryId) next.set('categoryId', draft.categoryId);
     if (draft.createdFrom) next.set('createdFrom', draft.createdFrom);
     if (draft.createdTo) next.set('createdTo', draft.createdTo);
-    writeSort(next, sort, TICKET_SORT);
+    if (draft.overdue) next.set('overdue', 'true');
+    writeSort(next, sortForSearch(draft.q.trim(), sort), TICKET_SORT);
     setSearchParams(next);
   }
 
@@ -216,7 +261,7 @@ export function TicketsPage() {
     // Clearing the filters keeps the view tab and the sort: they are other kinds of choice.
     const next = new URLSearchParams();
     if (filters.assignee) next.set('assignee', filters.assignee);
-    writeSort(next, sort, TICKET_SORT);
+    writeSort(next, sortForSearch('', sort), TICKET_SORT);
     setSearchParams(next);
   }
 
@@ -228,6 +273,16 @@ export function TicketsPage() {
       next.set('assignee', view);
     } else {
       next.delete('assignee');
+    }
+    // The queue starts with the most urgent tickets, unless a column was chosen already.
+    // Leaving it drops that sort again, so the other tabs keep their own (newest first).
+    const queueSort = next.get('sort') === 'priority' && next.get('order') === 'desc';
+    if (view === 'queue' && !next.has('sort')) {
+      next.set('sort', 'priority');
+      next.set('order', 'desc');
+    } else if (view !== 'queue' && filters.assignee === 'queue' && queueSort) {
+      next.delete('sort');
+      next.delete('order');
     }
     return next.toString();
   }
@@ -243,11 +298,14 @@ export function TicketsPage() {
   }
 
   const heading = isStaff ? 'Tickets' : 'My tickets';
-  const emptyMessage = filtered
-    ? 'No tickets match these filters.'
-    : isStaff
-      ? 'There are no tickets here yet.'
-      : 'You have not created any tickets yet.';
+  const inQueue = filters.assignee === 'queue';
+  const emptyMessage = inQueue
+    ? "Your teams' queue is empty: every ticket of your teams has been taken."
+    : filtered
+      ? 'No tickets match these filters.'
+      : isStaff
+        ? 'There are no tickets here yet.'
+        : 'You have not created any tickets yet.';
 
   return (
     <div className={styles.page}>
@@ -288,6 +346,7 @@ export function TicketsPage() {
           onChange={(event) => setDraft({ ...draft, status: toStatus(event.target.value) })}
         >
           <option value="">All statuses</option>
+          <option value="ACTIVE">Active (not resolved or closed)</option>
           {TICKET_STATUSES.map((status) => (
             <option key={status} value={status}>
               {STATUS_LABELS[status]}
@@ -334,6 +393,17 @@ export function TicketsPage() {
           value={draft.createdTo}
           onChange={(event) => setDraft({ ...draft, createdTo: toDay(event.target.value) })}
         />
+        {isStaff && (
+          // Past a deadline of the SLA (F-18): only Support and Admin see deadlines.
+          <label className={styles.checkbox}>
+            <input
+              type="checkbox"
+              checked={draft.overdue}
+              onChange={(event) => setDraft({ ...draft, overdue: event.target.checked })}
+            />
+            Overdue only
+          </label>
+        )}
         <div className={styles.filterButtons}>
           <Button type="submit">Apply filters</Button>
           {filtered && (
@@ -344,9 +414,17 @@ export function TicketsPage() {
         </div>
       </form>
 
+      {inQueue && (
+        <p className={styles.hint}>
+          Active tickets of the groups you are in that no one has taken yet. <em>Take it</em>{' '}
+          assigns you; the group stays on the ticket.
+        </p>
+      )}
+
       <Table
         caption={heading}
-        columns={COLUMNS}
+        // In the queue each row has a "Take it" button.
+        columns={inQueue ? [...COLUMNS, { label: 'Action' }] : COLUMNS}
         sort={sort}
         onSort={onSort}
         isEmpty={tickets.items.length === 0}
@@ -359,7 +437,10 @@ export function TicketsPage() {
               <Link to={`/tickets/${ticket.id}`}>{ticket.title}</Link>
             </td>
             <td>
-              <TicketStatusBadge status={ticket.status} />
+              <span className={styles.badges}>
+                <TicketStatusBadge status={ticket.status} />
+                <OverdueBadge sla={ticket.sla} />
+              </span>
             </td>
             <td>
               <TicketPriorityBadge priority={ticket.priority} />
@@ -373,6 +454,11 @@ export function TicketsPage() {
             </td>
             <td>{formatDate(ticket.createdAt)}</td>
             <td>{formatDate(ticket.updatedAt)}</td>
+            {inQueue && (
+              <td>
+                <TakeButton ticketId={ticket.id} title={ticket.title} />
+              </td>
+            )}
           </tr>
         ))}
       </Table>

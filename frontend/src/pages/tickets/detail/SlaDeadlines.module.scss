@@ -1,0 +1,12 @@
+// A deadline: the date and time, then its state as a badge or a short note.
+.deadline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.left {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}

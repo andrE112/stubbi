@@ -39,6 +39,7 @@ export const ticketEventTypeSchema = z.enum([
   'ASSIGNED',
   'ASSIGNEES_CHANGED',
   'STATUS_CHANGED',
+  'RATED',
 ]);
 export type TicketEventType = z.infer<typeof ticketEventTypeSchema>;
 
@@ -59,6 +60,8 @@ export const auditActionSchema = z.enum([
   'GROUP_MEMBER_ADDED',
   'GROUP_MEMBER_REMOVED',
   'TICKET_DELETED',
+  'SLA_TARGETS_UPDATED',
+  'ARTICLE_DELETED',
 ]);
 export type AuditAction = z.infer<typeof auditActionSchema>;
 export const AUDIT_ACTIONS = auditActionSchema.options;

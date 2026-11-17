@@ -107,6 +107,9 @@ export function CommentForm({
           onAttachClick={() => fileInputRef.current?.click()}
           mentionCandidates={candidates}
           files={files}
+          // Support and Admin can link a help article; in a public reply only one the
+          // requester may read (F-19).
+          articleLinks={canAddInternalNote ? { publicOnly: !isInternal } : undefined}
         />
 
         {canComment && canAddInternalNote && (

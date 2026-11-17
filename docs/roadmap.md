@@ -240,14 +240,16 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 
 **Goal:** an overview and insight for each role.
 
-- [ ] Requester dashboard: open tickets, recent updates
-- [ ] Support dashboard: assigned to me, unassigned, oldest open tickets
-- [ ] Admin dashboard: tickets by status, priority and category; created vs. resolved over time; average first-response and resolution time; workload per Support user (F-16)
-- [ ] Date range filters and CSV export (F-17)
-- [ ] Own SVG chart components (bar, line); database indexes and aggregate queries for reports
+- [x] Requester dashboard: open tickets, recent updates
+- [x] Support dashboard: assigned to me, unassigned, oldest open tickets
+- [x] Admin dashboard: tickets by status, priority and category; workload per Support user (F-16). Created vs. resolved over time and the average first-response and resolution time are on the admin's *Reports* page
+- [x] Date range filters and CSV export (F-17)
+- [x] Own chart components (a bar list in HTML and CSS, a line chart in SVG); database indexes and aggregate queries for reports
 
 **Agents & skills:** the `dataviz` skill for chart design; `/code-review`.
 **Done when:** each role lands on a dashboard with correct, tested figures.
+
+**How it went:** the author decided four points first: the home page becomes the dashboard, admins get a separate *Reports* page, the range is chosen with presets or two dates, and the CSV export holds the range's tickets. The dashboards of requesters and Support needed no new endpoint: they are ticket lists with a filter. The charts follow the `dataviz` skill (a bar list with printed numbers, a line chart with legend, tooltip and table; the two line colours were checked with its palette validator in both themes). 744 unit, component and integration tests and 24 end-to-end tests; the new ones walk each role onto its dashboard and export a CSV whose ticket title has a comma and quotes. `/code-review` found 9 issues, all fixed: "Show all 7" opened a list with more than 7 tickets (the ticket list got an *Active* status choice), a failing overview broke the whole landing page, the ever-growing closed total flattened the other status bars, "the last 12 months" began with half a month, a tap on the line chart showed the wrong day, and tickets assigned only to deactivated accounts showed up nowhere. `/security-review` found nothing; the export already defused text a spreadsheet would run as a formula. Along the way the success badge's green was darkened slightly to reach 4.5:1 on its tint.
 
 ---
 
@@ -257,21 +259,50 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 
 **Confirmed: simple SLA (F-18)**
 
-- [ ] `SlaTarget` model seeded with the default targets; admin page to edit them
-- [ ] Calculate `responseDueAt` and `resolutionDueAt` on creation and priority change; record `firstRespondedAt`
-- [ ] *Overdue* badges on lists and detail, plus an *overdue* filter
-- [ ] SLA compliance figures on the admin dashboard
+- [x] `SlaTarget` model seeded with the default targets (by the migration); admin page to edit them
+- [x] Calculate `responseDueAt` and `resolutionDueAt` on creation and priority change; record `firstRespondedAt`
+- [x] *Overdue* badges on lists and detail, plus an *overdue* filter
+- [x] SLA compliance figures: an *Overdue* tile on the dashboard of Support and Admin, and *first response* / *resolved on time* on the *Reports* page
+
+**How the SLA went** (2026-11-15): §6 of the vision already fixed the targets, the 24/7 clock and *no escalation*; the author decided the four open points: the first response is the first public reply by Support or Admin, a priority change counts the new deadlines from the creation, target edits apply to new tickets only, and requesters don't see deadlines. Built on top of Step 8's branch, since the compliance figures go into its reports. 780 unit, component and integration tests and 25 end-to-end tests; the new ones cover the targets page, a ticket's deadlines for Support and none for the requester, and (in the API tests, which can move a ticket into the past) every overdue case. `/code-review` found 6 issues, all fixed: the end-to-end test would have reset the author's own targets in the development database, a priority change at the same moment as a first reply could overwrite a deadline already met, a failing *Overdue* count could break the whole dashboard, and three smaller ones in the wording. `/security-review` found nothing.
 
 **Candidates** (each needs the author's go-ahead and its own spec and PR):
 
-- Knowledge base / FAQ for self-help (F-19)
+- ~~Knowledge base / FAQ for self-help (F-19)~~: done (2026-11-15), see below
 - ~~Dark mode (F-20)~~: done early on the author's request (2026-11-07): a sun/moon button in the header, following the computer until clicked, kept in the browser
 - Canned responses for Support
 - Ticket tags; linking related tickets
-- Full-text search (PostgreSQL `tsvector`)
-- Satisfaction rating after resolution
+- ~~Full-text search (PostgreSQL `tsvector`)~~: done with the knowledge base (2026-11-15)
+- ~~Satisfaction rating after resolution~~: done (2026-11-15), see below
 - Two-factor authentication (TOTP): [ADR-010](adr/010-two-factor-login.md) proposed (2026-11-15); built only after the author accepts it
-- Support teams / queues
+- ~~Support teams / queues~~: done (2026-11-15), see below
+
+**Chosen: knowledge base and full-text search (F-19)**
+
+- [x] `Article` model (title, Markdown text, category, draft/published, public/internal); `/api/articles` with the permission rules (Support and Admin write, admins delete)
+- [x] Full-text search with PostgreSQL (`tsvector`, English word stems, GIN indexes): articles by title and text; tickets by title, description and comments (internal notes for Support and Admin only), best match first
+- [x] *Help* page with search, article page, editor for new and existing articles
+- [x] Suggested articles on the New ticket form while the title is typed
+- [x] *Link a help article* in the comment editor (public replies: public articles only)
+
+**How it went** (2026-11-15): the author chose the six open points: Support and Admin both write, articles can be public or internal, English language rules, suggestions on the New ticket form plus a link in replies, articles grouped by the ticket categories, and the ticket search covering title, description and comments. No new package: PostgreSQL's own full-text search with hand-written GIN expression indexes (checked that Prisma's migrations leave them alone). Built on top of the SLA branch. 821 unit, component and integration tests and 26 end-to-end tests. The end-to-end test showed that suggestions found nothing for a real title, because every word had to be in the article; suggestions now need only some of the words. `/code-review` found 4 issues, all fixed: a search could never be sorted by *Created*, the ticket search did the work for every ticket and returned an unbounded list of IDs (now limited to the requester's own tickets and the 1,000 best matches; words under 3 letters match whole), a link could land in the wrong place if the text changed while the article search was open, and the test clean-up would have deleted real articles a test account had edited. `/security-review` found nothing.
+
+**Chosen: team queues (F-24)**
+
+- [x] A category's team (`Category.teamId`); new tickets in it are assigned to that team
+- [x] *My teams' queue* in the ticket list (`assignee=queue`), *Take it* there and on the ticket page (`POST /api/tickets/:id/take`)
+- [x] Starting work assigns the starter whenever no person is assigned
+- [x] Queue sizes on the *Groups* page; a queue tile and short list on the dashboard
+
+**How it went** (2026-11-15): the author chose the four points: the groups are the teams, routing by category, a queue view with *Take it*, and Support still sees every ticket. I chose three smaller points myself, named in the PR for the author to change: routing happens only when a ticket is created, notifications stay as they were, and the menu keeps the name *Groups*. Starting work now assigns the starter whenever no person is assigned, so a started ticket leaves the queue. No new package; one new column (`Category.teamId`). 846 unit, component and integration tests and 28 end-to-end tests. The end-to-end test first failed because accounts left over from earlier runs had the same name, so it added the wrong person to the team; test accounts now get a name of their own. `/code-review` found 5 issues; 4 were fixed: a team without members would have hidden its tickets, the queue's sort stuck to the other tabs, equally urgent tickets showed newest first instead of longest waiting first, and the queue rule was written in two places. The fifth, that a ticket in my teams' queue also counts under *Assigned to me* (that view has always counted group tickets), is left for the author to decide. `/security-review` found nothing.
+
+**Chosen: satisfaction rating (F-23)**
+
+- [x] The ticket columns `rating`, `ratingComment`, `ratedAt` and the history type `RATED`; `POST /api/tickets/:id/rating` with the rule in `canRate()`
+- [x] The star form and the given rating on the ticket page; the history entry
+- [x] *Satisfaction* on the *Reports* page, the rating in the CSV export, the average in the profile statistics
+
+**How it went** (2026-11-15): the author chose 1–5 stars, once, offered on a resolved ticket and for 14 days after it was closed as solved, and visible to the team, in the reports and in the profile statistics. No new package: the stars are radio buttons styled as stars, so the keyboard and screen readers work without extra code. The rating lives in three ticket columns rather than a table of its own, since a ticket has at most one; the database also checks the 1 to 5 range. Built on top of the knowledge base branch. 833 unit, component and integration tests and 27 end-to-end tests. The end-to-end test found that the hidden radio button sat right under the star's centre and caught the click; it now sits in the corner. `/code-review` found 3 small issues, all fixed: the ratings query ran after the report's other queries instead of with them, an error message repeated the 14 days instead of using the setting, and the new feature row was out of order. `/security-review` found nothing.
 
 ---
 

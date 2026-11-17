@@ -1,0 +1,13 @@
+// Filled stars in the warning colour (amber), empty ones in the strong border colour.
+.stars {
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.filled {
+  color: var(--color-warning);
+}
+
+.empty {
+  color: var(--color-border-strong);
+}

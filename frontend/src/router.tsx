@@ -17,9 +17,16 @@ import { categoriesAction } from './pages/admin/categories/categoriesAction.ts';
 import { skipReloadOnSort } from './lists/sorting.ts';
 import { UsersPage, usersLoader } from './pages/admin/users/UsersPage.tsx';
 import { usersAction } from './pages/admin/users/usersAction.ts';
+import { ReportsPage, reportsLoader } from './pages/admin/reports/ReportsPage.tsx';
+import {
+  SlaTargetsPage,
+  slaTargetsAction,
+  slaTargetsLoader,
+} from './pages/admin/sla/SlaTargetsPage.tsx';
 import { GroupsPage, groupsLoader } from './pages/groups/GroupsPage.tsx';
 import { groupsAction } from './pages/groups/groupsAction.ts';
 import { TicketsPage, ticketsLoader } from './pages/tickets/list/TicketsPage.tsx';
+import { ticketsAction } from './pages/tickets/list/ticketsAction.ts';
 import { NewTicketPage, newTicketLoader } from './pages/tickets/new/NewTicketPage.tsx';
 import { newTicketAction } from './pages/tickets/new/newTicketAction.ts';
 import { TicketDetailPage, ticketLoader } from './pages/tickets/detail/TicketDetailPage.tsx';
@@ -33,6 +40,13 @@ import {
   notificationsLoader,
 } from './pages/notifications/NotificationsPage.tsx';
 import { ProfilePage, profileAction, profileLoader } from './pages/profile/ProfilePage.tsx';
+import { HelpPage, helpLoader } from './pages/help/HelpPage.tsx';
+import { ArticlePage, articleAction, articleLoader } from './pages/help/ArticlePage.tsx';
+import {
+  ArticleEditPage,
+  articleEditAction,
+  articleEditLoader,
+} from './pages/help/ArticleEditPage.tsx';
 import { UserProfilePage, userProfileLoader } from './pages/users/UserProfilePage.tsx';
 import { ErrorPage } from './pages/error/ErrorPage.tsx';
 import { PageLoader } from './components/PageLoader/PageLoader.tsx';
@@ -93,7 +107,12 @@ export const routes: RouteObject[] = [
           },
           // Tickets: every logged-in role. The API decides which tickets a person sees and
           // what they may do with them. React Router ranks the fixed path "new" above ":id".
-          { path: 'tickets', element: <TicketsPage />, loader: ticketsLoader },
+          {
+            path: 'tickets',
+            element: <TicketsPage />,
+            loader: ticketsLoader,
+            action: ticketsAction,
+          },
           {
             path: 'tickets/new',
             element: <NewTicketPage />,
@@ -110,6 +129,13 @@ export const routes: RouteObject[] = [
           { path: 'groups', element: <GroupsPage />, loader: groupsLoader, action: groupsAction },
           // Admin only: the loaders send everybody else to /forbidden.
           { path: 'admin/users', element: <UsersPage />, loader: usersLoader, action: usersAction },
+          { path: 'admin/reports', element: <ReportsPage />, loader: reportsLoader },
+          {
+            path: 'admin/sla',
+            element: <SlaTargetsPage />,
+            loader: slaTargetsLoader,
+            action: slaTargetsAction,
+          },
           {
             path: 'admin/categories',
             element: <CategoriesPage />,
@@ -134,6 +160,27 @@ export const routes: RouteObject[] = [
           },
           // Admin only: another person's profile and statistics, opened from their name.
           { path: 'users/:id', element: <UserProfilePage />, loader: userProfileLoader },
+          // The knowledge base (F-19): every role reads; Support and Admin write. The fixed
+          // path "new" ranks above ":id".
+          { path: 'help', element: <HelpPage />, loader: helpLoader },
+          {
+            path: 'help/new',
+            element: <ArticleEditPage />,
+            loader: articleEditLoader,
+            action: articleEditAction,
+          },
+          {
+            path: 'help/:id',
+            element: <ArticlePage />,
+            loader: articleLoader,
+            action: articleAction,
+          },
+          {
+            path: 'help/:id/edit',
+            element: <ArticleEditPage />,
+            loader: articleEditLoader,
+            action: articleEditAction,
+          },
           { path: 'forbidden', element: <ForbiddenPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

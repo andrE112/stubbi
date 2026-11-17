@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useFetcher, useLoaderData } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import { CATEGORY_SORT } from '@stubbi/shared';
-import type { Category } from '@stubbi/shared';
+import type { Category, GroupOption } from '@stubbi/shared';
 import { listCategories } from '../../../api/categories.ts';
+import { listGroupOptions } from '../../../api/groups.ts';
 import { requireRole, requireUser } from '../../../auth/guards.ts';
 import { Badge } from '../../../components/Badge/Badge.tsx';
 import { Button } from '../../../components/Button/Button.tsx';
@@ -13,27 +14,36 @@ import type { TableColumn } from '../../../components/Table/Table.tsx';
 import { TextField } from '../../../components/TextField/TextField.tsx';
 import { sortRows, useUrlSort } from '../../../lists/sorting.ts';
 import type { categoriesAction } from './categoriesAction.ts';
-import { RenameCategoryDialog } from './RenameCategoryDialog.tsx';
+import { EditCategoryDialog } from './EditCategoryDialog.tsx';
+import { TeamSelect } from './TeamSelect.tsx';
 import styles from './CategoriesPage.module.scss';
 
 // Admin only, like the users page (docs/vision-and-features.md §8): requireRole sends
 // everybody else to the "forbidden" page, and the API checks the role again anyway.
-export async function categoriesLoader({ request }: LoaderFunctionArgs): Promise<Category[]> {
+export async function categoriesLoader({
+  request,
+}: LoaderFunctionArgs): Promise<{ categories: Category[]; teams: GroupOption[] }> {
   const user = await requireUser(request);
   requireRole(user, ['ADMIN']);
-  // includeInactive: an admin also needs to see the deactivated ones, to reactivate them.
-  return listCategories({ includeInactive: true });
+  const [categories, teams] = await Promise.all([
+    // includeInactive: an admin also needs to see the deactivated ones, to reactivate them.
+    listCategories({ includeInactive: true }),
+    // The active groups, as teams a category can send its new tickets to (F-24).
+    listGroupOptions(),
+  ]);
+  return { categories, teams };
 }
 
 // The table's columns; Name and Status sort the list (fields of CATEGORY_SORT).
 const COLUMNS: TableColumn[] = [
   { label: 'Name', sortKey: 'name' },
   { label: 'Status', sortKey: 'status' },
+  { label: 'Team' },
   { label: 'Actions' },
 ];
 
 export function CategoriesPage() {
-  const categories = useLoaderData<typeof categoriesLoader>();
+  const { categories, teams } = useLoaderData<typeof categoriesLoader>();
   // The admin gets every category at once, so the page sorts them itself (lists/sorting.ts).
   const { sort, onSort } = useUrlSort(CATEGORY_SORT);
   const sortedCategories = sortRows(categories, sort, {
@@ -41,7 +51,7 @@ export function CategoriesPage() {
     // Ascending: active ones first, as the list reads "Active" before "Inactive".
     status: (category) => (category.isActive ? 0 : 1),
   });
-  const [renaming, setRenaming] = useState<Category | null>(null);
+  const [editing, setEditing] = useState<Category | null>(null);
 
   // One fetcher for the "add" form and one for the Deactivate / Reactivate buttons.
   // A fetcher sends a form to the route's action without leaving the page, and keeps
@@ -84,6 +94,11 @@ export function CategoriesPage() {
             autoComplete="off"
             error={addFetcher.data?.fieldErrors.name}
           />
+          <TeamSelect
+            id="new-category-team"
+            teams={teams}
+            error={addFetcher.data?.fieldErrors.teamId}
+          />
           <Button type="submit" disabled={addFetcher.state !== 'idle'}>
             {addFetcher.state !== 'idle' ? 'Adding…' : 'Add category'}
           </Button>
@@ -108,14 +123,15 @@ export function CategoriesPage() {
                 {category.isActive ? 'Active' : 'Inactive'}
               </Badge>
             </td>
+            <td>{category.team?.name ?? '–'}</td>
             <td>
               <div className={styles.rowActions}>
                 <Button
                   variant="secondary"
-                  aria-label={`Rename ${category.name}`}
-                  onClick={() => setRenaming(category)}
+                  aria-label={`Edit ${category.name}`}
+                  onClick={() => setEditing(category)}
                 >
-                  Rename
+                  Edit
                 </Button>
                 <Button
                   variant="secondary"
@@ -131,11 +147,12 @@ export function CategoriesPage() {
         ))}
       </Table>
 
-      {renaming && (
-        <RenameCategoryDialog
-          key={renaming.id}
-          category={renaming}
-          onClose={() => setRenaming(null)}
+      {editing && (
+        <EditCategoryDialog
+          key={editing.id}
+          category={editing}
+          teams={teams}
+          onClose={() => setEditing(null)}
         />
       )}
     </div>

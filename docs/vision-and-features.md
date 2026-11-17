@@ -84,6 +84,10 @@ flowchart LR
 | **Notification** | In-app or email message about a relevant change |
 | **SLA target** | Time allowed for the first response and for resolution, per priority (see §6) |
 | **First response** | The first public comment by Support or Admin on a ticket |
+| **Team** | A group that a category sends its new tickets to (F-24). The groups are the teams; there is no separate kind of team |
+| **Queue** | A team's active tickets that no person has taken yet. Taking one (or starting work on it) assigns a person; the team stays on the ticket |
+| **Rating** | The requester's 1 to 5 stars (and an optional comment) for a ticket's solution, given once |
+| **Article** | A help text in the knowledge base, in one ticket category. *Published* or a draft; *public* (requesters can read it) or *internal* (only Support and Admin) |
 
 ## 5. Ticket lifecycle
 
@@ -112,7 +116,7 @@ stateDiagram-v2
 | From | To | Allowed for | Rule |
 |---|---|---|---|
 | — | New | Requester (for themselves), Support, Admin (for any requester) | Ticket created |
-| New | In Progress | Support, Admin (any of them, assigned or not) | If the ticket has no assignee, the user who starts work becomes its assignee. The history always shows who started it |
+| New | In Progress | Support, Admin (any of them, assigned or not) | If no person is assigned (nobody at all, or only a group), the user who starts work becomes its assignee; a group stays. The history always shows who started it |
 | In Progress | Waiting on Requester | Support, Admin | Requires a public comment saying what is needed |
 | Waiting on Requester | In Progress | Requester (automatically, by commenting; from Step 6), Support, Admin | — |
 | In Progress, Waiting on Requester | Resolved | Support, Admin | Requires a public comment describing the solution |
@@ -133,10 +137,16 @@ Each priority has two targets that an admin can edit. The defaults are:
 | Medium | 8 hours | 3 days |
 | Low | 1 day | 5 days |
 
-- When a ticket is created, or its priority changes, Stubbi calculates the **response due** and **resolution due** times from the targets.
-- The clock runs on calendar time, 24/7. There are no business hours and the clock never pauses.
-- Tickets past a deadline show an **Overdue** badge. Support can filter lists by *overdue*.
-- No automatic escalation. Reports show how many tickets met their targets (Step 8/9).
+- When a ticket is created, Stubbi calculates its **response due** and **resolution due** times: the creation time plus the targets of its priority.
+- **A priority change** calculates them again with the new priority's targets, still **counted from the creation**: a ticket that waited two days and is then raised to *Urgent* is overdue at once. A deadline that was already met stays as it was (the first response was given, or the ticket was resolved).
+- **Editing the targets** changes only what later tickets get (and tickets whose priority changes afterwards). Existing tickets keep their deadlines, so past figures never change after the fact.
+- **The first response** is the first public reply by Support or Admin: a comment, or the note written with a status change. Internal notes don't count, nor does starting work without a word, nor a reply by the ticket's own requester (a Support user asking for help themself).
+- The clock runs on calendar time, 24/7. There are no business hours and the clock never pauses, also not while the ticket waits on the requester.
+- **Overdue** means: the ticket is still open (New, In progress or Waiting on requester), and either nobody has responded and the response deadline has passed, or the resolution deadline has passed. A resolved or closed ticket is never overdue: it has met or missed its deadlines already.
+- Overdue tickets show an **Overdue** badge in the lists (the tooltip says which deadline); the ticket page shows both deadlines with *Met*, *Missed*, *Overdue* or the time left. The ticket list has an *Overdue only* filter, and the dashboard of Support and Admin an *Overdue* tile that links to it.
+- **Only Support and Admin see deadlines.** For requesters they are a working tool of the team: the API leaves them out, and the *overdue* filter does nothing for them.
+- Admins edit the targets on the *SLA* page, in hours (quarter hours are the finest step). Each change is written to the audit log.
+- No automatic escalation. The *Reports* page shows how many tickets met their targets: *first response on time* for the tickets created in the range (an open ticket past its deadline without a response counts as late; one closed without any response, such as a duplicate, is not counted), and *resolved on time* for the tickets resolved in it. The CSV export has both deadlines.
 
 ## 7. Feature catalogue
 
@@ -150,7 +160,7 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 | F-04 | User management | Admin creates, edits and deactivates accounts and assigns roles | Must | 4 | Done |
 | F-05 | Categories | Admin manages ticket categories | Must | 4 | Done |
 | F-06 | Create ticket | Form with title, description, category and priority (the requester suggests one, default Medium; Support may change it later). Attachments come in Step 6 | Must | 5 | Done |
-| F-07 | Ticket lists | Role-specific lists with filters, sorting (click a column heading; again for the other direction), pagination, search | Must | 5 | Done |
+| F-07 | Ticket lists | Role-specific lists with filters, sorting (click a column heading; again for the other direction), pagination, search. Since Step 9 the search finds words anywhere in a ticket's conversation, best match first (§9 *Knowledge base and full-text search*) | Must | 5 | Done |
 | F-08 | Ticket detail & editing | View and update fields within permissions | Must | 5 | Done |
 | F-09 | Assignment | Assign one or several active Support or Admin users (no limit; the API takes at most 100 per request as a safety bound), add or remove them. Someone whose account is deactivated while assigned may stay on the ticket. While *New* a ticket may have none; once work has started at least one stays | Must | 5 | Done |
 | F-10 | Status workflow | Lifecycle from §5 enforced in the API | Must | 5 | Done |
@@ -159,13 +169,15 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 | F-13 | Attachments | Up to 5 files per comment (chosen, or dragged onto the text box or file picker, several at once), or on the ticket itself (when creating it, or later by whoever may edit its description). At most 10 MB each; images (PNG, JPEG, GIF, WebP), PDF, text/log/CSV, Word, Excel, PowerPoint and ZIP. Files are permanent. Files on internal notes are only for Support and Admin. **Pictures show inside the text:** a picture attached while writing is placed at the cursor and shows there; pictures not placed in the text show below it. Clicking one opens a large viewer with zoom and arrows to the ticket's other pictures. With two or more files, **Download all** saves them as one ZIP | Should | 6 | Done |
 | F-14 | In-app notifications | A bell in the header with the number of unread notifications and a panel with the newest ones; a *Notifications* page with all of them. Each opens its ticket and is then read; *Mark all as read*. Who is told about what: see §9 *Notifications*. **Live:** an open ticket, a ticket list and the bell refresh by themselves when something changes ([ADR-009](adr/009-live-updates.md)) | Should | 7 | Done |
 | F-15 | Email notifications | The same news as an email with a link to the ticket (never the text that was written), plus a confirmation to the requester for a new ticket. One switch on the profile page turns emails off; on by default. Sent over SMTP; in development and the demo Mailpit catches them | Should | 7 | Done |
-| F-16 | Dashboards | Role-specific overview pages and KPIs | Should | 8 | Planned |
-| F-17 | Reports & export | Charts over time, CSV export | Could | 8 | Planned |
-| F-18 | SLA (simple) | Deadlines from priority, overdue badges and filter, editable targets | Should | 9 | Planned |
-| F-19 | Knowledge base | Self-help articles for requesters | Could | 9 | Candidate |
+| F-16 | Dashboards | The page everyone lands on after logging in, different per role: a requester sees what waits for them and what changed lately; Support their work (assigned to me, unassigned, the oldest active tickets); an admin the same plus an overview of all tickets by status, priority, category and person. It updates live | Should | 8 | Done |
+| F-17 | Reports & export | A *Reports* page for admins: for a range of days (the last 7, 30 or 90 days, 12 months, or any two dates) the tickets created and resolved over time, totals, the average time to the first reply and to resolve, and the created tickets by priority and category. The range's tickets can be exported as a CSV file | Could | 8 | Done |
+| F-18 | SLA (simple) | Deadlines from priority, overdue badges and filter, editable targets, compliance in the reports (§6) | Should | 9 | Done |
+| F-19 | Knowledge base | Help articles in Markdown, written by Support and Admin, grouped by ticket category, public or internal, draft or published. A *Help* page with a search; matching articles suggested while a requester types a new ticket's title; a link to an article inserted into a reply. Comes with full-text search for articles and tickets (§9) | Could | 9 | Done |
 | F-20 | Dark mode | Light and dark UI theme. It follows the computer's setting until the sun/moon button in the header is clicked; the choice is kept in the browser | Could | 9 | Done |
 | F-21 | Groups | Admins create groups of Support/Admin users, rename them, activate and deactivate them, and add or remove members. On the *Groups* page Support can ask to join a group; a member of the group or an admin accepts or declines, and the person asking can withdraw. Members can add people directly and leave. A ticket can be assigned to whole groups (a live link: the group's current members count as assignees), and groups can be @-mentioned like people, as can `@all`, `@Support` and `@Admin` | Should | 6 | Done |
 | F-22 | Profile statistics | Numbers on the profile page: for Support and Admin their active tickets, the tickets resolved and closed while they were on them (closed split by how they ended), average time to the first reply and to the solution, replies and notes written, and a weekly chart of closed tickets; for requesters their open tickets (with what waits for them) and how their tickets ended. Everyone sees their own; an admin sees anyone's by clicking their name anywhere in the app | Should | 6 | Done |
+| F-23 | Satisfaction rating | The requester rates a solved ticket once with 1 to 5 stars and an optional comment. Support and Admin see it on the ticket; the *Reports* page shows the average and how many per star; the profile statistics show each Support person's average | Could | 9 | Done |
+| F-24 | Team queues | A category can have a team (one of the groups): its new tickets are assigned to that team automatically. *My teams' queue* in the ticket list shows the active tickets of my teams that no person has taken yet, the most urgent first, with *Take it*. Queue sizes on the *Groups* page and the dashboard | Could | 9 | Done |
 
 ## 8. Permissions matrix
 
@@ -192,11 +204,21 @@ The UI hides what a user can't do, but **the API is the source of truth** and ch
 | Delete ticket | ❌ | ❌ | ✅ |
 | See deactivated categories (to filter older tickets) | ❌ | ✅ | ✅ |
 | Manage accounts, categories, SLA targets | ❌ | ❌ | ✅ |
+| See SLA deadlines, the Overdue badge and filter | ❌ | ✅ | ✅ |
 | See profile statistics | Own | Own | Own and everyone's (click a name) |
 | Read notifications, mark them as read, switch emails on or off | Own | Own | Own |
-| View reports | ❌ | Own statistics | ✅ |
+| Dashboard | Own tickets | Own work | Own work and the overview of all tickets |
+| View reports and export tickets as CSV | ❌ | ❌ (own statistics on the profile) | ✅ |
+| Take a ticket (assign oneself while no person is assigned, e.g. from a team's queue) | ❌ | ✅ | ✅ |
+| Give a category a team (where its new tickets go) | ❌ | ❌ | ✅ |
+| Rate the solution (once, 1–5 stars) | Own ticket while *Resolved* or up to 14 days after it was closed as solved | ❌ | ❌ |
+| See a ticket's rating | Own tickets | ✅ | ✅ |
+| Read help articles | Published public ones | All, also drafts and internal ones | All, also drafts and internal ones |
+| Write and edit help articles, publish them, mark them internal | ❌ | ✅ | ✅ |
+| Delete a help article | ❌ | ❌ | ✅ |
+| Link a help article in a reply | ❌ | Published ones; in a public reply only public ones | Published ones; in a public reply only public ones |
 
-A user who tries to open a ticket they may not see gets **404 Not Found**, not 403, so they can't tell whether the ticket exists.
+A user who tries to open a ticket they may not see gets **404 Not Found**, not 403, so they can't tell whether the ticket exists. The same goes for a draft or internal help article opened by a requester.
 
 ## 9. Decisions log
 
@@ -242,6 +264,41 @@ Follow-up decisions (2026-11-04):
   - **Requesters:** their open tickets by status, with *Waiting on you* highlighted and linking to those tickets; tickets raised, how the closed ones ended (same split as above) and how often they reopened a resolved ticket.
   - **Who was on a ticket** when it was resolved or closed is recorded at that moment (its personal assignees and the members of its groups then), because groups are a live link: joining or leaving a group later doesn't change anyone's past numbers. Tickets resolved or closed before this feature use the people on them when it was introduced.
   - **Who sees what:** everyone their own. For an admin, every person's name in the app is a link to that person's profile with their numbers (`/users/:id`): the Users list, a ticket's requester, *created by* and assignees (also group members), comment authors, the history, file uploaders and group members. Support and requesters see names as plain text.
+- **Dashboards and reports** (F-16, F-17, 2026-11-14):
+  - **The dashboard is the home page.** Logging in lands on it; the menu calls it *Dashboard*. The line that says whether the API and its database answer moved to the bottom of the page.
+  - **Requester:** how many of their tickets are open and how many wait for their answer (highlighted when there are any), a short list of the waiting ones and of the most recently updated ones.
+  - **Support:** their active tickets (assigned by name or through a group, the most urgent first), the active tickets nobody is assigned to (highlighted when there are any), and the oldest active tickets. *Active* means New, In progress or Waiting on requester, as in the profile statistics.
+  - **Admin:** the same as Support, since admins can be assigned too, plus *All tickets now*: the open tickets by status (the closed ones as a number below, since that total only grows and would dwarf the rest as a bar), the active ones by priority, by category and per person (every active Support user, also with 0; an admin only when they have tickets; those not assigned to anyone; and, when there are any, those assigned only to deactivated accounts or to a group without members). If the overview can't be loaded, the rest of the dashboard still shows.
+  - **Short lists** show 5 tickets and link to the ticket list with the same filter. For that the ticket list's *Status* filter got the choice *Active (not resolved or closed)*, so "Show all 7" opens exactly those 7. They are ordinary ticket lists, so the API decides here too which tickets someone may see.
+  - **Reports** are for admins. One row of filters at the top decides the range for everything below it: four presets (the last 7, 30 or 90 days, the last 12 months; 30 days to start with; "12 months" is this month so far and the eleven before it, so the time line starts with a whole month) and two date fields for any other range, at most two years. The range is in the page's address, so a link or a reload shows the same report.
+    - *Created:* tickets created in the range. *Resolved:* tickets resolved in the range whose solution still stands (a reopened ticket is not counted until it is resolved again). *Closed without a solution:* closed in the range as duplicate, invalid or cancelled.
+    - *Average time to the first reply* is counted over the tickets created in the range, *average time to resolve* over those resolved in it; both as in the profile statistics.
+    - The time line counts per day for up to 31 days, per week (from Monday) up to half a year, per month beyond. The first and the last week or month can cover fewer days than the others; the page says so. Days are calendar days in UTC, like the ticket list's date filter.
+  - **CSV export:** one row per ticket created in the range, oldest first: number, title, status, priority, category, requester, assignees, groups, and when it was created, first replied to, resolved and closed (UTC), with the close reason. The file opens in Excel and other spreadsheets. Text a spreadsheet would run as a formula (a title starting with `=`, `+`, `-` or `@`) gets a single quote in front, so opening the file can't do anything.
+  - **Charts** are our own: bars with every number printed next to them, and a line chart with a legend, a tooltip that follows the pointer (or the arrow keys) and the same numbers as a table. No chart library.
+- **Team queues** (F-24, 2026-11-15):
+  - **The groups are the teams.** No new kind of team: members, requests to join and @-mentions stay as they are, and the menu keeps calling them *Groups*.
+  - **Routing by category.** An admin can give each category a team (*Categories* page). A new ticket in that category is assigned to that team at once; the history shows it as done by the system. A category without a team, or whose team was deactivated or has no members, leaves new tickets unassigned as before (a team nobody is in would hide them: they would be in nobody's queue, and no longer *Unassigned*). Routing happens only when a ticket is created: changing a ticket's category later, or a category's team, doesn't move existing tickets.
+  - **My teams' queue** is a view of the ticket list for Support and Admin: the active tickets (New, In progress, Waiting on requester) assigned to a group I am in that no person has taken yet, the most urgent first and, among equally urgent ones, the one waiting longest. Each row has **Take it**: it assigns me personally, the team stays on the ticket, and the ticket opens. If someone was quicker, the row says who. The ticket page has the same button while no person is assigned.
+  - **Starting work takes the ticket** too: the person who starts work on a ticket that has no person yet becomes its assignee, also when a group is assigned. (Before, only a ticket with nobody at all, no person and no group, got the person starting it.)
+  - **Where the queue shows:** its size on each group's card on the *Groups* page, and a *My teams' queue* tile and short list on the dashboard of Support and Admin.
+  - **Notifications don't change:** a new ticket is still announced to every active Support user, routed or not.
+  - **Support still sees every ticket.** Queues only help to focus; the permission rules are unchanged.
+- **Satisfaction rating** (F-23, 2026-11-15):
+  - **1 to 5 stars** ("Very unhappy" to "Very happy") and an optional comment of up to 1,000 characters.
+  - **Who and when:** only the ticket's requester, and **once**: a rating can't be changed. It is offered on the ticket page while the ticket is *Resolved* (next to *Confirm solved* and *Reopen*) and after it was closed as solved (confirmed, or closed automatically after 7 days) for 14 more days. A ticket closed as a duplicate, invalid or cancelled had no solution and is never rated. A rating given while *Resolved* stays if the requester reopens the ticket afterwards.
+  - **Who sees it:** the requester their own rating; Support and Admin every rating, on the ticket page and as an entry in its history ("Rita rated the solution ★★★★☆").
+  - **Reports:** a *Satisfaction* section with the average and how many ratings got 1, 2, … 5 stars, for the ratings given in the range (whenever the ticket was created). The CSV export has the rating and its comment.
+  - **Profile statistics:** for Support and Admin the average rating of the tickets resolved while they were on them (the same people who get the credit for resolving it, see *Profile statistics*); everyone on such a ticket shares its rating.
+- **Knowledge base and full-text search** (F-19, 2026-11-15):
+  - **Articles** have a title, a text in Markdown (the same editor and display as comments, without attached files) and one of the ticket categories. A new article needs an active category; an article keeps its category when that is deactivated later.
+  - **Support and Admin both write**, edit and publish. Only an admin deletes an article; the audit log keeps its title. The article page shows when it was last changed and by whom.
+  - **Drafts and internal articles.** An article starts as a draft and is only for Support and Admin until it is published. An *internal* article (for example how to reset a server) stays for Support and Admin even when published, like an internal note. Requesters see published public articles only; any other article answers "not found" for them.
+  - **The *Help* page** (in the menu for everyone) lists the articles grouped by category, with a search box; search results are listed best match first, each with its category. Support and Admin see badges for drafts and internal articles and a *Write an article* button.
+  - **Suggestions on the New ticket form.** While the title is typed (from 3 characters, after a short pause), up to 3 published public articles appear below it under *Maybe this helps*. A title is a sentence, so an article only needs to share some of its words; those sharing the most come first, and those of the chosen category before the others. They open in a new tab, so nothing typed is lost, and the ticket can still be sent as usual.
+  - **A link in a reply.** Support and Admin have a book button in the comment editor: it searches the published articles and inserts a Markdown link at the cursor. In a public reply it offers only public articles, so the requester can always open the link; in an internal note internal ones too.
+  - **Searching with English language rules.** Words are matched by their stem, so "keyboards" finds "keyboard" and "printing" finds "print"; common words such as "the" or "is" are left out. A word of 3 or more letters also matches as the start of a longer one ("keyb" finds "keyboard"), which helps while typing; shorter ones must match whole, or "a" would find everything. On the Help page and in the link search every word must appear in the article; the title counts more than the text.
+  - **Ticket search** (the ticket list's search box) finds the words in the title, the description and the comments. Internal notes are searched only for Support and Admin, so a requester can't find a ticket by a word in a note they can't read. Every word must appear somewhere in the ticket, not necessarily in the same comment. The number (`1042`) and a part of the title still work as before. With a search the best match comes first (words in the title or description count more than words in comments), until a column heading is clicked. A search lists at most the 1,000 best matches by words, which is more than anyone looks through.
 - **Notifications** (F-14, F-15, 2026-11-12):
   - **Who is told about what.** "Everyone on the ticket" means the requester and everyone assigned, personally or through a group (its members at that moment).
 

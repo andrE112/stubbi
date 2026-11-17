@@ -27,7 +27,7 @@ export async function downloadAttachment(attachment: Attachment): Promise<void> 
 }
 
 /** Steps 2 to 4 above: hands bytes in memory to the browser as a download. */
-function saveFile(blob: Blob, fileName: string) {
+export function saveFile(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

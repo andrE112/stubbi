@@ -62,7 +62,7 @@ function AppShell({ notifications }: Pick<RootLoaderData, 'notifications'>) {
         </span>
         <nav aria-label="Main" className={styles.nav}>
           <NavLink to="/" end className={linkClassName}>
-            Home
+            Dashboard
           </NavLink>
           {/* Requesters only ever see their own tickets, so the list is "My tickets" for them.
               `end` keeps "Tickets" from also lighting up on /tickets/new. */}
@@ -93,7 +93,18 @@ function AppShell({ notifications }: Pick<RootLoaderData, 'notifications'>) {
               <NavLink to="/admin/categories" className={linkClassName}>
                 Categories
               </NavLink>
+              <NavLink to="/admin/reports" className={linkClassName}>
+                Reports
+              </NavLink>
+              <NavLink to="/admin/sla" className={linkClassName}>
+                SLA
+              </NavLink>
             </>
+          )}
+          {user && (
+            <NavLink to="/help" className={linkClassName}>
+              Help
+            </NavLink>
           )}
           {user && (
             <NavLink to="/profile" className={linkClassName}>

@@ -32,6 +32,9 @@ import { StatusChangeDialog } from './StatusChangeDialog.tsx';
 import { TicketFiles } from './TicketFiles.tsx';
 import { TicketPictures, TicketText } from './TicketPictures.tsx';
 import { TicketTimeline } from './TicketTimeline.tsx';
+import { SlaDeadlines } from './SlaDeadlines.tsx';
+import { TicketRating } from './TicketRating.tsx';
+import { TakeTicketButton } from './TakeTicketButton.tsx';
 import styles from './TicketDetailPage.module.scss';
 
 type TicketLoaderData = {
@@ -134,6 +137,8 @@ export function TicketDetailPage() {
       {/* Every button comes from `actions`, which the API works out from its rules for
           this person and this ticket. The page never decides what is allowed itself. */}
       <div className={styles.actions} role="group" aria-label="Ticket actions">
+        {/* F-24: nobody has taken the ticket yet (it may be waiting in a team's queue). */}
+        {actions.canTake && <TakeTicketButton />}
         {(actions.canEditText || actions.canEditPriorityAndCategory) && (
           <Button variant="secondary" onClick={() => setOpenDialog({ kind: 'edit' })}>
             Edit ticket
@@ -174,6 +179,8 @@ export function TicketDetailPage() {
         </dd>
         <dt>Created</dt>
         <dd>{formatDateTime(ticket.createdAt)}</dd>
+        {/* The SLA deadlines (F-18): only Support and Admin get them from the API. */}
+        {ticket.sla && <SlaDeadlines ticket={ticket} sla={ticket.sla} />}
         <dt>Last updated</dt>
         <dd>{formatDateTime(ticket.updatedAt)}</dd>
         {ticket.resolvedAt && (
@@ -201,6 +208,9 @@ export function TicketDetailPage() {
           </>
         )}
       </dl>
+
+      {/* The satisfaction rating (F-23): the form for the requester, or the rating given. */}
+      <TicketRating ticket={ticket} currentUserId={currentUserId} />
 
       {actions.canAssign && (
         <AssignControl

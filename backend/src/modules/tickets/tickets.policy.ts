@@ -3,7 +3,8 @@
 // Pure functions: they only look at the ticket and the person, never at the database,
 // so every rule can be tested with a simple table. The service calls them before it
 // changes anything, and `ticketActions` tells the page which buttons to show.
-import type { TicketActions } from '@stubbi/shared';
+import { RATING_WINDOW_DAYS } from '@stubbi/shared';
+import type { CloseReason, TicketActions } from '@stubbi/shared';
 import { allowedTransitions, isStaff } from './ticket-status.ts';
 import type { Actor, TicketForRules } from './ticket-status.ts';
 
@@ -71,8 +72,48 @@ export function canAttachToTicket(ticket: TicketForRules, actor: Actor): boolean
   return canEditText(ticket, actor);
 }
 
+/** The parts of a ticket the rating rule looks at, besides its status and requester. */
+export type TicketForRating = TicketForRules & {
+  closeReason: CloseReason | null;
+  closedAt: Date | null;
+  ratedAt: Date | null;
+};
+
+/** What the ticket page's buttons look at: the rating's fields and who is assigned. */
+export type TicketForActions = TicketForRating & { assignees: unknown[] };
+
+/**
+ * "Take it" (F-24): Support and Admin take an open ticket no person is assigned to yet,
+ * typically one waiting in a team's queue.
+ */
+export function canTake(ticket: TicketForActions, actor: Actor): boolean {
+  return canAssign(ticket, actor) && ticket.assignees.length === 0;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The requester rates the solution once (F-23): while the ticket is Resolved, or once it
+ * is closed as solved (confirmed, or closed automatically), for RATING_WINDOW_DAYS after
+ * closing. A ticket closed as a duplicate, invalid or cancelled had no solution to rate.
+ */
+export function canRate(ticket: TicketForRating, actor: Actor, now: Date): boolean {
+  if (ticket.requesterId !== actor.userId || ticket.ratedAt !== null) return false;
+  if (ticket.status === 'RESOLVED') return true;
+  return (
+    ticket.status === 'CLOSED' &&
+    ticket.closeReason === null &&
+    ticket.closedAt !== null &&
+    now.getTime() - ticket.closedAt.getTime() <= RATING_WINDOW_DAYS * DAY_MS
+  );
+}
+
 /** Everything this person may do with this ticket, for the ticket page. */
-export function ticketActions(ticket: TicketForRules, actor: Actor): TicketActions {
+export function ticketActions(
+  ticket: TicketForActions,
+  actor: Actor,
+  now = new Date(),
+): TicketActions {
   return {
     canEditText: canEditText(ticket, actor),
     canEditPriorityAndCategory: canEditPriorityAndCategory(ticket, actor),
@@ -81,6 +122,8 @@ export function ticketActions(ticket: TicketForRules, actor: Actor): TicketActio
     canComment: canComment(ticket, actor),
     canAddInternalNote: canAddInternalNote(ticket, actor),
     canAttachToTicket: canAttachToTicket(ticket, actor),
+    canRate: canRate(ticket, actor, now),
+    canTake: canTake(ticket, actor),
     transitions: allowedTransitions(ticket, actor),
   };
 }

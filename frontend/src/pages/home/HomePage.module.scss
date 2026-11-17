@@ -1,8 +1,28 @@
+@use '../../styles/breakpoints';
+
 .page {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  max-width: 640px;
+  max-width: 1100px;
+
+  h1 {
+    margin: 0;
+  }
+}
+
+// The headline numbers side by side, as many as fit, wrapping on a phone.
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-3);
+}
+
+// A tile that asks for attention (something waits, tickets without anyone).
+.attention > * {
+  height: 100%;
+  border-color: var(--color-warning);
+  background: var(--color-warning-bg);
 }
 
 .links {
@@ -12,15 +32,58 @@
   margin: 0;
 }
 
-.statusCard {
-  padding: var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+// The short ticket lists: one column on a phone, side by side when there is room.
+.lists,
+.charts {
+  display: grid;
+  gap: var(--space-3);
+  align-items: start;
+
+  @include breakpoints.up('md') {
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  }
 }
 
-.statusHeading {
-  margin: 0 0 var(--space-3);
-  font-size: var(--font-size-md);
+.overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+// The section's title with the link to the reports at the other end of the line.
+.overviewHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+
+  h2 {
+    margin: 0;
+    font-size: var(--font-size-lg);
+  }
+}
+
+// The API status: a small line at the very bottom.
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+// A chart with a line of text under it that belongs to it.
+.withNote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.note {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
 }

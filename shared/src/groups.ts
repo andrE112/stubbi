@@ -55,6 +55,8 @@ export const groupSchema = z.object({
   joinRequests: z.array(groupJoinRequestSchema),
   /** The current user's own open request to join, if there is one. */
   myJoinRequestId: idSchema.nullable(),
+  /** The group's queue (F-24): its active tickets that no person has taken yet. */
+  queueSize: z.number().int().nonnegative(),
   actions: groupActionsSchema,
 });
 export type Group = z.infer<typeof groupSchema>;

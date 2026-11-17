@@ -3,13 +3,15 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import {
   adminUser,
+  apiError,
   callsTo,
   requesterUser,
   resetApiStub,
   stubApiAs,
 } from '../../../test/stubApi.ts';
-import { makeListItem, ticketPage } from '../../../test/ticketFixtures.ts';
+import { makeDetail, makeListItem, makeSla, ticketPage } from '../../../test/ticketFixtures.ts';
 import { TicketsPage, ticketsLoader } from './TicketsPage.tsx';
+import { ticketsAction } from './ticketsAction.ts';
 
 afterEach(async () => {
   cleanup();
@@ -18,8 +20,8 @@ afterEach(async () => {
 
 const categories = () =>
   Response.json([
-    { id: 1, name: 'Hardware', isActive: true },
-    { id: 2, name: 'Software', isActive: true },
+    { id: 1, name: 'Hardware', isActive: true, team: null },
+    { id: 2, name: 'Software', isActive: true, team: null },
   ]);
 
 const printer = makeListItem();
@@ -56,7 +58,7 @@ const vpn = makeListItem({
 function renderTicketsPage(url = '/tickets') {
   const router = createMemoryRouter(
     [
-      { path: '/tickets', element: <TicketsPage />, loader: ticketsLoader },
+      { path: '/tickets', element: <TicketsPage />, loader: ticketsLoader, action: ticketsAction },
       { path: '/tickets/:id', element: <p>Detail page</p> },
     ],
     { initialEntries: [url] },
@@ -127,6 +129,52 @@ describe('TicketsPage', () => {
     expect(
       (await screen.findByRole('link', { name: 'Unassigned' })).getAttribute('aria-current'),
     ).toBe('page');
+  });
+
+  it("offers my teams' queue, the most urgent first, with Take it on each row", async () => {
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+      'POST /api/tickets/12/take': () => Response.json(makeDetail()),
+    });
+    const router = renderTicketsPage();
+
+    const tabs = within(await screen.findByRole('navigation', { name: 'Ticket views' }));
+    fireEvent.click(tabs.getByRole('link', { name: "My teams' queue" }));
+    await waitFor(() =>
+      expect(router.state.location.search).toBe('?assignee=queue&sort=priority&order=desc'),
+    );
+    expect(screen.getByText(/no one has taken yet/)).toBeTruthy();
+
+    // Back on All, the queue's sort is gone again.
+    fireEvent.click(tabs.getByRole('link', { name: 'All' }));
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    fireEvent.click(tabs.getByRole('link', { name: "My teams' queue" }));
+    await waitFor(() =>
+      expect(router.state.location.search).toBe('?assignee=queue&sort=priority&order=desc'),
+    );
+
+    // Taking a ticket opens it.
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Take #12 Printer on floor 2 is jammed' }),
+    );
+    expect(await screen.findByText('Detail page')).toBeTruthy();
+    expect(callsTo(fetchStub, 'POST', '/api/tickets/12/take')).toHaveLength(1);
+  });
+
+  it('says who was quicker when a ticket was taken already', async () => {
+    await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+      'POST /api/tickets/12/take': () =>
+        apiError(409, 'CONFLICT', 'This ticket has been taken already: Nina Network.'),
+    });
+    renderTicketsPage('/tickets?assignee=queue');
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Take #12 Printer on floor 2 is jammed' }),
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain('Nina Network');
   });
 
   it('puts a changed filter into the URL and loads the matching list', async () => {
@@ -203,6 +251,25 @@ describe('TicketsPage', () => {
     await waitFor(() => expect(router.state.location.search).toBe('?status=NEW&order=asc'));
   });
 
+  it('shows the active tickets for "status=ACTIVE", as the dashboards link to it', async () => {
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    renderTicketsPage('/tickets?assignee=me&status=ACTIVE');
+
+    await screen.findByText('Printer on floor 2 is jammed');
+    // "Active" is a choice of the Status filter, and asks the API for the three statuses
+    // that still need work.
+    expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe('ACTIVE');
+    const asked = new URL(
+      String(callsTo(fetchStub, 'GET', '/api/tickets')[0]![0]),
+      'http://localhost',
+    ).searchParams;
+    expect(asked.getAll('status')).toEqual(['NEW', 'IN_PROGRESS', 'WAITING_ON_REQUESTER']);
+    expect(asked.get('assignee')).toBe('me');
+  });
+
   it('reads the filters and the page from the URL', async () => {
     await stubApiAs(adminUser, {
       'GET /api/tickets': () => ticketPage([printer]),
@@ -243,11 +310,54 @@ describe('TicketsPage', () => {
     );
   });
 
+  it('sorts a search by relevance until a column heading is clicked, also Created', async () => {
+    await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    const router = renderTicketsPage();
+    const search = () => router.state.location.search;
+    const created = async () => screen.findByRole('columnheader', { name: 'Created' });
+
+    fireEvent.change(await screen.findByLabelText('Search'), { target: { value: 'printer' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    await waitFor(() => expect(search()).toBe('?q=printer&sort=relevance'));
+    // No column is the sort now, so no heading claims it.
+    await waitFor(async () => expect((await created()).getAttribute('aria-sort')).toBe('none'));
+
+    // Created can be chosen (it is the usual sort, so a click must still leave relevance).
+    fireEvent.click(within(await created()).getByRole('button'));
+    await waitFor(() => expect(search()).toBe('?q=printer&order=asc'));
+    fireEvent.click(within(await created()).getByRole('button'));
+    await waitFor(() => expect(search()).toBe('?q=printer'));
+    expect((await created()).getAttribute('aria-sort')).toBe('descending');
+
+    // A chosen column stays when the search changes; clearing the search drops relevance.
+    fireEvent.click(
+      within(screen.getByRole('columnheader', { name: 'Title' })).getByRole('button'),
+    );
+    await waitFor(() => expect(search()).toBe('?q=printer&sort=title&order=asc'));
+    fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'toner' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    await waitFor(() => expect(search()).toBe('?q=toner&sort=title&order=asc'));
+  });
+
+  it('drops the relevance sort when the search is cleared', async () => {
+    await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    const router = renderTicketsPage('/tickets?q=printer&sort=relevance');
+    fireEvent.change(await screen.findByLabelText('Search'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+  });
+
   it('lets staff filter by a deactivated category, and requesters only by active ones', async () => {
     const withInactive = () =>
       Response.json([
-        { id: 1, name: 'Hardware', isActive: true },
-        { id: 3, name: 'Printers', isActive: false },
+        { id: 1, name: 'Hardware', isActive: true, team: null },
+        { id: 3, name: 'Printers', isActive: false, team: null },
       ]);
     const staffStub = await stubApiAs(adminUser, {
       'GET /api/tickets': () => ticketPage([printer]),
@@ -349,5 +459,49 @@ describe('TicketsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
     await waitFor(() => expect(router.state.location.search).toBe('?page=2'));
+  });
+
+  it('marks overdue tickets for staff, and filters for them with "Overdue only"', async () => {
+    const late = makeListItem({
+      id: 7,
+      title: 'Late one',
+      sla: makeSla({ responseOverdue: true }),
+    });
+    const fine = makeListItem({ id: 8, title: 'Fine one', sla: makeSla() });
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([late, fine]),
+      'GET /api/categories': categories,
+    });
+    const router = renderTicketsPage();
+
+    await screen.findByText('Late one');
+    const rows = screen.getAllByRole('row');
+    const rowOf = (title: string) => rows.find((row) => row.textContent?.includes(title))!;
+    const badge = within(rowOf('Late one')).getByText('Overdue');
+    expect(badge.getAttribute('title')).toBe('Past the response deadline');
+    expect(within(rowOf('Fine one')).queryByText('Overdue')).toBeNull();
+
+    fireEvent.click(screen.getByLabelText('Overdue only'));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+
+    await waitFor(() => expect(router.state.location.search).toContain('overdue=true'));
+    await waitFor(() =>
+      expect(String(callsTo(fetchStub, 'GET', '/api/tickets').at(-1)?.[0])).toContain(
+        'overdue=true',
+      ),
+    );
+    expect((screen.getByLabelText('Overdue only') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('offers requesters no overdue filter, and ignores one in the URL', async () => {
+    const fetchStub = await stubApiAs(requesterUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    renderTicketsPage('/tickets?overdue=true');
+
+    await screen.findByText('Printer on floor 2 is jammed');
+    expect(screen.queryByLabelText('Overdue only')).toBeNull();
+    expect(String(callsTo(fetchStub, 'GET', '/api/tickets')[0]![0])).not.toContain('overdue');
   });
 });

@@ -56,6 +56,8 @@ model User {
   ticketOutcomes      TicketOutcomeMember[]
   notifications       Notification[]
   causedNotifications Notification[]        @relation("NotificationActor")
+  createdArticles     Article[]             @relation("ArticleCreator")
+  editedArticles      Article[]             @relation("ArticleEditor")
 }
 
 /// One row per issued refresh token (ADR-006). Only the hash of the token is stored,
@@ -87,11 +89,15 @@ model Category {
   name     String  @unique
   /// Deactivated categories stay on old tickets but can't be chosen for new ones.
   isActive Boolean @default(true)
+  /// The team (a group) whose queue new tickets in this category go to (F-24); optional.
+  team     Group?  @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  teamId   Int?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tickets Ticket[]
+  tickets  Ticket[]
+  articles Article[]
 }
 
 /// A record of what admins changed, so account and settings changes can be traced
@@ -149,6 +155,8 @@ enum TicketEventType {
   ASSIGNED
   ASSIGNEES_CHANGED
   STATUS_CHANGED
+  /// The requester rated the solution (F-23).
+  RATED
 }
 
 /// One support request. Its id is the ticket number shown as #42 (F-06 to F-11).
@@ -175,6 +183,21 @@ model Ticket {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
+  /// The SLA deadlines (F-18): creation time plus the targets of the ticket's priority,
+  /// worked out when it is created and again when its priority changes. Null only for
+  /// tickets written straight into the database without them (some tests).
+  responseDueAt    DateTime?
+  resolutionDueAt  DateTime?
+  /// The first public reply by Support or Admin (not by the requester themself): the
+  /// moment the response deadline was met, or missed.
+  firstRespondedAt DateTime?
+
+  /// The requester's satisfaction rating of the solution (F-23): 1 to 5 stars and an
+  /// optional comment, given once, on a resolved ticket or one closed as solved.
+  rating        Int?
+  ratingComment String?
+  ratedAt       DateTime?
+
   /// Everyone working on the ticket (several Support/Admin users are allowed).
   assignees      TicketAssignee[]
   /// Whole groups working on the ticket: their current members count as assignees.
@@ -193,6 +216,14 @@ model Ticket {
   @@index([categoryId])
   @@index([createdAt])
   @@index([updatedAt])
+  // The reports count the tickets resolved or closed in a range of days.
+  @@index([resolvedAt])
+  @@index([closedAt])
+  // The "overdue" filter looks for deadlines that have passed.
+  @@index([responseDueAt])
+  @@index([resolutionDueAt])
+  // The reports count the ratings given in a range of days.
+  @@index([ratedAt])
 }
 
 /// A message on a ticket: the conversation (F-12), an internal note for Support and
@@ -287,6 +318,8 @@ model Group {
   members      GroupMember[]
   joinRequests GroupJoinRequest[]
   tickets      TicketGroup[]
+  /// The categories whose new tickets come to this group's queue (F-24).
+  categories   Category[]
 }
 
 /// One person in a group. The pair (group, user) is the key, so nobody is in it twice.
@@ -384,4 +417,41 @@ model Notification {
   // The bell asks "how many unread for this person?", the list "this person's newest".
   @@index([userId, readAt])
   @@index([userId, createdAt])
+}
+
+/// How long a ticket of one priority may take (F-18, docs/vision-and-features.md §6): to
+/// the first response, and to the solution. One row per priority, edited by admins. A
+/// change applies to tickets created (or given this priority) afterwards; existing
+/// tickets keep the deadlines they got.
+model SlaTarget {
+  priority          TicketPriority @id
+  responseMinutes   Int
+  resolutionMinutes Int
+  updatedAt         DateTime       @updatedAt
+}
+
+/// A knowledge base article (F-19): help that requesters can read before (or instead of)
+/// opening a ticket, or know-how for the team. Written in Markdown by Support and Admin.
+///
+/// Full-text search uses a GIN index on to_tsvector('english', title || ' ' || body),
+/// created in the migration (Prisma can't describe such an index, and leaves it alone).
+model Article {
+  id          Int      @id @default(autoincrement())
+  title       String
+  body        String
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categoryId  Int
+  /// A draft is only visible to Support and Admin.
+  isPublished Boolean  @default(false)
+  /// Internal articles are only for Support and Admin, like internal notes.
+  isInternal  Boolean  @default(false)
+
+  createdBy   User     @relation("ArticleCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdById Int
+  updatedBy   User     @relation("ArticleEditor", fields: [updatedById], references: [id], onDelete: Restrict)
+  updatedById Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([categoryId])
 }

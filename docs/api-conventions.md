@@ -31,6 +31,7 @@ Resources are plural nouns; nesting only shows real ownership (a comment belongs
 | Endpoint | Purpose |
 |---|---|
 | `POST /api/tickets/1042/status` | Change status per the lifecycle: `{ "status": "RESOLVED", "comment": "…" }` |
+| `POST /api/tickets/1042/rating` | The requester rates the solution, once (F-23): `{ "rating": 4, "comment": "…" }` (1 to 5 whole stars; comment optional, up to 1,000 characters). `403` for anyone but the requester, `409` when the ticket can't be rated (not solved, more than 14 days after closing, or rated already) |
 | `PUT /api/tickets/1042/assignees` | Set who works on it: `{ "assigneeIds": [7, 9], "groupIds": [3] }` |
 | `POST /api/auth/login`, `POST /api/auth/logout` | Start / end a session |
 
@@ -48,9 +49,53 @@ Planned resource overview (details are defined per feature):
 /api/notifications    /api/notifications/:id/read   /api/notifications/read-all
 /api/notifications/preferences    /api/notifications/stream   (Server-Sent Events)
 /api/sla-targets
-/api/reports/...
+/api/articles         /api/articles/:id
+/api/reports/overview   /api/reports/summary   /api/reports/tickets.csv
 /api/health
 ```
+
+### SLA targets
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET /api/sla-targets` | Admin | The four targets, Urgent first: `[{ priority, responseMinutes, resolutionMinutes }]` |
+| `PUT /api/sla-targets` | Admin | `{ targets: [...] }` with every priority exactly once. Whole minutes from 1 to one year; the time to resolve must not be shorter than the time to respond. Answers with what was saved |
+
+**A ticket's rating.** The ticket itself carries `rating: { rating, comment, ratedAt }` once given (`null` before), for everyone who may see the ticket, and `actions.canRate` says whether this person may rate it now.
+
+**A ticket's SLA.** Ticket lists and the ticket itself carry `sla` for Support and Admin, `null` for requesters: `{ responseDueAt, resolutionDueAt, firstRespondedAt, responseOverdue, resolutionOverdue }`. The two flags are worked out at the moment of the request (docs/vision-and-features.md §6). The ticket list takes `overdue=true` to show only tickets past a deadline; for requesters it changes nothing.
+
+### Articles (knowledge base)
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET /api/articles` | Everyone | The articles this person may read (requesters: published and not internal), paginated (default 20, at most 100). Without `q` by category name, then title. List items carry `summary` (the start of the text without Markdown signs) instead of the text |
+| `GET /api/articles/:id` | Everyone | One article with its Markdown `body`, `createdBy`, `updatedBy` and `actions: { canEdit, canDelete }`. One the person may not read answers `404` |
+| `POST /api/articles` | Support, Admin | `{ title, body, categoryId, isPublished?, isInternal? }` (both `false` when left out). Title 5–150 characters on one line, text up to 50,000. The category must exist and be active |
+| `PATCH /api/articles/:id` | Support, Admin | Only the fields that change. An article may keep a category that has been deactivated since |
+| `DELETE /api/articles/:id` | Admin | `204`. Written to the audit log (`ARTICLE_DELETED`, with the title) |
+
+List parameters, besides `page` and `pageSize`:
+
+| Parameter | Values |
+|---|---|
+| `q` | Up to 100 characters. Full-text search in the title and text (English word stems; a word of 3 or more characters also matches as the start of a longer one). Every word must appear; best match first, the title counting more |
+| `anyWord=true` | With `q`: any of the words is enough, the articles sharing the most of them first. For the suggestions on the New ticket form, whose title is a sentence |
+| `categoryId` | Only this category |
+| `preferCategoryId` | With `q`: this category's matches before the others |
+| `publishedOnly=true`, `publicOnly=true` | Leave out drafts / internal articles (suggestions and links must lead to something the reader can open) |
+
+### Reports
+
+For admins only (`403` for everyone else). The dashboards of requesters and Support need no endpoint of their own: they show ticket lists from `GET /api/tickets`.
+
+| Endpoint | Notes |
+|---|---|
+| `GET /api/reports/overview` | `overdue: { total, response, resolution }` (active tickets past an SLA deadline; a ticket can be past both). How things stand now: `byStatus` (every ticket), `activeByPriority`, `activeByCategory` (busiest first), `workload` (`{ user, active }` per person, busiest first), `unassigned` (no person and no group) and `withoutActivePerson` (assigned, but only to deactivated accounts or a group without members). *Active* = New, In progress, Waiting on requester |
+| `GET /api/reports/summary?from=&to=` | What happened in a range of days: `totals` (`created`, `resolved`, `closedWithoutSolution`), `series` (one `{ start, created, resolved }` per step, also for empty steps), `step` (`day` up to 31 days, `week` up to 183, else `month`), `averages` (`firstReplyHours`, `resolutionHours`; `null` when there is nothing to average), `createdByPriority`, `createdByCategory`, and `sla: { response, resolution }`, each `{ onTime, late }` (first response for the tickets created in the range, resolution for those resolved in it), and `satisfaction: { count, average, byStars }` for the ratings given in the range (`byStars[0]` = 1 star; `average` rounded to one decimal, `null` without ratings) |
+| `GET /api/reports/tickets.csv?from=&to=` | The tickets created in the range as a file: `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="stubbi-tickets-<from>-to-<to>.csv"`. UTF-8 with a byte order mark, comma-separated, CRLF line ends |
+
+`from` and `to` are calendar days (`2026-10-15`), both included, counted in UTC. `from` after `to`, a day that doesn't exist, or more than two years (731 days) answers `400`.
 
 ### Notifications
 
@@ -78,14 +123,16 @@ Notifications are never created through the API: the server writes them when som
 | `POST /api/tickets` | Everyone | `{ title, description, categoryId, priority?, requesterId? }`. `priority` defaults to `MEDIUM`. Only Support and Admin may set `requesterId` (a ticket on someone's behalf); the creator is recorded either way |
 | `GET /api/tickets/:id` | Who may see it | The ticket with its comments, its history (`events`) and the `actions` the caller may take |
 | `PATCH /api/tickets/:id` | Depends on the field | `title` and `description`: Support/Admin, or the requester while the ticket is `NEW`. `priority` and `categoryId`: Support/Admin. Nothing can change on a `CLOSED` ticket (`409`) |
-| `POST /api/tickets/:id/status` | Per the lifecycle | `{ status, comment?, closeReason? }`. The lifecycle table decides who may make which change and when a comment or close reason is required. The comment is saved as a public comment linked to the history entry. Starting a `NEW`, unassigned ticket assigns it to the person who starts it |
+| `POST /api/tickets/:id/status` | Per the lifecycle | `{ status, comment?, closeReason? }`. The lifecycle table decides who may make which change and when a comment or close reason is required. The comment is saved as a public comment linked to the history entry. Starting a `NEW` ticket that no person is assigned to (nobody, or only groups) assigns the person who starts it; groups stay |
+| `POST /api/tickets/:id/take` | Support, Admin | Takes the ticket, typically from a team's queue (F-24): assigns the caller personally, groups stay. Only while no person is assigned: otherwise `409` naming who has it. `409` on a closed ticket. The ticket's `actions.canTake` says whether the button applies |
 | `PUT /api/tickets/:id/assignees` | Support, Admin | `{ assigneeIds, groupIds }`: the complete new lists of Support or Admin users and of groups, each once, at most 100 of each (a safety bound, not a rule). Both are required. People and groups newly added must be active; one already assigned that was deactivated since may stay. Both empty only while `NEW` (`409` otherwise). One history entry lists who and which groups were added and removed. A group's members count as assignees for as long as they are in it |
 | `DELETE /api/tickets/:id` | Admin | Deletes the ticket with its comments and history, and writes a `TICKET_DELETED` audit entry |
-| `GET /api/categories` | Everyone | Active categories, sorted by name. With `?includeInactive=true`, Support and Admin also get deactivated ones (Support to filter older tickets, Admin to manage them); requesters always get only active ones |
+| `GET /api/categories` | Everyone | Active categories, sorted by name. With `?includeInactive=true`, Support and Admin also get deactivated ones (Support to filter older tickets, Admin to manage them); requesters always get only active ones. Each has `team: { id, name }` or `null`: the group its new tickets go to (F-24), for Support and Admin only (always `null` for requesters) |
+| `POST /api/categories`, `PATCH /api/categories/:id` | Admin | `{ name, teamId? }` / `{ name?, isActive?, teamId? }`. `teamId` is a group's id or `null` for no team; a new team must be an active group (`400`), a team that was deactivated since may stay. New tickets go to the team only while it is active and has members |
 | `POST /api/tickets/:id/comments` | Who may comment (below) | A comment or internal note: `multipart/form-data` with `body`, `isInternal` (`"true"`/`"false"`) and 0–5 files in `files`. Answers `201` with the updated ticket |
 | `POST /api/tickets/:id/attachments` | Who may edit the description | 1–5 files in `files`, attached to the ticket itself. Answers `201` with the updated ticket |
 | `GET /api/attachments/:id/download` | Who may see the file | The file itself (not JSON), with `Content-Disposition: attachment`. `404` for a file on an internal note when the caller is a requester |
-| `GET /api/groups` | Support, Admin | Every group, sorted by name, with its members, the open join requests (only for those who may answer them), the caller's own open request and the `actions` the caller may take |
+| `GET /api/groups` | Support, Admin | Every group, sorted by name, with its members, the open join requests (only for those who may answer them), the caller's own open request, `queueSize` (its active tickets that no person has taken, F-24) and the `actions` the caller may take |
 | `GET /api/groups/options` | Everyone | Active groups as `{ id, name }`, for @-mentions and the assign picker |
 | `POST /api/groups` | Admin | `{ name }`, unique ignoring upper and lower case (`409`). Answers `201` with the group |
 | `PATCH /api/groups/:id` | Admin | `{ name?, isActive? }`. Deactivating drops the open join requests |
@@ -94,7 +141,7 @@ Notifications are never created through the API: the server writes them when som
 | `POST /api/groups/:id/join-requests` | Support, Admin who aren't members | Asks to join an active group; one open request per person and group (`409`) |
 | `POST /api/groups/:id/join-requests/:requestId/accept` | Admin; members of the group | Makes the person a member and removes the request |
 | `DELETE /api/groups/:id/join-requests/:requestId` | Admin and members (decline); the person who asked (withdraw) | Removes the request |
-| `GET /api/users/:id/stats` | The person themselves; Admin for anyone | Profile statistics (F-22). `kind: "staff"` for Support and Admin accounts: `active` (by status, `oldestCreatedAt`), `resolved` (`total`, `reopened`), `closed` (by outcome), `speed` (`firstReplyHours`, `resolutionHours`, `null` when there is nothing to average), `activity` (`publicReplies`, `internalNotes`, `closedPerWeek`: 12 weeks from Monday, UTC, oldest first). `kind: "requester"`: `open` (by status) and `outcomes` (`raised`, `closed` by outcome, `reopened`). Schemas in `shared/src/stats.ts`. `403` for anyone else's |
+| `GET /api/users/:id/stats` | The person themselves; Admin for anyone | Profile statistics (F-22). `kind: "staff"` for Support and Admin accounts: `active` (by status, `oldestCreatedAt`), `resolved` (`total`, `reopened`), `closed` (by outcome), `speed` (`firstReplyHours`, `resolutionHours`, `null` when there is nothing to average), `satisfaction` (`count`, `average`, `byStars` of the ratings of the tickets resolved while they were on them), `activity` (`publicReplies`, `internalNotes`, `closedPerWeek`: 12 weeks from Monday, UTC, oldest first). `kind: "requester"`: `open` (by status) and `outcomes` (`raised`, `closed` by outcome, `reopened`). Schemas in `shared/src/stats.ts`. `403` for anyone else's |
 | `GET /api/users/options` | Support, Admin | Active users as `{ id, fullName, role }` for pickers; repeat `role=` to filter (e.g. assignees: `role=SUPPORT&role=ADMIN`) |
 
 **Group changes** answer with the changed group (`200`, or `201` for a new group or request), in the same shape as `GET /api/groups`, so the page can show it at once. Adding and removing members, whoever does it, is written to the audit log (`GROUP_MEMBER_ADDED`, `GROUP_MEMBER_REMOVED`), as are `GROUP_CREATED` and `GROUP_UPDATED`.
@@ -139,17 +186,17 @@ GET /api/tickets?page=2&pageSize=20&sort=createdAt&order=desc&status=NEW&status=
 | `sort` | One field from an allow-list per resource (e.g. `createdAt`, `updatedAt`, `priority`, `resolutionDueAt`); anything else → `400` |
 | `order` | `asc` or `desc`, default `desc` |
 | Filters | Named after the field; repeat a parameter for "any of" (`status=NEW&status=IN_PROGRESS`) |
-| `q` | Free-text search (tickets: title and number) |
+| `q` | Free-text search (tickets: number, title, description and comments; articles: title and text) |
 
 Ticket list parameters (Step 5):
 
 | Parameter | Values |
 |---|---|
-| `sort` | `id`, `title`, `status`, `priority`, `category` (its name), `requester` (their full name), `assignees` (the first name in the Assignees column: the first person assigned, else the first group; unassigned tickets last in both directions), `createdAt` (default, with `order=desc`), `updatedAt`. The ticket number breaks ties |
+| `sort` | `relevance` (with `q`: the best match first; without `q` it means `createdAt`), `id`, `title`, `status`, `priority`, `category` (its name), `requester` (their full name), `assignees` (the first name in the Assignees column: the first person assigned, else the first group; unassigned tickets last in both directions), `createdAt` (default, with `order=desc`), `updatedAt`. The ticket number breaks ties |
 | `status`, `priority`, `categoryId` | Repeatable |
-| `assignee` | `me` (I am one of the assignees), `none` (nobody assigned) or a user ID (that user is one of them) |
+| `assignee` | `me` (I am one of the assignees), `none` (nobody assigned), `queue` (my teams' queue, F-24: active, assigned to a group I am in, no person assigned) or a user ID (that user is one of them) |
 | `createdFrom`, `createdTo` | Dates (`2026-11-03`), both inclusive, whole days in UTC |
-| `q` | Up to 100 characters. Matches the title; `42` or `#42` also matches ticket #42 |
+| `q` | Up to 100 characters. A ticket matches when every word appears in its title, description or comments (internal notes only for Support and Admin), as English word stems and (from 3 characters) also as the start of a longer word, at most the 1,000 best such matches; or when the text is part of the title; `42` or `#42` also matches ticket #42. Applying a search puts `sort=relevance` into the page's address (unless a column was chosen), and a click on a column heading replaces it: words in the title or description weigh more than words in comments |
 
 User list parameters (admins): `q`, `role`, `isActive`, and `sort` = `name` (default), `email`, `role`, `status` (ascending puts active accounts first) or `createdAt`, with `order` (default `asc`). The user ID breaks ties.
 

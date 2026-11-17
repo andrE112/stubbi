@@ -17,7 +17,7 @@ test('a visitor is sent to the login page and back after logging in', async ({ p
   await fillLogin(page, ADMIN.email, ADMIN.password);
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText('Ada Admin')).toBeVisible();
+  await expect(page.getByRole('banner').getByText('Ada Admin')).toBeVisible();
 });
 
 test('a wrong password shows the same message as an unknown email', async ({ page }) => {
@@ -31,7 +31,7 @@ test('a wrong password shows the same message as an unknown email', async ({ pag
 test('logging out returns to the login page', async ({ page }) => {
   await page.goto('/login');
   await fillLogin(page, ADMIN.email, ADMIN.password);
-  await expect(page.getByText('Ada Admin')).toBeVisible();
+  await expect(page.getByRole('banner').getByText('Ada Admin')).toBeVisible();
 
   await page.getByRole('button', { name: /log out/i }).click();
 

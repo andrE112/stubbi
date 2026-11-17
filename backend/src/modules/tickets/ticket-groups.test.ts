@@ -333,15 +333,23 @@ describe('PUT /api/tickets/:id/assignees with groups', () => {
 // ---------------------------------------------------------------------------
 
 describe('starting a ticket', () => {
-  it('assigns the person starting it only when neither a person nor a group is assigned', async () => {
+  it('assigns the person starting it whenever no person is assigned; a group stays', async () => {
+    // A group only (a ticket in a team's queue, F-24): starting work takes it out of the
+    // queue, so the starter is assigned personally and the group stays.
     const group = await makeGroup([otherSupport.id]);
     const withGroup = await createTicket();
     expectTicket(await setAssignees(support, withGroup.id, [], [group.id]));
 
     const started = expectTicket(await start(support, withGroup.id));
-    expect(started.assignees).toEqual([]);
+    expect(started.assignees.map((person) => person.id)).toEqual([support.id]);
     expect(groupIdsOf(started)).toEqual([group.id]);
-    expect(started.events.filter((event) => event.type === 'ASSIGNEES_CHANGED')).toHaveLength(1);
+    expect(started.events.filter((event) => event.type === 'ASSIGNEES_CHANGED')).toHaveLength(2);
+
+    // A person already assigned: nobody is added.
+    const withPerson = await createTicket();
+    expectTicket(await setAssignees(support, withPerson.id, [otherSupport.id], []));
+    const startedByOther = expectTicket(await start(support, withPerson.id));
+    expect(startedByOther.assignees.map((person) => person.id)).toEqual([otherSupport.id]);
 
     // Nobody at all: the starter is assigned, and the entry has all four lists.
     const empty = await createTicket();
