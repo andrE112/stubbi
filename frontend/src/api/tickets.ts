@@ -26,7 +26,8 @@ const noContent = { parse: (): void => undefined };
  * (The API accepts several statuses or priorities at once; the screen offers one.)
  */
 export type TicketFilters = {
-  status?: TicketStatus;
+  /** One status, or several for "any of these" (the dashboards ask for all active ones). */
+  status?: TicketStatus | readonly TicketStatus[];
   priority?: TicketPriority;
   categoryId?: number;
   /** `me`, `none` or a user's id. */
@@ -38,13 +39,16 @@ export type TicketFilters = {
   sort?: TicketListQuery['sort'];
   order?: TicketListQuery['order'];
   page?: number;
+  /** How many tickets per page; the API's own default (20) when left out. */
+  pageSize?: number;
 };
 
 /** GET /api/tickets, e.g. `/tickets?status=NEW&assignee=me&page=2`. */
 export function listTickets(filters: TicketFilters = {}): Promise<Page<TicketListItem>> {
   // URLSearchParams takes care of escaping, so a search text like "a&b" stays safe.
   const params = new URLSearchParams();
-  if (filters.status) params.set('status', filters.status);
+  // A parameter given several times means "any of these": status=NEW&status=IN_PROGRESS.
+  for (const status of [filters.status ?? []].flat()) params.append('status', status);
   if (filters.priority) params.set('priority', filters.priority);
   if (filters.categoryId) params.set('categoryId', String(filters.categoryId));
   if (filters.assignee !== undefined) params.set('assignee', String(filters.assignee));
@@ -55,6 +59,7 @@ export function listTickets(filters: TicketFilters = {}): Promise<Page<TicketLis
   if (filters.order) params.set('order', filters.order);
   // Page 1 is what the API assumes when `page` is missing, so it is left out.
   if (filters.page && filters.page > 1) params.set('page', String(filters.page));
+  if (filters.pageSize) params.set('pageSize', String(filters.pageSize));
 
   const query = params.toString();
   return apiFetch(query ? `/tickets?${query}` : '/tickets', ticketPageSchema);

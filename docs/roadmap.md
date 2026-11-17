@@ -240,14 +240,16 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 
 **Goal:** an overview and insight for each role.
 
-- [ ] Requester dashboard: open tickets, recent updates
-- [ ] Support dashboard: assigned to me, unassigned, oldest open tickets
-- [ ] Admin dashboard: tickets by status, priority and category; created vs. resolved over time; average first-response and resolution time; workload per Support user (F-16)
-- [ ] Date range filters and CSV export (F-17)
-- [ ] Own SVG chart components (bar, line); database indexes and aggregate queries for reports
+- [x] Requester dashboard: open tickets, recent updates
+- [x] Support dashboard: assigned to me, unassigned, oldest open tickets
+- [x] Admin dashboard: tickets by status, priority and category; workload per Support user (F-16). Created vs. resolved over time and the average first-response and resolution time are on the admin's *Reports* page
+- [x] Date range filters and CSV export (F-17)
+- [x] Own chart components (a bar list in HTML and CSS, a line chart in SVG); database indexes and aggregate queries for reports
 
 **Agents & skills:** the `dataviz` skill for chart design; `/code-review`.
 **Done when:** each role lands on a dashboard with correct, tested figures.
+
+**How it went:** the author decided four points first: the home page becomes the dashboard, admins get a separate *Reports* page, the range is chosen with presets or two dates, and the CSV export holds the range's tickets. The dashboards of requesters and Support needed no new endpoint: they are ticket lists with a filter. The charts follow the `dataviz` skill (a bar list with printed numbers, a line chart with legend, tooltip and table; the two line colours were checked with its palette validator in both themes). 744 unit, component and integration tests and 24 end-to-end tests; the new ones walk each role onto its dashboard and export a CSV whose ticket title has a comma and quotes. `/code-review` found 9 issues, all fixed: "Show all 7" opened a list with more than 7 tickets (the ticket list got an *Active* status choice), a failing overview broke the whole landing page, the ever-growing closed total flattened the other status bars, "the last 12 months" began with half a month, a tap on the line chart showed the wrong day, and tickets assigned only to deactivated accounts showed up nowhere. `/security-review` found nothing; the export already defused text a spreadsheet would run as a formula. Along the way the success badge's green was darkened slightly to reach 4.5:1 on its tint.
 
 ---
 

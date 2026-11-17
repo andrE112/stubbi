@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link, useLoaderData, useSearchParams } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import {
+  ACTIVE_STATUSES,
   MAX_ID,
   TICKET_PRIORITIES,
   TICKET_SEARCH_MAX_LENGTH,
@@ -39,13 +40,20 @@ type Filters = {
   /** The view tab: '' = all tickets, 'me' = assigned to me, 'none' = unassigned. */
   assignee: View;
   q: string;
-  status: TicketStatus | '';
+  /** One status, or 'ACTIVE' for every status still to be worked on. */
+  status: StatusFilter;
   priority: TicketPriority | '';
   categoryId: string;
   createdFrom: string;
   createdTo: string;
   page: number;
 };
+
+/**
+ * The status filter: no filter, one status, or 'ACTIVE' (New, In progress and Waiting on
+ * requester together), which the dashboards link to (/tickets?status=ACTIVE).
+ */
+type StatusFilter = TicketStatus | 'ACTIVE' | '';
 
 // What the filter form is holding: the same as the filters, minus the tab and the page.
 // (The sort is chosen by clicking a column heading: lists/sorting.ts.)
@@ -77,7 +85,8 @@ function toView(value: string | null): View {
   return value === 'me' || value === 'none' ? value : '';
 }
 
-function toStatus(value: string | null): TicketStatus | '' {
+function toStatus(value: string | null): StatusFilter {
+  if (value === 'ACTIVE') return value;
   return TICKET_STATUSES.find((status) => status === value) ?? '';
 }
 
@@ -156,7 +165,8 @@ export async function ticketsLoader({ request }: LoaderFunctionArgs): Promise<Ti
     listTickets({
       assignee: filters.assignee || undefined,
       q: filters.q || undefined,
-      status: filters.status || undefined,
+      // "Active" is not a status of its own: it asks for the three that are.
+      status: filters.status === 'ACTIVE' ? ACTIVE_STATUSES : filters.status || undefined,
       priority: filters.priority || undefined,
       categoryId: filters.categoryId ? Number(filters.categoryId) : undefined,
       createdFrom: filters.createdFrom || undefined,
@@ -288,6 +298,7 @@ export function TicketsPage() {
           onChange={(event) => setDraft({ ...draft, status: toStatus(event.target.value) })}
         >
           <option value="">All statuses</option>
+          <option value="ACTIVE">Active (not resolved or closed)</option>
           {TICKET_STATUSES.map((status) => (
             <option key={status} value={status}>
               {STATUS_LABELS[status]}

@@ -1,0 +1,80 @@
+@use '../../styles/breakpoints';
+
+.chart {
+  margin: 0;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.title {
+  margin-bottom: var(--space-3);
+  font-weight: var(--font-weight-medium);
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// A row: the label, then the bar with its number. On a phone the label sits above the bar.
+.row {
+  display: grid;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  // The highlight reaches a little past the text on both sides.
+  margin-inline: calc(-1 * var(--space-2));
+  border-radius: var(--radius-sm);
+
+  @include breakpoints.up('sm') {
+    grid-template-columns: minmax(8rem, 35%) 1fr;
+  }
+
+  &:hover {
+    background: var(--color-surface-muted);
+  }
+}
+
+.label {
+  min-width: 0;
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+// The bar and its number side by side: the number sits at the bar's tip.
+.track {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.bar {
+  flex: none;
+  // The longest bar leaves room for its number (about four digits wide).
+  width: calc(var(--share) * (100% - 3rem));
+  // A bar for 0 still shows as a thin line, so the row doesn't look broken.
+  min-width: 2px;
+  height: 0.75rem;
+  // Rounded where the bar ends, square where it starts on the common line.
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--chart-series-1);
+}
+
+.value {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  // Digits of equal width, so the numbers of all rows line up.
+  font-variant-numeric: tabular-nums;
+}

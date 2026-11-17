@@ -1,33 +1,10 @@
-import type {
-  CloseReason,
-  TicketPriority,
-  TicketStatus,
-  TicketTransitionOption,
-} from '@stubbi/shared';
+import { STATUS_LABELS } from '@stubbi/shared';
+import type { TicketStatus, TicketTransitionOption } from '@stubbi/shared';
 
-// How the ticket values are written on screen. The stored values (IN_PROGRESS, URGENT, ...)
-// are meant for the code, not for people (same idea as ROLE_LABELS in auth/roles.ts).
-
-export const STATUS_LABELS: Record<TicketStatus, string> = {
-  NEW: 'New',
-  IN_PROGRESS: 'In progress',
-  WAITING_ON_REQUESTER: 'Waiting on requester',
-  RESOLVED: 'Resolved',
-  CLOSED: 'Closed',
-};
-
-export const PRIORITY_LABELS: Record<TicketPriority, string> = {
-  LOW: 'Low',
-  MEDIUM: 'Medium',
-  HIGH: 'High',
-  URGENT: 'Urgent',
-};
-
-export const CLOSE_REASON_LABELS: Record<CloseReason, string> = {
-  DUPLICATE: 'Duplicate',
-  INVALID: 'Invalid',
-  CANCELLED: 'Cancelled',
-};
+// How the ticket values are written on screen. The words themselves live in
+// shared/src/labels.ts, because the API's CSV export uses them too; they are passed on
+// from here so the pages keep importing them from one place.
+export { CLOSE_REASON_LABELS, PRIORITY_LABELS, STATUS_LABELS } from '@stubbi/shared';
 
 /**
  * The text of the button for a status change. The API only says *which* statuses

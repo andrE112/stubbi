@@ -1,0 +1,231 @@
+@use '../../styles/mixins';
+
+.chart {
+  margin: 0;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.title {
+  font-weight: var(--font-weight-medium);
+}
+
+// Each series' colour, for whatever wears the class: a line, a dot, a legend key. Text
+// never gets these colours; it keeps the text colours.
+.series1 {
+  --series: var(--chart-series-1);
+}
+
+.series2 {
+  --series: var(--chart-series-2);
+}
+
+// The legend: a short stroke in the line's colour, then its name.
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: var(--space-2) 0 var(--space-3);
+  padding: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-subtle);
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+}
+
+.key {
+  display: inline-block;
+  flex: none;
+  width: 1rem;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--series);
+}
+
+// The plot with room for the scale's numbers on the left and the labels below.
+.frame {
+  position: relative;
+  padding: 0 var(--space-3) 1.5rem 2.25rem;
+}
+
+.topTick,
+.zeroTick {
+  position: absolute;
+  left: 0;
+  width: 1.75rem;
+  font-size: var(--font-size-sm);
+  line-height: 1;
+  text-align: right;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.topTick {
+  top: -0.4em;
+}
+
+.zeroTick {
+  bottom: calc(1.5rem - 0.4em);
+}
+
+.plot {
+  position: relative;
+  height: 12rem;
+  // One quiet line at the top value and one at 0.
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border-strong);
+  // The crosshair follows the pointer; a text cursor would suggest something else.
+  cursor: crosshair;
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+}
+
+.lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  // The end dots sit on the edge and must not be cut in half.
+  overflow: visible;
+
+  polyline {
+    fill: none;
+    stroke: var(--series);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+// A dot on a line: 8px, with a ring in the surface colour so it stays readable where the
+// two lines cross.
+.dot {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--series);
+  box-shadow: 0 0 0 2px var(--color-surface);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.crosshair {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--x);
+  width: 1px;
+  background: var(--color-border-strong);
+  pointer-events: none;
+}
+
+.tooltip {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--x);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-left: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  color: var(--color-on-emphasis);
+  background: var(--color-emphasis);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+
+  // The number leads, the series' name follows.
+  strong {
+    font-weight: var(--font-weight-bold);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// In the right half the box sits to the left of the crosshair.
+.tooltipLeft {
+  margin-right: var(--space-3);
+  margin-left: 0;
+  transform: translateX(-100%);
+}
+
+.tooltipLabel {
+  opacity: 0.85;
+}
+
+.tooltipRow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.axis {
+  position: absolute;
+  right: var(--space-3);
+  bottom: 0;
+  left: 2.25rem;
+  height: 1.25rem;
+}
+
+// Centred under its step; the first and the last stay inside the chart's edges.
+.axisLabel {
+  position: absolute;
+  left: var(--x);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  transform: translateX(-50%);
+
+  &:first-child {
+    transform: none;
+  }
+
+  &:last-child:not(:first-child) {
+    transform: translateX(-100%);
+  }
+}
+
+.tableView {
+  margin-top: var(--space-3);
+  font-size: var(--font-size-sm);
+
+  summary {
+    cursor: pointer;
+    color: var(--color-text-muted);
+  }
+
+  table {
+    margin-top: var(--space-2);
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: var(--space-1) var(--space-3) var(--space-1) 0;
+    text-align: left;
+  }
+
+  th {
+    font-weight: var(--font-weight-medium);
+    color: var(--color-text-muted);
+  }
+
+  td {
+    font-variant-numeric: tabular-nums;
+  }
+}

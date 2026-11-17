@@ -10,14 +10,14 @@ const RELOAD_DELAY_MS = 300;
 
 /**
  * Does this event change anything the page at `pathname` shows? A notification always
- * does (the bell is on every page). A changed ticket only matters on the ticket list and
- * on that ticket's own page; without this check, every change to any ticket would make
- * every Support user's browser load its page again, whatever they are looking at.
- * (A page added later that shows tickets, like a dashboard, is added here.)
+ * does (the bell is on every page). A changed ticket only matters where tickets are
+ * shown: on the dashboard, on the ticket list and on that ticket's own page. Without this
+ * check, every change to any ticket would make every Support user's browser load its page
+ * again, whatever they are looking at.
  */
 export function concernsPage(event: LiveEvent, pathname: string): boolean {
   if (event.type === 'notification') return true;
-  return pathname === '/tickets' || pathname === `/tickets/${event.ticketId}`;
+  return pathname === '/' || pathname === '/tickets' || pathname === `/tickets/${event.ticketId}`;
 }
 
 /**
