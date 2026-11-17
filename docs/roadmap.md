@@ -274,7 +274,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - Ticket tags; linking related tickets
 - ~~Full-text search (PostgreSQL `tsvector`)~~: done with the knowledge base (2026-11-15)
 - ~~Satisfaction rating after resolution~~: done (2026-11-15), see below
-- Two-factor authentication (TOTP)
+- Two-factor authentication (TOTP): [ADR-010](adr/010-two-factor-login.md) proposed (2026-11-15); built only after the author accepts it
 - ~~Support teams / queues~~: done (2026-11-15), see below
 
 **Chosen: knowledge base and full-text search (F-19)**
