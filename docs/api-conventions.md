@@ -48,6 +48,7 @@ Planned resource overview (details are defined per feature):
 /api/notifications    /api/notifications/:id/read   /api/notifications/read-all
 /api/notifications/preferences    /api/notifications/stream   (Server-Sent Events)
 /api/sla-targets
+/api/articles         /api/articles/:id
 /api/reports/overview   /api/reports/summary   /api/reports/tickets.csv
 /api/health
 ```
@@ -60,6 +61,26 @@ Planned resource overview (details are defined per feature):
 | `PUT /api/sla-targets` | Admin | `{ targets: [...] }` with every priority exactly once. Whole minutes from 1 to one year; the time to resolve must not be shorter than the time to respond. Answers with what was saved |
 
 **A ticket's SLA.** Ticket lists and the ticket itself carry `sla` for Support and Admin, `null` for requesters: `{ responseDueAt, resolutionDueAt, firstRespondedAt, responseOverdue, resolutionOverdue }`. The two flags are worked out at the moment of the request (docs/vision-and-features.md §6). The ticket list takes `overdue=true` to show only tickets past a deadline; for requesters it changes nothing.
+
+### Articles (knowledge base)
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET /api/articles` | Everyone | The articles this person may read (requesters: published and not internal), paginated (default 20, at most 100). Without `q` by category name, then title. List items carry `summary` (the start of the text without Markdown signs) instead of the text |
+| `GET /api/articles/:id` | Everyone | One article with its Markdown `body`, `createdBy`, `updatedBy` and `actions: { canEdit, canDelete }`. One the person may not read answers `404` |
+| `POST /api/articles` | Support, Admin | `{ title, body, categoryId, isPublished?, isInternal? }` (both `false` when left out). Title 5–150 characters on one line, text up to 50,000. The category must exist and be active |
+| `PATCH /api/articles/:id` | Support, Admin | Only the fields that change. An article may keep a category that has been deactivated since |
+| `DELETE /api/articles/:id` | Admin | `204`. Written to the audit log (`ARTICLE_DELETED`, with the title) |
+
+List parameters, besides `page` and `pageSize`:
+
+| Parameter | Values |
+|---|---|
+| `q` | Up to 100 characters. Full-text search in the title and text (English word stems; a word of 3 or more characters also matches as the start of a longer one). Every word must appear; best match first, the title counting more |
+| `anyWord=true` | With `q`: any of the words is enough, the articles sharing the most of them first. For the suggestions on the New ticket form, whose title is a sentence |
+| `categoryId` | Only this category |
+| `preferCategoryId` | With `q`: this category's matches before the others |
+| `publishedOnly=true`, `publicOnly=true` | Leave out drafts / internal articles (suggestions and links must lead to something the reader can open) |
 
 ### Reports
 
@@ -160,17 +181,17 @@ GET /api/tickets?page=2&pageSize=20&sort=createdAt&order=desc&status=NEW&status=
 | `sort` | One field from an allow-list per resource (e.g. `createdAt`, `updatedAt`, `priority`, `resolutionDueAt`); anything else → `400` |
 | `order` | `asc` or `desc`, default `desc` |
 | Filters | Named after the field; repeat a parameter for "any of" (`status=NEW&status=IN_PROGRESS`) |
-| `q` | Free-text search (tickets: title and number) |
+| `q` | Free-text search (tickets: number, title, description and comments; articles: title and text) |
 
 Ticket list parameters (Step 5):
 
 | Parameter | Values |
 |---|---|
-| `sort` | `id`, `title`, `status`, `priority`, `category` (its name), `requester` (their full name), `assignees` (the first name in the Assignees column: the first person assigned, else the first group; unassigned tickets last in both directions), `createdAt` (default, with `order=desc`), `updatedAt`. The ticket number breaks ties |
+| `sort` | `relevance` (with `q`: the best match first; without `q` it means `createdAt`), `id`, `title`, `status`, `priority`, `category` (its name), `requester` (their full name), `assignees` (the first name in the Assignees column: the first person assigned, else the first group; unassigned tickets last in both directions), `createdAt` (default, with `order=desc`), `updatedAt`. The ticket number breaks ties |
 | `status`, `priority`, `categoryId` | Repeatable |
 | `assignee` | `me` (I am one of the assignees), `none` (nobody assigned) or a user ID (that user is one of them) |
 | `createdFrom`, `createdTo` | Dates (`2026-11-03`), both inclusive, whole days in UTC |
-| `q` | Up to 100 characters. Matches the title; `42` or `#42` also matches ticket #42 |
+| `q` | Up to 100 characters. A ticket matches when every word appears in its title, description or comments (internal notes only for Support and Admin), as English word stems and (from 3 characters) also as the start of a longer word, at most the 1,000 best such matches; or when the text is part of the title; `42` or `#42` also matches ticket #42. Applying a search puts `sort=relevance` into the page's address (unless a column was chosen), and a click on a column heading replaces it: words in the title or description weigh more than words in comments |
 
 User list parameters (admins): `q`, `role`, `isActive`, and `sort` = `name` (default), `email`, `role`, `status` (ascending puts active accounts first) or `createdAt`, with `order` (default `asc`). The user ID breaks ties.
 

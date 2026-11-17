@@ -102,6 +102,11 @@ function AppShell({ notifications }: Pick<RootLoaderData, 'notifications'>) {
             </>
           )}
           {user && (
+            <NavLink to="/help" className={linkClassName}>
+              Help
+            </NavLink>
+          )}
+          {user && (
             <NavLink to="/profile" className={linkClassName}>
               Profile
             </NavLink>

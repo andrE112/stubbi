@@ -158,6 +158,7 @@ stubbi/
 │           ├── attachments/  # downloads (uploads arrive through tickets/)
 │           ├── notifications/ # + notifications.events.ts (who is told), notifications.stream.ts (live)
 │           ├── sla/
+│           ├── articles/     # knowledge base (search via lib/fulltext.ts)
 │           └── reports/
 ├── frontend/
 │   ├── index.html
@@ -175,7 +176,7 @@ stubbi/
 └── docs/
 ```
 
-The tree shows the target layout; folders for later features appear in the step that builds them. **Step 9** adds the `sla` module (`sla.service.ts`: the targets, `targetFor()` for the tickets service and `overdueWhere()`, the overdue rule as a database condition); `shared/` adds `sla.ts` (the schemas, `dueDates()` and `slaState()`, the overdue rule as a pure function both sides use); the frontend adds `api/sla.ts`, `tickets/sla.ts` (the words for a deadline's state), the `OverdueBadge` component, `SlaDeadlines` on the ticket page and the admin page `pages/admin/sla/`. **Step 8** adds the `reports` module (`reports.service.ts` with the overview, the report for a range of days and the CSV export; admins only) and `lib/csv.ts` (CSV writing with safe cells); `shared/` adds `reports.ts` and `labels.ts` (the words for statuses, priorities and close reasons, used by the screens and by the export); the frontend adds `api/reports.ts`, the components `BarList` and `LineChart`, the dashboard on the home page (`pages/home/`, with `TicketShortList`) and the Reports page (`pages/admin/reports/`). **Step 7** adds the `notifications` module (`notifications.events.ts` decides who is told and writes the notifications and emails; `notifications.service.ts` and `notifications.routes.ts` serve a person's own list and email switch; `notifications.stream.ts` keeps the open live streams and writes the events on them), `lib/events.ts` (the event bus) and `lib/mailer.ts` (nodemailer); `shared/` adds `notifications.ts` and `mentionTargets()` in `mentions.ts`; the frontend adds `api/notifications.ts`, `api/liveUpdates.ts` (reads the live stream and reconnects) with the hook `layouts/useLiveUpdates.ts` (reloads the page's data on an event), the components `NotificationBell` (the bell with its panel) and `NotificationList` (notifications as links, used by the bell and the page), the notifications page and the email switch on the profile. **After Step 6** the backend contains the `health`, `auth`, `users`, `categories`, `groups`, `stats`, `tickets` and `attachments` modules (`tickets` holds the lifecycle table `ticket-status.ts`, the permission rules `tickets.policy.ts`, both pure functions, and the comments, internal notes and uploads; `attachments` serves downloads), `lib/` (errors, logger, password, tokens, audit, params, prisma-errors, search, uploads) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). `shared/` adds the ticket and comment schemas, `attachments.ts` (file limits and the type allow-list) and `ids.ts` (the 32-bit ID limit and the repeated-query-parameter helper). The frontend contains `api/` (client, auth, health, users, categories, tickets, attachments, groups), `auth/` (context and route guards), `tickets/` (labels, date and file-size formatting, file checks, participants, the @-mention suggestions with groups, `@all` and the roles, pictures placed in a text), the components `AppIcon` (the ticket-stub icon in the header, an inline SVG in the theme's colours), `ThemeSwitch` (the sun/moon button), `UserName` (a person's name, a link to their profile for admins) with `AssigneeNames`, `StatTile` (one headline number), `ColumnChart` (a small column chart in HTML and CSS, with a table view), `Button`, `Badge`, `TicketStatusBadge`, `TicketPriorityBadge`, `PageLoader`, `TextField`, `TextArea`, `MarkdownEditor` (toolbar, Write/Preview, file drop), `Markdown` (safe display, attached pictures), `PictureViewer` (large picture with zoom and previous / next), `FileInput`, `PasswordField`, `FormError`, `FormActions`, `Table` (column headings that sort), `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, tickets (list, new, detail with the *Activity* timeline, *Files* section, comment form and assigning people and groups), groups (Support and Admin: members, requests to join), admin (users, categories), forbidden, not-found and error pages. A page's error is shown inside the layout, so the menu stays available.
+The tree shows the target layout; folders for later features appear in the step that builds them. **Step 9** also adds the `articles` module (`articles.service.ts`: who reads, writes and deletes which article, and the article search) and `lib/fulltext.ts` (turns typed words into a PostgreSQL search query); the `tickets` module adds `ticket-search.ts` (the full-text part of the ticket search); `shared/` adds `articles.ts` (the schemas and `summarize()`); the frontend adds `api/articles.ts`, `articles/` (`useArticleSearch`, a search that waits for a pause in typing, and `ArticleLinkPicker`, the article search in the comment editor), `ArticleSuggestions` on the New ticket form and the Help pages `pages/help/` (list and search, article, editor). It adds the `sla` module (`sla.service.ts`: the targets, `targetFor()` for the tickets service and `overdueWhere()`, the overdue rule as a database condition); `shared/` adds `sla.ts` (the schemas, `dueDates()` and `slaState()`, the overdue rule as a pure function both sides use); the frontend adds `api/sla.ts`, `tickets/sla.ts` (the words for a deadline's state), the `OverdueBadge` component, `SlaDeadlines` on the ticket page and the admin page `pages/admin/sla/`. **Step 8** adds the `reports` module (`reports.service.ts` with the overview, the report for a range of days and the CSV export; admins only) and `lib/csv.ts` (CSV writing with safe cells); `shared/` adds `reports.ts` and `labels.ts` (the words for statuses, priorities and close reasons, used by the screens and by the export); the frontend adds `api/reports.ts`, the components `BarList` and `LineChart`, the dashboard on the home page (`pages/home/`, with `TicketShortList`) and the Reports page (`pages/admin/reports/`). **Step 7** adds the `notifications` module (`notifications.events.ts` decides who is told and writes the notifications and emails; `notifications.service.ts` and `notifications.routes.ts` serve a person's own list and email switch; `notifications.stream.ts` keeps the open live streams and writes the events on them), `lib/events.ts` (the event bus) and `lib/mailer.ts` (nodemailer); `shared/` adds `notifications.ts` and `mentionTargets()` in `mentions.ts`; the frontend adds `api/notifications.ts`, `api/liveUpdates.ts` (reads the live stream and reconnects) with the hook `layouts/useLiveUpdates.ts` (reloads the page's data on an event), the components `NotificationBell` (the bell with its panel) and `NotificationList` (notifications as links, used by the bell and the page), the notifications page and the email switch on the profile. **After Step 6** the backend contains the `health`, `auth`, `users`, `categories`, `groups`, `stats`, `tickets` and `attachments` modules (`tickets` holds the lifecycle table `ticket-status.ts`, the permission rules `tickets.policy.ts`, both pure functions, and the comments, internal notes and uploads; `attachments` serves downloads), `lib/` (errors, logger, password, tokens, audit, params, prisma-errors, search, uploads) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). `shared/` adds the ticket and comment schemas, `attachments.ts` (file limits and the type allow-list) and `ids.ts` (the 32-bit ID limit and the repeated-query-parameter helper). The frontend contains `api/` (client, auth, health, users, categories, tickets, attachments, groups), `auth/` (context and route guards), `tickets/` (labels, date and file-size formatting, file checks, participants, the @-mention suggestions with groups, `@all` and the roles, pictures placed in a text), the components `AppIcon` (the ticket-stub icon in the header, an inline SVG in the theme's colours), `ThemeSwitch` (the sun/moon button), `UserName` (a person's name, a link to their profile for admins) with `AssigneeNames`, `StatTile` (one headline number), `ColumnChart` (a small column chart in HTML and CSS, with a table view), `Button`, `Badge`, `TicketStatusBadge`, `TicketPriorityBadge`, `PageLoader`, `TextField`, `TextArea`, `MarkdownEditor` (toolbar, Write/Preview, file drop), `Markdown` (safe display, attached pictures), `PictureViewer` (large picture with zoom and previous / next), `FileInput`, `PasswordField`, `FormError`, `FormActions`, `Table` (column headings that sort), `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, tickets (list, new, detail with the *Activity* timeline, *Files* section, comment form and assigning people and groups), groups (Support and Admin: members, requests to join), admin (users, categories), forbidden, not-found and error pages. A page's error is shown inside the layout, so the menu stays available.
 
 ## 5. Backend
 
@@ -196,6 +197,8 @@ flowchart TB
         notifications["notifications<br/>who is told, in-app, email, live stream"]
         mailer["lib/mailer.ts<br/>nodemailer, SMTP"]
         reports["reports<br/>overview, report by range, CSV export"]
+        articles["articles<br/>knowledge base, article search"]
+        fulltext["lib/fulltext.ts<br/>words → search query"]
         shared_mw["middleware + lib<br/>auth, validation, errors, events"]
         prisma["db.ts: Prisma client"]
     end
@@ -212,8 +215,10 @@ flowchart TB
     reports --> stats
     tickets -. "events" .-> notifications
     notifications --> mailer
+    articles --> categories
+    articles & tickets --> fulltext
     notifications -. "reads a ticket's people,<br/>groups and comments" .-> tickets
-    auth & users & categories & groups & stats & tickets & attachments & sla & notifications & reports --> prisma
+    auth & users & categories & groups & stats & tickets & attachments & sla & notifications & reports & articles --> prisma
 ```
 
 Comments and uploads live in the `tickets` module, because every rule about them depends on the ticket (who may see it, its status); `lib/uploads.ts` holds the file handling they share. Only the download has its own `attachments` module. `stats` (profile statistics, F-22) only reads: it counts tickets, history entries and comments with plain queries and sums them up in TypeScript; when a ticket is resolved or closed, the tickets service records who was on it then in `TicketOutcomeMember`, which `stats` reads (the dotted arrow means "reads the data of", not a call). `groups` holds the group rules (`groups.policy.ts`, pure functions like the ticket rules); the tickets module reads a ticket's groups and their members straight from the database, and `users` calls `groups` to write the audit entries when someone whose role becomes Requester leaves their groups. Solid arrows are service calls. The dotted "events" arrow is the **event bus** (`lib/events.ts`), built on Node's own `EventEmitter`: `tickets` announces `ticket.created`, `ticket.assigned`, `ticket.commented` and `ticket.statusChanged` (and `ticket.changed` for anything at all, for the live stream), `notifications` reacts. That way `tickets` doesn't need to know that notifications exist.
@@ -298,6 +303,29 @@ flowchart LR
 - `tickets.service.ts` reads the target with `targetFor()` inside the same transaction that writes the ticket, and records the first response in the transaction that saves the comment. Only the first one counts (`updateMany … where firstRespondedAt is null`).
 - The overdue rule exists twice on purpose, in one meaning: `slaState()` in `shared/` for one ticket (the API sends its result with each ticket), and `overdueWhere()` in the `sla` module as a Prisma condition, so the database can filter and count. Both are tested against the same cases.
 - The API leaves a ticket's `sla` out for requesters (null), and ignores the `overdue` filter for them.
+
+### Full-text search (Step 9)
+
+The ticket list and the knowledge base search with PostgreSQL's own **full-text search**, no extra search engine. PostgreSQL turns a text into a list of word stems (`to_tsvector('english', …)`: "Keyboards are repeating" becomes `keyboard`, `repeat`; common words such as "are" are dropped) and checks it against a query of stems (`to_tsquery`). `lib/fulltext.ts` builds that query from what was typed: it keeps only letters and digits (so nothing typed can act as a search operator), at most 10 words, each of 3 or more characters also as the start of a longer word (`keyb:*`; shorter ones must match whole, or `a:*` would match nearly everything), joined by `&` (every word) or `|` (any word, for the suggestions).
+
+```mermaid
+flowchart LR
+    typed["Typed text<br/>'keyboard repeats'"] --> fq["lib/fulltext.ts<br/>keyboard:* & repeats:*"]
+    fq --> tq["to_tsquery('english', …)<br/>keyboard:* & repeat:*"]
+    subgraph db["PostgreSQL (GIN indexes on the same expressions)"]
+        tv1[("Ticket: title + description")]
+        tv2[("Comment: body")]
+        tv3[("Article: title + body")]
+    end
+    tq -->|"@@ matches, ts_rank scores"| db
+    db --> ids["Matching IDs with a rank"]
+    ids --> prisma["Prisma: permission filters,<br/>other filters, page"]
+    prisma --> page["Page of results,<br/>best match first"]
+```
+
+- **The search finds IDs, Prisma does the rest.** The raw SQL (`prisma.$queryRaw`, which sends the typed words as a parameter, never as part of the SQL) only returns matching IDs and their rank. The usual Prisma queries then apply who may see what and the other filters, so the permission rules stay in one place.
+- **A ticket matches as a whole.** The words may be spread over the title, the description and several comments. `ticket-search.ts` first takes the tickets where any word appears (fast, through the indexes), then joins each one's text and visible comments into one document and keeps those with every word. Internal notes join the document only for Support and Admin. A requester's search only looks at their own tickets, and at most the 1,000 best matches come back, so the work and the list of IDs handed to Prisma stay small. The ticket's own text gets weight A and comments weight C, so `ts_rank` puts tickets that are *about* the words first. Searching for a part of the title (`ILIKE`) and for a number still work as before, combined with OR.
+- **Indexes Prisma can't describe.** The GIN indexes are on expressions (`to_tsvector('english', "title" || ' ' || "description")`), which `schema.prisma` can't express, so they are written by hand in the migration. Prisma's migration check leaves expression indexes alone (tested: a new migration doesn't try to drop them). The queries repeat the exact expression and the literal `'english'`, otherwise PostgreSQL wouldn't use the index.
 
 ### File uploads (Step 6)
 
@@ -514,6 +542,8 @@ erDiagram
     USER |o--o{ NOTIFICATION : "caused"
     TICKET ||--o{ NOTIFICATION : "is about"
     USER ||--o{ AUDIT_LOG : "performs"
+    CATEGORY ||--o{ ARTICLE : "groups"
+    USER ||--o{ ARTICLE : "writes, last edits"
 
     USER {
         int id PK
@@ -648,6 +678,18 @@ erDiagram
         int resolutionMinutes
         datetime updatedAt
     }
+    ARTICLE {
+        int id PK
+        string title
+        string body "Markdown"
+        int categoryId FK
+        boolean isPublished "false = draft"
+        boolean isInternal "only for Support and Admin"
+        int createdById FK
+        int updatedById FK
+        datetime createdAt
+        datetime updatedAt
+    }
 ```
 
 Tables are added step by step, so each migration stays small:
@@ -660,7 +702,7 @@ Tables are added step by step, so each migration stays small:
 | 6 | `Attachment` |
 | 7 | `Notification`, and the user column `emailNotifications` |
 | 8 | No new tables: indexes on `Ticket.resolvedAt` and `Ticket.closedAt` for the reports |
-| 9 | `SlaTarget`, and the ticket columns `responseDueAt`, `resolutionDueAt`, `firstRespondedAt` |
+| 9 | `SlaTarget`, and the ticket columns `responseDueAt`, `resolutionDueAt`, `firstRespondedAt`; `Article`, and the full-text search indexes on tickets, comments and articles (see *Full-text search*) |
 
 ## 8. Authentication & authorization
 

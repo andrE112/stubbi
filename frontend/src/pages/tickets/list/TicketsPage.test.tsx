@@ -262,6 +262,49 @@ describe('TicketsPage', () => {
     );
   });
 
+  it('sorts a search by relevance until a column heading is clicked, also Created', async () => {
+    await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    const router = renderTicketsPage();
+    const search = () => router.state.location.search;
+    const created = async () => screen.findByRole('columnheader', { name: 'Created' });
+
+    fireEvent.change(await screen.findByLabelText('Search'), { target: { value: 'printer' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    await waitFor(() => expect(search()).toBe('?q=printer&sort=relevance'));
+    // No column is the sort now, so no heading claims it.
+    await waitFor(async () => expect((await created()).getAttribute('aria-sort')).toBe('none'));
+
+    // Created can be chosen (it is the usual sort, so a click must still leave relevance).
+    fireEvent.click(within(await created()).getByRole('button'));
+    await waitFor(() => expect(search()).toBe('?q=printer&order=asc'));
+    fireEvent.click(within(await created()).getByRole('button'));
+    await waitFor(() => expect(search()).toBe('?q=printer'));
+    expect((await created()).getAttribute('aria-sort')).toBe('descending');
+
+    // A chosen column stays when the search changes; clearing the search drops relevance.
+    fireEvent.click(
+      within(screen.getByRole('columnheader', { name: 'Title' })).getByRole('button'),
+    );
+    await waitFor(() => expect(search()).toBe('?q=printer&sort=title&order=asc'));
+    fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'toner' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    await waitFor(() => expect(search()).toBe('?q=toner&sort=title&order=asc'));
+  });
+
+  it('drops the relevance sort when the search is cleared', async () => {
+    await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    const router = renderTicketsPage('/tickets?q=printer&sort=relevance');
+    fireEvent.change(await screen.findByLabelText('Search'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+  });
+
   it('lets staff filter by a deactivated category, and requesters only by active ones', async () => {
     const withInactive = () =>
       Response.json([

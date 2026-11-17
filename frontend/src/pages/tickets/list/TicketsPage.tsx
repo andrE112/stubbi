@@ -10,7 +10,14 @@ import {
   TICKET_SORT,
   TICKET_STATUSES,
 } from '@stubbi/shared';
-import type { Category, Page, TicketListItem, TicketPriority, TicketStatus } from '@stubbi/shared';
+import type {
+  Category,
+  Page,
+  TicketListItem,
+  TicketPriority,
+  TicketSortField,
+  TicketStatus,
+} from '@stubbi/shared';
 import { listCategories } from '../../../api/categories.ts';
 import { listTickets } from '../../../api/tickets.ts';
 import { requireUser } from '../../../auth/guards.ts';
@@ -20,6 +27,7 @@ import { Select } from '../../../components/Select/Select.tsx';
 import { Table } from '../../../components/Table/Table.tsx';
 import type { TableColumn } from '../../../components/Table/Table.tsx';
 import { readSort, sortForApi, useUrlSort, writeSort } from '../../../lists/sorting.ts';
+import type { Sort } from '../../../lists/sorting.ts';
 import { TextField } from '../../../components/TextField/TextField.tsx';
 import { TicketPriorityBadge } from '../../../components/TicketPriorityBadge/TicketPriorityBadge.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
@@ -188,6 +196,21 @@ export async function ticketsLoader({ request }: LoaderFunctionArgs): Promise<Ti
   return { tickets, categories, filters, isStaff };
 }
 
+/**
+ * The sort that goes with a newly applied search. Searched tickets are listed best match
+ * first (`sort=relevance` in the address, so no column heading shows as sorted), unless a
+ * column was chosen. Without search words there is nothing to be relevant to, so the list
+ * goes back to the usual order. A click on a heading replaces relevance like any sort.
+ */
+function sortForSearch(q: string, sort: Sort<TicketSortField>): Sort<TicketSortField> {
+  const usual = { key: TICKET_SORT.defaults.sort, order: TICKET_SORT.defaults.order };
+  const columnChosen =
+    sort.key !== 'relevance' && (sort.key !== usual.key || sort.order !== usual.order);
+  if (q && !columnChosen) return { key: 'relevance', order: 'desc' };
+  if (!q && sort.key === 'relevance') return usual;
+  return sort;
+}
+
 export function TicketsPage() {
   const { tickets, categories, filters, isStaff } = useLoaderData<typeof ticketsLoader>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -227,7 +250,7 @@ export function TicketsPage() {
     if (draft.createdFrom) next.set('createdFrom', draft.createdFrom);
     if (draft.createdTo) next.set('createdTo', draft.createdTo);
     if (draft.overdue) next.set('overdue', 'true');
-    writeSort(next, sort, TICKET_SORT);
+    writeSort(next, sortForSearch(draft.q.trim(), sort), TICKET_SORT);
     setSearchParams(next);
   }
 
@@ -235,7 +258,7 @@ export function TicketsPage() {
     // Clearing the filters keeps the view tab and the sort: they are other kinds of choice.
     const next = new URLSearchParams();
     if (filters.assignee) next.set('assignee', filters.assignee);
-    writeSort(next, sort, TICKET_SORT);
+    writeSort(next, sortForSearch('', sort), TICKET_SORT);
     setSearchParams(next);
   }
 

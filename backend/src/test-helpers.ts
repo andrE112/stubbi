@@ -226,6 +226,16 @@ export async function cleanUpTestData() {
   // them (onDelete: Restrict). A ticket's comments, history and attachments go with it.
   await prisma.ticket.deleteMany({ where: testTickets });
   await deleteStoredFiles(files.map((file) => file.storageKey));
+  // Articles by test users or in test categories (an article keeps its author and category).
+  await prisma.article.deleteMany({
+    where: {
+      OR: [
+        { createdById: { in: createdUserIds } },
+        { updatedById: { in: createdUserIds } },
+        { categoryId: { in: createdCategoryIds } },
+      ],
+    },
+  });
   // A group can't be deleted while a ticket is assigned to it; those tickets are gone now.
   // Its members and join requests go with it (onDelete: Cascade).
   await prisma.group.deleteMany({ where: { id: { in: createdGroupIds } } });

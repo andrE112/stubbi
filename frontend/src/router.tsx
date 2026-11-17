@@ -39,6 +39,13 @@ import {
   notificationsLoader,
 } from './pages/notifications/NotificationsPage.tsx';
 import { ProfilePage, profileAction, profileLoader } from './pages/profile/ProfilePage.tsx';
+import { HelpPage, helpLoader } from './pages/help/HelpPage.tsx';
+import { ArticlePage, articleAction, articleLoader } from './pages/help/ArticlePage.tsx';
+import {
+  ArticleEditPage,
+  articleEditAction,
+  articleEditLoader,
+} from './pages/help/ArticleEditPage.tsx';
 import { UserProfilePage, userProfileLoader } from './pages/users/UserProfilePage.tsx';
 import { ErrorPage } from './pages/error/ErrorPage.tsx';
 import { PageLoader } from './components/PageLoader/PageLoader.tsx';
@@ -147,6 +154,27 @@ export const routes: RouteObject[] = [
           },
           // Admin only: another person's profile and statistics, opened from their name.
           { path: 'users/:id', element: <UserProfilePage />, loader: userProfileLoader },
+          // The knowledge base (F-19): every role reads; Support and Admin write. The fixed
+          // path "new" ranks above ":id".
+          { path: 'help', element: <HelpPage />, loader: helpLoader },
+          {
+            path: 'help/new',
+            element: <ArticleEditPage />,
+            loader: articleEditLoader,
+            action: articleEditAction,
+          },
+          {
+            path: 'help/:id',
+            element: <ArticlePage />,
+            loader: articleLoader,
+            action: articleAction,
+          },
+          {
+            path: 'help/:id/edit',
+            element: <ArticleEditPage />,
+            loader: articleEditLoader,
+            action: articleEditAction,
+          },
           { path: 'forbidden', element: <ForbiddenPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

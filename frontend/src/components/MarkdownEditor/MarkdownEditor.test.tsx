@@ -3,7 +3,10 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { makeFile } from '../../test/ticketFixtures.ts';
 import { MarkdownEditor } from './MarkdownEditor.tsx';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 function textBox() {
   return screen.getByLabelText('Comment') as HTMLTextAreaElement;
@@ -500,5 +503,62 @@ describe('MarkdownEditor', () => {
     render(<MarkdownEditor id="body" name="body" label="Comment" error="Write a comment." />);
     expect(screen.getByText('Write a comment.')).toBeTruthy();
     expect(textBox().getAttribute('aria-invalid')).toBe('true');
+  });
+  describe('linking a help article', () => {
+    function stubArticles() {
+      const article = {
+        id: 12,
+        title: 'Reset your VPN token',
+        category: { id: 4, name: 'Network' },
+        isPublished: true,
+        isInternal: false,
+        summary: 'Open the VPN app.',
+        updatedAt: '2026-11-15T09:00:00.000Z',
+      };
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() =>
+          Promise.resolve(Response.json({ items: [article], page: 1, pageSize: 5, total: 1 })),
+        ),
+      );
+    }
+
+    it('puts the link where the cursor was when the search opened', async () => {
+      stubArticles();
+      render(
+        <MarkdownEditor
+          id="body"
+          name="body"
+          label="Comment"
+          defaultValue="See  for the steps."
+          articleLinks={{ publicOnly: true }}
+        />,
+      );
+      textBox().setSelectionRange(4, 4);
+      fireEvent.click(screen.getByRole('button', { name: 'Link a help article' }));
+      fireEvent.change(screen.getByLabelText(/^Link a help article/, { selector: 'input' }), {
+        target: { value: 'vpn' },
+      });
+      fireEvent.click(await screen.findByRole('button', { name: /Reset your VPN token/ }));
+
+      expect(textBox().value).toBe('See [Reset your VPN token](/help/12) for the steps.');
+    });
+
+    it('closes the search when the text box gets the focus again', () => {
+      stubArticles();
+      render(
+        <MarkdownEditor
+          id="body"
+          name="body"
+          label="Comment"
+          articleLinks={{ publicOnly: true }}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Link a help article' }));
+      expect(screen.getByLabelText(/^Link a help article/, { selector: 'input' })).toBeTruthy();
+
+      fireEvent.focus(textBox());
+      expect(screen.queryByLabelText(/^Link a help article/, { selector: 'input' })).toBeNull();
+    });
   });
 });

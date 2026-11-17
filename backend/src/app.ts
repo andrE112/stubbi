@@ -18,6 +18,7 @@ import { attachmentsRouter } from './modules/attachments/attachments.routes.ts';
 import { notificationsRouter } from './modules/notifications/notifications.routes.ts';
 import { reportsRouter } from './modules/reports/reports.routes.ts';
 import { slaRouter } from './modules/sla/sla.routes.ts';
+import { articlesRouter } from './modules/articles/articles.routes.ts';
 import { registerNotificationListeners } from './modules/notifications/notifications.events.ts';
 
 export function createApp() {
@@ -48,6 +49,7 @@ export function createApp() {
   apiRouter.use(notificationsRouter);
   apiRouter.use(reportsRouter);
   apiRouter.use(slaRouter);
+  apiRouter.use(articlesRouter);
   app.use('/api', apiRouter);
 
   // Runs for any /api request no module router matched.

@@ -268,14 +268,24 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 
 **Candidates** (each needs the author's go-ahead and its own spec and PR):
 
-- Knowledge base / FAQ for self-help (F-19)
+- ~~Knowledge base / FAQ for self-help (F-19)~~: done (2026-11-15), see below
 - ~~Dark mode (F-20)~~: done early on the author's request (2026-11-07): a sun/moon button in the header, following the computer until clicked, kept in the browser
 - Canned responses for Support
 - Ticket tags; linking related tickets
-- Full-text search (PostgreSQL `tsvector`)
+- ~~Full-text search (PostgreSQL `tsvector`)~~: done with the knowledge base (2026-11-15)
 - Satisfaction rating after resolution
 - Two-factor authentication (TOTP)
 - Support teams / queues
+
+**Chosen: knowledge base and full-text search (F-19)**
+
+- [x] `Article` model (title, Markdown text, category, draft/published, public/internal); `/api/articles` with the permission rules (Support and Admin write, admins delete)
+- [x] Full-text search with PostgreSQL (`tsvector`, English word stems, GIN indexes): articles by title and text; tickets by title, description and comments (internal notes for Support and Admin only), best match first
+- [x] *Help* page with search, article page, editor for new and existing articles
+- [x] Suggested articles on the New ticket form while the title is typed
+- [x] *Link a help article* in the comment editor (public replies: public articles only)
+
+**How it went** (2026-11-15): the author chose the six open points: Support and Admin both write, articles can be public or internal, English language rules, suggestions on the New ticket form plus a link in replies, articles grouped by the ticket categories, and the ticket search covering title, description and comments. No new package: PostgreSQL's own full-text search with hand-written GIN expression indexes (checked that Prisma's migrations leave them alone). Built on top of the SLA branch. 821 unit, component and integration tests and 26 end-to-end tests. The end-to-end test showed that suggestions found nothing for a real title, because every word had to be in the article; suggestions now need only some of the words. `/code-review` found 4 issues, all fixed: a search could never be sorted by *Created*, the ticket search did the work for every ticket and returned an unbounded list of IDs (now limited to the requester's own tickets and the 1,000 best matches; words under 3 letters match whole), a link could land in the wrong place if the text changed while the article search was open, and the test clean-up would have deleted real articles a test account had edited. `/security-review` found nothing.
 
 ---
 
