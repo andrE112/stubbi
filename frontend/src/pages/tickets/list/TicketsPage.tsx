@@ -23,6 +23,7 @@ import { readSort, sortForApi, useUrlSort, writeSort } from '../../../lists/sort
 import { TextField } from '../../../components/TextField/TextField.tsx';
 import { TicketPriorityBadge } from '../../../components/TicketPriorityBadge/TicketPriorityBadge.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
+import { OverdueBadge } from '../../../components/OverdueBadge/OverdueBadge.tsx';
 import { formatDate } from '../../../tickets/format.ts';
 import { AssigneeNames } from '../../../components/UserName/AssigneeNames.tsx';
 import { UserName } from '../../../components/UserName/UserName.tsx';
@@ -46,6 +47,8 @@ type Filters = {
   categoryId: string;
   createdFrom: string;
   createdTo: string;
+  /** Only tickets past an SLA deadline (staff only; F-18). */
+  overdue: boolean;
   page: number;
 };
 
@@ -119,6 +122,8 @@ function readFilters(params: URLSearchParams, isStaff: boolean): Filters {
     categoryId: toCategoryId(params.get('categoryId')),
     createdFrom: toDay(params.get('createdFrom')),
     createdTo: toDay(params.get('createdTo')),
+    // Requesters don't see deadlines, so they have no such filter either.
+    overdue: isStaff && params.get('overdue') === 'true',
     page: Number.isInteger(page) && page > 0 ? page : 1,
   };
 }
@@ -131,6 +136,7 @@ function toDraft(filters: Filters): Draft {
     categoryId: filters.categoryId,
     createdFrom: filters.createdFrom,
     createdTo: filters.createdTo,
+    overdue: filters.overdue,
   };
 }
 
@@ -142,7 +148,8 @@ function hasActiveFilters(filters: Filters): boolean {
     filters.priority !== '' ||
     filters.categoryId !== '' ||
     filters.createdFrom !== '' ||
-    filters.createdTo !== ''
+    filters.createdTo !== '' ||
+    filters.overdue
   );
 }
 
@@ -171,6 +178,7 @@ export async function ticketsLoader({ request }: LoaderFunctionArgs): Promise<Ti
       categoryId: filters.categoryId ? Number(filters.categoryId) : undefined,
       createdFrom: filters.createdFrom || undefined,
       createdTo: filters.createdTo || undefined,
+      overdue: filters.overdue || undefined,
       ...sortForApi(readSort(params, TICKET_SORT), TICKET_SORT),
       page: filters.page,
     }),
@@ -218,6 +226,7 @@ export function TicketsPage() {
     if (draft.categoryId) next.set('categoryId', draft.categoryId);
     if (draft.createdFrom) next.set('createdFrom', draft.createdFrom);
     if (draft.createdTo) next.set('createdTo', draft.createdTo);
+    if (draft.overdue) next.set('overdue', 'true');
     writeSort(next, sort, TICKET_SORT);
     setSearchParams(next);
   }
@@ -345,6 +354,17 @@ export function TicketsPage() {
           value={draft.createdTo}
           onChange={(event) => setDraft({ ...draft, createdTo: toDay(event.target.value) })}
         />
+        {isStaff && (
+          // Past a deadline of the SLA (F-18): only Support and Admin see deadlines.
+          <label className={styles.checkbox}>
+            <input
+              type="checkbox"
+              checked={draft.overdue}
+              onChange={(event) => setDraft({ ...draft, overdue: event.target.checked })}
+            />
+            Overdue only
+          </label>
+        )}
         <div className={styles.filterButtons}>
           <Button type="submit">Apply filters</Button>
           {filtered && (
@@ -370,7 +390,10 @@ export function TicketsPage() {
               <Link to={`/tickets/${ticket.id}`}>{ticket.title}</Link>
             </td>
             <td>
-              <TicketStatusBadge status={ticket.status} />
+              <span className={styles.badges}>
+                <TicketStatusBadge status={ticket.status} />
+                <OverdueBadge sla={ticket.sla} />
+              </span>
             </td>
             <td>
               <TicketPriorityBadge priority={ticket.priority} />

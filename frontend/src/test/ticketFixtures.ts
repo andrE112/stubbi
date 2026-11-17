@@ -1,4 +1,5 @@
 import type {
+  TicketSla,
   Attachment,
   PublicUser,
   TicketActions,
@@ -24,6 +25,8 @@ export function makeListItem(overrides: Partial<TicketListItem> = {}): TicketLis
     groups: [],
     createdAt: '2026-11-02T09:00:00.000Z',
     updatedAt: '2026-11-02T10:00:00.000Z',
+    // As a requester gets it; tests of Support's view give one with `makeSla()`.
+    sla: null,
     ...overrides,
   };
 }
@@ -113,4 +116,16 @@ export function ticketPage(items: TicketListItem[], total = items.length) {
  */
 export function stubTicketApiAs(user: PublicUser, endpoints: StubbedEndpoints) {
   return stubApiAs(user, { 'GET /api/groups/options': () => Response.json([]), ...endpoints });
+}
+
+/** A ticket's SLA as Support sees it: due later today, nothing missed yet. */
+export function makeSla(overrides: Partial<TicketSla> = {}): TicketSla {
+  return {
+    responseDueAt: '2026-11-02T17:00:00.000Z',
+    resolutionDueAt: '2026-11-05T09:00:00.000Z',
+    firstRespondedAt: null,
+    responseOverdue: false,
+    resolutionOverdue: false,
+    ...overrides,
+  };
 }

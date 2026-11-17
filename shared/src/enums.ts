@@ -59,6 +59,7 @@ export const auditActionSchema = z.enum([
   'GROUP_MEMBER_ADDED',
   'GROUP_MEMBER_REMOVED',
   'TICKET_DELETED',
+  'SLA_TARGETS_UPDATED',
 ]);
 export type AuditAction = z.infer<typeof auditActionSchema>;
 export const AUDIT_ACTIONS = auditActionSchema.options;

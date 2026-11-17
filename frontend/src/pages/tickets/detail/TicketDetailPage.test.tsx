@@ -10,7 +10,7 @@ import {
   requesterUser,
   resetApiStub,
 } from '../../../test/stubApi.ts';
-import { makeDetail, noActions, stubTicketApiAs } from '../../../test/ticketFixtures.ts';
+import { makeDetail, makeSla, noActions, stubTicketApiAs } from '../../../test/ticketFixtures.ts';
 import { TicketDetailPage, ticketLoader } from './TicketDetailPage.tsx';
 import { ticketAction } from './ticketAction.ts';
 
@@ -113,6 +113,42 @@ describe('TicketDetailPage', () => {
     expect(fields.getByText('Hardware')).toBeTruthy();
     expect(fields.getByText('Urgent')).toBeTruthy();
     expect(screen.getByText(/The paper is stuck\./)).toBeTruthy();
+  });
+
+  it('shows Support the SLA deadlines and where they stand', async () => {
+    await stubTicketApiAs(adminUser, {
+      'GET /api/tickets/12': () =>
+        Response.json(
+          ticketWith(noActions, {
+            // Answered in time; the resolution deadline has passed while still open.
+            sla: makeSla({
+              responseDueAt: '2026-11-02T10:00:00.000Z',
+              firstRespondedAt: '2026-11-02T09:30:00.000Z',
+              resolutionDueAt: '2026-11-03T09:00:00.000Z',
+              resolutionOverdue: true,
+            }),
+          }),
+        ),
+    });
+    renderTicketPage();
+
+    await screen.findByRole('heading', { level: 1 });
+    const fields = within(document.querySelector('dl') as HTMLElement);
+    const valueOf = (term: string) =>
+      fields.getByText(term, { selector: 'dt' }).nextElementSibling?.textContent;
+    expect(valueOf('Response due')).toMatch(/Met$/);
+    expect(valueOf('Resolution due')).toMatch(/Overdue$/);
+  });
+
+  it('shows a requester no deadlines', async () => {
+    await stubTicketApiAs(requesterUser, {
+      'GET /api/tickets/12': () => Response.json(ticketWith(noActions)),
+    });
+    renderTicketPage();
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByText('Response due')).toBeNull();
+    expect(screen.queryByText('Resolution due')).toBeNull();
   });
 
   it('shows no buttons, and fetches no dropdown data, when the API allows nothing', async () => {

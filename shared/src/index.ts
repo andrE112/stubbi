@@ -12,6 +12,7 @@ export * from './mentions.ts';
 export * from './notifications.ts';
 export * from './pagination.ts';
 export * from './reports.ts';
+export * from './sla.ts';
 export * from './sorting.ts';
 export * from './stats.ts';
 export * from './tickets.ts';

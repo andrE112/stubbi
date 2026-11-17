@@ -10,6 +10,7 @@ import {
   ACTIVE_STATUSES,
   CLOSE_REASON_LABELS,
   PRIORITY_LABELS,
+  SLA_RUNNING_STATUSES,
   STATUS_LABELS,
   daysInRange,
 } from '@stubbi/shared';
@@ -25,6 +26,7 @@ import { prisma } from '../../db.ts';
 import { toCsv } from '../../lib/csv.ts';
 import { averageFirstReplyHours, averageHours, firstReplyTimes } from '../stats/stats.service.ts';
 import type { Prisma } from '../../generated/prisma/client.ts';
+import { overdueWhere } from '../sla/sla.service.ts';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -34,9 +36,20 @@ const activeTickets: Prisma.TicketWhereInput = { status: { in: [...ACTIVE_STATUS
 // The overview: how things stand now
 // ---------------------------------------------------------------------------
 
-export async function getOverview(): Promise<ReportOverview> {
-  // Six questions that don't depend on each other, asked at the same time.
-  const [statusRows, priorityRows, categoryRows, unassigned, assigned, staff] = await Promise.all([
+export async function getOverview(now = new Date()): Promise<ReportOverview> {
+  // The questions don't depend on each other, so they are asked at the same time.
+  const overdue = overdueWhere(now);
+  const [
+    statusRows,
+    priorityRows,
+    categoryRows,
+    unassigned,
+    assigned,
+    staff,
+    overdueTotal,
+    overdueResponse,
+    overdueResolution,
+  ] = await Promise.all([
     prisma.ticket.groupBy({ by: ['status'], _count: { _all: true } }),
     prisma.ticket.groupBy({ by: ['priority'], where: activeTickets, _count: { _all: true } }),
     prisma.ticket.groupBy({ by: ['categoryId'], where: activeTickets, _count: { _all: true } }),
@@ -56,6 +69,12 @@ export async function getOverview(): Promise<ReportOverview> {
       where: { isActive: true, role: { in: ['SUPPORT', 'ADMIN'] } },
       select: { id: true, fullName: true, role: true },
     }),
+    // Past an SLA deadline: any of them, and each kind on its own.
+    prisma.ticket.count({ where: overdue }),
+    prisma.ticket.count({
+      where: { status: overdue.status, firstRespondedAt: null, responseDueAt: { lt: now } },
+    }),
+    prisma.ticket.count({ where: { status: overdue.status, resolutionDueAt: { lt: now } } }),
   ]);
 
   const byStatus = { NEW: 0, IN_PROGRESS: 0, WAITING_ON_REQUESTER: 0, RESOLVED: 0, CLOSED: 0 };
@@ -98,6 +117,7 @@ export async function getOverview(): Promise<ReportOverview> {
     workload,
     unassigned,
     withoutActivePerson,
+    overdue: { total: overdueTotal, response: overdueResponse, resolution: overdueResolution },
   };
 }
 
@@ -177,19 +197,27 @@ export function buildSeries(
   return [...series.values()];
 }
 
-export async function getSummary(range: ReportRange): Promise<ReportSummary> {
+export async function getSummary(range: ReportRange, now = new Date()): Promise<ReportSummary> {
   const moments = rangeMoments(range);
 
   const [created, resolved, closedWithoutSolution] = await Promise.all([
     prisma.ticket.findMany({
       where: { createdAt: moments },
-      select: { id: true, createdAt: true, priority: true, categoryId: true },
+      select: {
+        id: true,
+        createdAt: true,
+        priority: true,
+        categoryId: true,
+        status: true,
+        responseDueAt: true,
+        firstRespondedAt: true,
+      },
     }),
     // `resolvedAt` is emptied when a ticket is reopened, so these are the tickets whose
     // solution still stands.
     prisma.ticket.findMany({
       where: { resolvedAt: moments },
-      select: { createdAt: true, resolvedAt: true },
+      select: { createdAt: true, resolvedAt: true, resolutionDueAt: true },
     }),
     prisma.ticket.count({ where: { closedAt: moments, closeReason: { not: null } } }),
   ]);
@@ -225,7 +253,49 @@ export async function getSummary(range: ReportRange): Promise<ReportSummary> {
     createdByCategory: await withCategoryNames(
       [...perCategory].map(([categoryId, count]) => ({ categoryId, _count: { _all: count } })),
     ),
+    sla: { response: responseCompliance(created, now), resolution: resolutionCompliance(resolved) },
   };
+}
+
+type Compliance = ReportSummary['sla']['response'];
+
+/** See `sla` in shared/src/reports.ts: who got their first response in time. */
+export function responseCompliance(
+  tickets: {
+    status: TicketStatus;
+    responseDueAt: Date | null;
+    firstRespondedAt: Date | null;
+  }[],
+  now: Date,
+): Compliance {
+  const result = { onTime: 0, late: 0 };
+  for (const ticket of tickets) {
+    // Made without deadlines (only by hand, before Step 9): nothing to measure.
+    if (!ticket.responseDueAt) continue;
+    if (ticket.firstRespondedAt) {
+      if (ticket.firstRespondedAt <= ticket.responseDueAt) result.onTime += 1;
+      else result.late += 1;
+    } else if (
+      SLA_RUNNING_STATUSES.includes(ticket.status) &&
+      ticket.responseDueAt.getTime() < now.getTime()
+    ) {
+      result.late += 1;
+    }
+  }
+  return result;
+}
+
+/** See `sla` in shared/src/reports.ts: which resolved tickets were resolved in time. */
+export function resolutionCompliance(
+  tickets: { resolvedAt: Date | null; resolutionDueAt: Date | null }[],
+): Compliance {
+  const result = { onTime: 0, late: 0 };
+  for (const ticket of tickets) {
+    if (!ticket.resolvedAt || !ticket.resolutionDueAt) continue;
+    if (ticket.resolvedAt <= ticket.resolutionDueAt) result.onTime += 1;
+    else result.late += 1;
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -246,6 +316,8 @@ const CSV_HEADER = [
   'Resolved (UTC)',
   'Closed (UTC)',
   'Close reason',
+  'Response due (UTC)',
+  'Resolution due (UTC)',
 ];
 
 /** "2026-11-14 09:30": a moment as spreadsheets read it, in UTC. Empty when there is none. */
@@ -272,6 +344,8 @@ export async function exportTickets(
       createdAt: true,
       resolvedAt: true,
       closedAt: true,
+      responseDueAt: true,
+      resolutionDueAt: true,
       category: { select: { name: true } },
       requester: { select: { fullName: true } },
       assignees: {
@@ -300,6 +374,8 @@ export async function exportTickets(
     csvMoment(ticket.resolvedAt),
     csvMoment(ticket.closedAt),
     ticket.closeReason ? CLOSE_REASON_LABELS[ticket.closeReason] : '',
+    csvMoment(ticket.responseDueAt),
+    csvMoment(ticket.resolutionDueAt),
   ]);
 
   return {

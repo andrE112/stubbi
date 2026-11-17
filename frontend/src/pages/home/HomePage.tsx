@@ -43,6 +43,11 @@ type RequesterDashboard = {
 
 type StaffDashboard = {
   kind: 'staff';
+  /**
+   * Only its `total` is used: how many active tickets are past an SLA deadline. Null when
+   * it could not be loaded; the tile is then left out.
+   */
+  overdue: TicketPage | null;
   assigned: TicketPage;
   unassigned: TicketPage;
   /** The active tickets, oldest first; its `total` is how many are active in all. */
@@ -80,8 +85,9 @@ export async function homeLoader({ request }: LoaderFunctionArgs): Promise<HomeD
   }
 
   const active = { status: ACTIVE_STATUSES, pageSize: LIST_SIZE };
-  const [health, assigned, unassigned, oldest, overview] = await Promise.all([
+  const [health, overdue, assigned, unassigned, oldest, overview] = await Promise.all([
     getHealth(),
+    listTickets({ overdue: true, pageSize: 1 }).catch(() => null),
     // The most urgent first.
     listTickets({ ...active, assignee: 'me', sort: 'priority', order: 'desc' }),
     listTickets({ ...active, assignee: 'none', sort: 'createdAt', order: 'asc' }),
@@ -90,7 +96,11 @@ export async function homeLoader({ request }: LoaderFunctionArgs): Promise<HomeD
     // left out with a short note instead.
     user.role === 'ADMIN' ? getReportOverview().catch(() => null) : null,
   ]);
-  return { user, health, dashboard: { kind: 'staff', assigned, unassigned, oldest, overview } };
+  return {
+    user,
+    health,
+    dashboard: { kind: 'staff', overdue, assigned, unassigned, oldest, overview },
+  };
 }
 
 export function HomePage() {
@@ -162,7 +172,7 @@ function RequesterView({ dashboard }: { dashboard: RequesterDashboard }) {
 // ---------------------------------------------------------------------------
 
 function StaffView({ dashboard, isAdmin }: { dashboard: StaffDashboard; isAdmin: boolean }) {
-  const { assigned, unassigned, oldest, overview } = dashboard;
+  const { overdue, assigned, unassigned, oldest, overview } = dashboard;
 
   return (
     <>
@@ -183,6 +193,22 @@ function StaffView({ dashboard, isAdmin }: { dashboard: StaffDashboard; isAdmin:
           />
         </div>
         <StatTile label="Active tickets" value={oldest.total} hint="new, in progress or waiting" />
+        {/* Past an SLA deadline (F-18): highlighted when there are any. */}
+        {overdue && (
+          <div className={overdue.total > 0 ? styles.attention : undefined}>
+            <StatTile
+              label="Overdue"
+              value={overdue.total}
+              hint={
+                overdue.total > 0 ? (
+                  <Link to="/tickets?overdue=true">{overdueHint(overview)}</Link>
+                ) : (
+                  'every deadline is being kept'
+                )
+              }
+            />
+          </div>
+        )}
       </div>
 
       <div className={styles.lists}>
@@ -219,6 +245,16 @@ function StaffView({ dashboard, isAdmin }: { dashboard: StaffDashboard; isAdmin:
         ))}
     </>
   );
+}
+
+/**
+ * What the Overdue tile's link says. An admin's overview splits it by deadline (a ticket
+ * can be past both); Support gets the short form.
+ */
+function overdueHint(overview: ReportOverview | null): string {
+  if (!overview) return 'past a response or resolution deadline';
+  const { response, resolution } = overview.overdue;
+  return `${response} past the response deadline, ${resolution} past the resolution deadline`;
 }
 
 // Every status but Closed, in the order of the lifecycle.

@@ -175,6 +175,15 @@ model Ticket {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
+  /// The SLA deadlines (F-18): creation time plus the targets of the ticket's priority,
+  /// worked out when it is created and again when its priority changes. Null only for
+  /// tickets written straight into the database without them (some tests).
+  responseDueAt    DateTime?
+  resolutionDueAt  DateTime?
+  /// The first public reply by Support or Admin (not by the requester themself): the
+  /// moment the response deadline was met, or missed.
+  firstRespondedAt DateTime?
+
   /// Everyone working on the ticket (several Support/Admin users are allowed).
   assignees      TicketAssignee[]
   /// Whole groups working on the ticket: their current members count as assignees.
@@ -196,6 +205,9 @@ model Ticket {
   // The reports count the tickets resolved or closed in a range of days.
   @@index([resolvedAt])
   @@index([closedAt])
+  // The "overdue" filter looks for deadlines that have passed.
+  @@index([responseDueAt])
+  @@index([resolutionDueAt])
 }
 
 /// A message on a ticket: the conversation (F-12), an internal note for Support and
@@ -387,4 +399,15 @@ model Notification {
   // The bell asks "how many unread for this person?", the list "this person's newest".
   @@index([userId, readAt])
   @@index([userId, createdAt])
+}
+
+/// How long a ticket of one priority may take (F-18, docs/vision-and-features.md §6): to
+/// the first response, and to the solution. One row per priority, edited by admins. A
+/// change applies to tickets created (or given this priority) afterwards; existing
+/// tickets keep the deadlines they got.
+model SlaTarget {
+  priority          TicketPriority @id
+  responseMinutes   Int
+  resolutionMinutes Int
+  updatedAt         DateTime       @updatedAt
 }

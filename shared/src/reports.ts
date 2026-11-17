@@ -56,8 +56,16 @@ export const reportOverviewSchema = z.object({
    * the tickets in `workload` these are all active tickets.
    */
   withoutActivePerson: countSchema,
+  /**
+   * Active tickets past an SLA deadline right now (F-18): `total` counts each ticket once,
+   * `response` and `resolution` say which deadline (a ticket can be past both).
+   */
+  overdue: z.object({ total: countSchema, response: countSchema, resolution: countSchema }),
 });
 export type ReportOverview = z.infer<typeof reportOverviewSchema>;
+
+/** How many tickets met an SLA deadline and how many missed it. */
+const slaComplianceSchema = z.object({ onTime: countSchema, late: countSchema });
 
 // ---------------------------------------------------------------------------
 // The report for a range of days
@@ -128,5 +136,14 @@ export const reportSummarySchema = z.object({
     URGENT: countSchema,
   }),
   createdByCategory: z.array(categoryCountSchema),
+  /**
+   * SLA compliance (F-18).
+   *   - response: the tickets created in the range. On time = first response by the
+   *     deadline. Late = a later first response, or none yet while the deadline has passed
+   *     and the ticket is still open. Tickets closed without any response (a duplicate,
+   *     say) and those whose deadline is still ahead are in neither.
+   *   - resolution: the tickets resolved in the range, resolved by their deadline or after.
+   */
+  sla: z.object({ response: slaComplianceSchema, resolution: slaComplianceSchema }),
 });
 export type ReportSummary = z.infer<typeof reportSummarySchema>;

@@ -8,7 +8,7 @@ import {
   resetApiStub,
   stubApiAs,
 } from '../../../test/stubApi.ts';
-import { makeListItem, ticketPage } from '../../../test/ticketFixtures.ts';
+import { makeListItem, makeSla, ticketPage } from '../../../test/ticketFixtures.ts';
 import { TicketsPage, ticketsLoader } from './TicketsPage.tsx';
 
 afterEach(async () => {
@@ -368,5 +368,49 @@ describe('TicketsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
     await waitFor(() => expect(router.state.location.search).toBe('?page=2'));
+  });
+
+  it('marks overdue tickets for staff, and filters for them with "Overdue only"', async () => {
+    const late = makeListItem({
+      id: 7,
+      title: 'Late one',
+      sla: makeSla({ responseOverdue: true }),
+    });
+    const fine = makeListItem({ id: 8, title: 'Fine one', sla: makeSla() });
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([late, fine]),
+      'GET /api/categories': categories,
+    });
+    const router = renderTicketsPage();
+
+    await screen.findByText('Late one');
+    const rows = screen.getAllByRole('row');
+    const rowOf = (title: string) => rows.find((row) => row.textContent?.includes(title))!;
+    const badge = within(rowOf('Late one')).getByText('Overdue');
+    expect(badge.getAttribute('title')).toBe('Past the response deadline');
+    expect(within(rowOf('Fine one')).queryByText('Overdue')).toBeNull();
+
+    fireEvent.click(screen.getByLabelText('Overdue only'));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+
+    await waitFor(() => expect(router.state.location.search).toContain('overdue=true'));
+    await waitFor(() =>
+      expect(String(callsTo(fetchStub, 'GET', '/api/tickets').at(-1)?.[0])).toContain(
+        'overdue=true',
+      ),
+    );
+    expect((screen.getByLabelText('Overdue only') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('offers requesters no overdue filter, and ignores one in the URL', async () => {
+    const fetchStub = await stubApiAs(requesterUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    renderTicketsPage('/tickets?overdue=true');
+
+    await screen.findByText('Printer on floor 2 is jammed');
+    expect(screen.queryByLabelText('Overdue only')).toBeNull();
+    expect(String(callsTo(fetchStub, 'GET', '/api/tickets')[0]![0])).not.toContain('overdue');
   });
 });

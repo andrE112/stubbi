@@ -9,7 +9,7 @@
 //   4. announce what happened on the event bus (lib/events.ts): the notifications module
 //      listens and tells the right people, without this file knowing about it,
 //   5. load the ticket again and return it in full.
-import { AUTO_CLOSE_AFTER_DAYS, MAX_ID } from '@stubbi/shared';
+import { AUTO_CLOSE_AFTER_DAYS, MAX_ID, dueDates, slaState } from '@stubbi/shared';
 import type {
   Attachment,
   ChangeStatusRequest,
@@ -31,6 +31,7 @@ import { prisma } from '../../db.ts';
 import { recordAudit } from '../../lib/audit.ts';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../lib/errors.ts';
 import { publish } from '../../lib/events.ts';
+import { overdueWhere, targetFor } from '../sla/sla.service.ts';
 import { escapeLikePattern } from '../../lib/search.ts';
 import { deleteStoredFiles, storeFiles } from '../../lib/uploads.ts';
 import type { CheckedFile, StoredFile } from '../../lib/uploads.ts';
@@ -127,7 +128,12 @@ type EventRow = DetailRow['events'][number];
 type CommentRow = DetailRow['comments'][number];
 type AttachmentRow = DetailRow['attachments'][number];
 
-function toListItem(ticket: ListRow): TicketListItem {
+/**
+ * One row of a list. `actor` decides whether the SLA comes along: Support and Admin get a
+ * ticket's deadlines and whether they are missed (F-18), requesters don't. `now` is the
+ * moment "overdue" is measured against.
+ */
+function toListItem(ticket: ListRow, actor: Actor, now = new Date()): TicketListItem {
   return {
     id: ticket.id,
     title: ticket.title,
@@ -145,6 +151,7 @@ function toListItem(ticket: ListRow): TicketListItem {
     // Dates travel as ISO 8601 strings (docs/api-conventions.md §1).
     createdAt: ticket.createdAt.toISOString(),
     updatedAt: ticket.updatedAt.toISOString(),
+    sla: isStaff(actor.role) ? slaState(ticket, now) : null,
   };
 }
 
@@ -199,7 +206,7 @@ function toDetail(ticket: DetailRow, actor: Actor): TicketDetail {
     (comment) => !comment.isInternal || canSeeInternal(actor),
   );
   return {
-    ...toListItem(ticket),
+    ...toListItem(ticket, actor),
     description: ticket.description,
     closeReason: ticket.closeReason,
     createdBy: ticket.createdBy,
@@ -274,8 +281,20 @@ export async function listTickets(
   actor: Actor,
   query: TicketListQuery,
 ): Promise<Page<TicketListItem>> {
-  const { page, pageSize, status, priority, categoryId, assignee, createdFrom, createdTo, q } =
-    query;
+  const {
+    page,
+    pageSize,
+    status,
+    priority,
+    categoryId,
+    assignee,
+    createdFrom,
+    createdTo,
+    q,
+    overdue,
+  } = query;
+  // One moment for the whole list, so "overdue" means the same in the filter and the rows.
+  const now = new Date();
 
   // The conditions are combined with AND. A condition set to `undefined` is left out by Prisma.
   const conditions: Prisma.TicketWhereInput[] = [
@@ -286,6 +305,10 @@ export async function listTickets(
 
   // The access rule for lists: requesters see their own tickets and nothing else.
   if (!isStaff(actor.role)) conditions.push({ requesterId: actor.userId });
+
+  // Past an SLA deadline (F-18). Requesters don't see deadlines, so for them the filter
+  // does nothing: it must not tell them which of their tickets are late either.
+  if (overdue && isStaff(actor.role)) conditions.push(overdueWhere(now));
 
   // A ticket can have several assignees and groups: `some` means "at least one row matches",
   // `none: {}` means "there are no such rows at all". Someone works on a ticket when they are
@@ -316,7 +339,9 @@ export async function listTickets(
   }
 
   const where: Prisma.TicketWhereInput = { AND: conditions };
-  if (query.sort === 'assignees') return listByAssignees(where, query.order, page, pageSize);
+  if (query.sort === 'assignees') {
+    return listByAssignees(where, query.order, page, pageSize, actor, now);
+  }
 
   // The id breaks ties, so tickets with the same value never jump between pages.
   const orderBy: Prisma.TicketOrderByWithRelationInput[] =
@@ -335,7 +360,7 @@ export async function listTickets(
     }),
   ]);
 
-  return { items: tickets.map(toListItem), page, pageSize, total };
+  return { items: tickets.map((ticket) => toListItem(ticket, actor, now)), page, pageSize, total };
 }
 
 /**
@@ -374,6 +399,8 @@ async function listByAssignees(
   order: 'asc' | 'desc',
   page: number,
   pageSize: number,
+  actor: Actor,
+  now: Date,
 ): Promise<Page<TicketListItem>> {
   const rows = await prisma.ticket.findMany({
     where,
@@ -414,7 +441,12 @@ async function listByAssignees(
   // The database returns them in any order: put them back into the sorted order.
   tickets.sort((a, b) => pageIds.indexOf(a.id) - pageIds.indexOf(b.id));
 
-  return { items: tickets.map(toListItem), page, pageSize, total: rows.length };
+  return {
+    items: tickets.map((ticket) => toListItem(ticket, actor, now)),
+    page,
+    pageSize,
+    total: rows.length,
+  };
 }
 
 export async function getTicket(actor: Actor, id: number): Promise<TicketDetail> {
@@ -456,17 +488,24 @@ export async function createTicket(
   }
 
   // The ticket and its first history entry are written in one go (a "nested create"),
-  // so there is never a ticket without a CREATED entry.
-  const ticket = await prisma.ticket.create({
-    data: {
-      title: input.title,
-      description: input.description,
-      priority: input.priority,
-      categoryId: category.id,
-      requesterId,
-      createdById: actor.userId,
-      events: { create: { type: 'CREATED', actorId: actor.userId } },
-    },
+  // so there is never a ticket without a CREATED entry. Its SLA deadlines are its creation
+  // time plus the targets of its priority (F-18), read in the same transaction.
+  const ticket = await prisma.$transaction(async (tx) => {
+    const createdAt = new Date();
+    const deadlines = dueDates(createdAt, await targetFor(tx, input.priority));
+    return tx.ticket.create({
+      data: {
+        title: input.title,
+        description: input.description,
+        priority: input.priority,
+        categoryId: category.id,
+        requesterId,
+        createdById: actor.userId,
+        createdAt,
+        ...deadlines,
+        events: { create: { type: 'CREATED', actorId: actor.userId } },
+      },
+    });
   });
 
   publish('ticket.created', { ticketId: ticket.id, actorId: actor.userId });
@@ -536,6 +575,24 @@ export async function updateTicket(
     const { count } = await tx.ticket.updateMany({ where: { id, status: ticket.status }, data });
     if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
 
+    // New SLA deadlines (F-18): still counted from the ticket's creation, with the new
+    // priority's targets, so a ticket that waited long becomes overdue at once when raised.
+    // A deadline that was already met stays as it was: the first response was given, or
+    // the ticket was resolved, in time for the deadline it had then. This happens after the
+    // update above, which locked the ticket's row: a reply saved at the same moment either
+    // came before (and its firstRespondedAt is seen here) or waits until this is done.
+    if (input.priority !== undefined && priorityChange) {
+      const deadlines = dueDates(ticket.createdAt, await targetFor(tx, input.priority));
+      await tx.ticket.updateMany({
+        where: { id, firstRespondedAt: null },
+        data: { responseDueAt: deadlines.responseDueAt },
+      });
+      await tx.ticket.updateMany({
+        where: { id, resolvedAt: null },
+        data: { resolutionDueAt: deadlines.resolutionDueAt },
+      });
+    }
+
     // One history entry per kind of change.
     if (editedFields.length > 0) {
       await addEvent(tx, id, actor.userId, 'DETAILS_EDITED', { fields: editedFields });
@@ -600,6 +657,24 @@ async function recordOutcomeMembers(
   });
 }
 
+/**
+ * Notes the ticket's first response (F-18) when this public comment is one: written by
+ * Support or Admin, and not by the ticket's own requester (a Support user asking for help
+ * themself). Only the first one counts, so a ticket that has one keeps it.
+ */
+async function recordFirstResponse(
+  tx: Prisma.TransactionClient,
+  ticket: { id: number; requesterId: number },
+  actor: Actor,
+  at: Date,
+): Promise<void> {
+  if (!isStaff(actor.role) || actor.userId === ticket.requesterId) return;
+  await tx.ticket.updateMany({
+    where: { id: ticket.id, firstRespondedAt: null },
+    data: { firstRespondedAt: at },
+  });
+}
+
 export async function changeStatus(
   actor: Actor,
   id: number,
@@ -653,6 +728,7 @@ export async function changeStatus(
           data: { ticketId: id, authorId: actor.userId, body: input.comment, isInternal: false },
         })
       : undefined;
+    if (comment) await recordFirstResponse(tx, ticket, actor, comment.createdAt);
 
     await addEvent(
       tx,
@@ -923,6 +999,7 @@ export async function addComment(
           attachments: { create: attachmentRows(stored, id, actor.userId) },
         },
       });
+      if (!input.isInternal) await recordFirstResponse(tx, ticket, actor, created.createdAt);
 
       if (reopensForSupport) {
         await addEvent(tx, id, actor.userId, 'STATUS_CHANGED', {

@@ -96,6 +96,9 @@ function AppShell({ notifications }: Pick<RootLoaderData, 'notifications'>) {
               <NavLink to="/admin/reports" className={linkClassName}>
                 Reports
               </NavLink>
+              <NavLink to="/admin/sla" className={linkClassName}>
+                SLA
+              </NavLink>
             </>
           )}
           {user && (

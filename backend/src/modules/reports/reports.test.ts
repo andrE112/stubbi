@@ -68,6 +68,9 @@ type TicketOptions = {
   resolvedAt?: string;
   closedAt?: string;
   closeReason?: 'DUPLICATE' | 'INVALID' | 'CANCELLED';
+  responseDueAt?: string;
+  resolutionDueAt?: string;
+  firstRespondedAt?: string;
 };
 
 /** Writes a ticket straight into the database, in exactly the state a test needs. */
@@ -85,6 +88,9 @@ async function insertTicket(options: TicketOptions = {}) {
       resolvedAt: options.resolvedAt ? new Date(options.resolvedAt) : undefined,
       closedAt: options.closedAt ? new Date(options.closedAt) : undefined,
       closeReason: options.closeReason,
+      responseDueAt: options.responseDueAt ? new Date(options.responseDueAt) : undefined,
+      resolutionDueAt: options.resolutionDueAt ? new Date(options.resolutionDueAt) : undefined,
+      firstRespondedAt: options.firstRespondedAt ? new Date(options.firstRespondedAt) : undefined,
       assignees: { create: (options.assigneeIds ?? []).map((userId) => ({ userId })) },
       groups: { create: (options.groupIds ?? []).map((id) => ({ groupId: id })) },
     },
@@ -229,6 +235,11 @@ describe('GET /api/reports/summary', () => {
       priority: 'HIGH',
       createdAt: '2001-03-02T08:00:00Z',
       resolvedAt: '2001-03-03T08:00:00Z',
+      // High: 4 hours to respond, 1 day to resolve. Answered at 10:00, resolved right at
+      // the deadline: both on time.
+      responseDueAt: '2001-03-02T12:00:00Z',
+      resolutionDueAt: '2001-03-03T08:00:00Z',
+      firstRespondedAt: '2001-03-02T10:00:00Z',
       assigneeIds: [sam.id],
       groupIds: [groupId],
     });
@@ -304,6 +315,13 @@ describe('GET /api/reports/summary', () => {
       { category: { id: hardware.id, name: hardware.name }, count: 2 },
       { category: { id: software.id, name: software.name }, count: 1 },
     ]);
+
+    // SLA: of the March tickets only A has deadlines, and met both. The February ticket
+    // (resolved in March) has none, so it is in neither count.
+    expect(report.sla).toEqual({
+      response: { onTime: 1, late: 0 },
+      resolution: { onTime: 1, late: 0 },
+    });
   });
 
   it('answers a quiet range with zeros and no averages', async () => {
@@ -412,7 +430,8 @@ describe('GET /api/reports/tickets.csv', () => {
 
     expect(lines[0]).toBe(
       'Number,Title,Status,Priority,Category,Requester,Assignees,Groups,Created (UTC),' +
-        'First reply (UTC),Resolved (UTC),Closed (UTC),Close reason',
+        'First reply (UTC),Resolved (UTC),Closed (UTC),Close reason,' +
+        'Response due (UTC),Resolution due (UTC)',
     );
     // The header, the three March tickets (oldest first), and the empty end of the last line.
     expect(lines).toHaveLength(5);
@@ -421,17 +440,18 @@ describe('GET /api/reports/tickets.csv', () => {
     expect(lines[1]).toMatch(
       new RegExp(
         `^\\d+,Report march A,Resolved,High,${hardware.name},Rita Requester,Sam Support,` +
-          `${group.name},2001-03-02 08:00,2001-03-02 10:00,2001-03-03 08:00,,$`,
+          `${group.name},2001-03-02 08:00,2001-03-02 10:00,2001-03-03 08:00,,,` +
+          `2001-03-02 12:00,2001-03-03 08:00$`,
       ),
     );
     // A title that looks like a formula, with a comma and quotes: defused and quoted.
     expect(lines[2]).toMatch(
       new RegExp(
         `^\\d+,"'=1\\+1, ""quoted""",Closed,Low,${software.name},Rita Requester,,,` +
-          `2001-03-02 15:00,,,2001-03-05 09:00,Duplicate$`,
+          `2001-03-02 15:00,,,2001-03-05 09:00,Duplicate,,$`,
       ),
     );
-    expect(lines[3]).toMatch(/^\d+,Report march C,New,Medium,.*,2001-03-31 23:59,,,,$/);
+    expect(lines[3]).toMatch(/^\d+,Report march C,New,Medium,.*,2001-03-31 23:59,,,,,,$/);
   });
 
   it('refuses a range that makes no sense', async () => {

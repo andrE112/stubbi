@@ -43,6 +43,7 @@ const overview: ReportOverview = {
   ],
   unassigned: 2,
   withoutActivePerson: 0,
+  overdue: { total: 3, response: 1, resolution: 2 },
 };
 
 /** The dashboard as `user` sees it. The page is given the user as the layout would. */
@@ -132,6 +133,7 @@ describe('HomePage for a requester', () => {
 
 describe('HomePage for Support', () => {
   function staffTickets({ url }: StubbedRequest) {
+    if (url.searchParams.get('overdue') === 'true') return ticketPage([makeListItem()], 3);
     const assignee = url.searchParams.get('assignee');
     if (assignee === 'me') {
       return ticketPage([makeListItem({ id: 5, title: 'Server down', priority: 'URGENT' })], 7);
@@ -146,6 +148,13 @@ describe('HomePage for Support', () => {
     expect(tile('Assigned to me')).toBe('7');
     expect(tile('Unassigned')).toBe('2');
     expect(tile('Active tickets')).toBe('12');
+    // Past an SLA deadline: highlighted, and a link to exactly those tickets.
+    expect(tile('Overdue')).toMatch(/^3/);
+    expect(
+      screen
+        .getByRole('link', { name: 'past a response or resolution deadline' })
+        .getAttribute('href'),
+    ).toBe('/tickets?overdue=true');
 
     const assigned = card(/^Assigned to me/);
     expect(assigned.getByRole('link', { name: '#5 Server down' })).toBeTruthy();
@@ -169,9 +178,13 @@ describe('HomePage for Support', () => {
       card(/^Oldest active tickets/).getByRole('link', { name: '#1 Oldest one' }),
     ).toBeTruthy();
 
-    // Every list asks for active tickets only, a handful at a time.
-    for (const [input] of callsTo(fetchStub, 'GET', '/api/tickets')) {
-      const params = new URL(input, 'http://localhost').searchParams;
+    // Every short list asks for active tickets only, a handful at a time. (The overdue
+    // count is active by its nature, and only needs the total.)
+    const lists = callsTo(fetchStub, 'GET', '/api/tickets')
+      .map(([input]) => new URL(input, 'http://localhost').searchParams)
+      .filter((params) => params.get('overdue') !== 'true');
+    expect(lists).toHaveLength(3);
+    for (const params of lists) {
       expect(params.getAll('status')).toEqual(['NEW', 'IN_PROGRESS', 'WAITING_ON_REQUESTER']);
       expect(params.get('pageSize')).toBe('5');
     }
@@ -215,6 +228,36 @@ describe('HomePage for an admin', () => {
     ]);
     // For an admin a person's name opens their profile.
     expect(screen.getByRole('link', { name: 'Sam Support' }).getAttribute('href')).toBe('/users/3');
+  });
+});
+
+describe('HomePage Overdue tile', () => {
+  it('splits it by deadline for an admin, from the overview', async () => {
+    await renderDashboard(adminUser, {
+      'GET /api/tickets': ({ url }) =>
+        url.searchParams.get('overdue') === 'true'
+          ? ticketPage([makeListItem()], 3)
+          : ticketPage([]),
+      'GET /api/reports/overview': () => Response.json(overview),
+    });
+
+    expect(
+      screen.getByRole('link', {
+        name: '1 past the response deadline, 2 past the resolution deadline',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('is left out when its count could not be loaded, and the rest still shows', async () => {
+    await renderDashboard(supportUser, {
+      'GET /api/tickets': ({ url }) =>
+        url.searchParams.get('overdue') === 'true'
+          ? apiError(500, 'INTERNAL_ERROR', 'Boom.')
+          : ticketPage([makeListItem({ id: 5, title: 'Server down' })]),
+    });
+
+    expect(card(/^Assigned to me/).getByRole('link', { name: '#5 Server down' })).toBeTruthy();
+    expect(screen.queryByText('Overdue', { selector: 'dt' })).toBeNull();
   });
 });
 

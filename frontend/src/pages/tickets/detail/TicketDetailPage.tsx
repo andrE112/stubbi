@@ -32,6 +32,7 @@ import { StatusChangeDialog } from './StatusChangeDialog.tsx';
 import { TicketFiles } from './TicketFiles.tsx';
 import { TicketPictures, TicketText } from './TicketPictures.tsx';
 import { TicketTimeline } from './TicketTimeline.tsx';
+import { SlaDeadlines } from './SlaDeadlines.tsx';
 import styles from './TicketDetailPage.module.scss';
 
 type TicketLoaderData = {
@@ -174,6 +175,8 @@ export function TicketDetailPage() {
         </dd>
         <dt>Created</dt>
         <dd>{formatDateTime(ticket.createdAt)}</dd>
+        {/* The SLA deadlines (F-18): only Support and Admin get them from the API. */}
+        {ticket.sla && <SlaDeadlines ticket={ticket} sla={ticket.sla} />}
         <dt>Last updated</dt>
         <dd>{formatDateTime(ticket.updatedAt)}</dd>
         {ticket.resolvedAt && (

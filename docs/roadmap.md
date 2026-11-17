@@ -259,10 +259,12 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 
 **Confirmed: simple SLA (F-18)**
 
-- [ ] `SlaTarget` model seeded with the default targets; admin page to edit them
-- [ ] Calculate `responseDueAt` and `resolutionDueAt` on creation and priority change; record `firstRespondedAt`
-- [ ] *Overdue* badges on lists and detail, plus an *overdue* filter
-- [ ] SLA compliance figures on the admin dashboard
+- [x] `SlaTarget` model seeded with the default targets (by the migration); admin page to edit them
+- [x] Calculate `responseDueAt` and `resolutionDueAt` on creation and priority change; record `firstRespondedAt`
+- [x] *Overdue* badges on lists and detail, plus an *overdue* filter
+- [x] SLA compliance figures: an *Overdue* tile on the dashboard of Support and Admin, and *first response* / *resolved on time* on the *Reports* page
+
+**How the SLA went** (2026-11-15): §6 of the vision already fixed the targets, the 24/7 clock and *no escalation*; the author decided the four open points: the first response is the first public reply by Support or Admin, a priority change counts the new deadlines from the creation, target edits apply to new tickets only, and requesters don't see deadlines. Built on top of Step 8's branch, since the compliance figures go into its reports. 780 unit, component and integration tests and 25 end-to-end tests; the new ones cover the targets page, a ticket's deadlines for Support and none for the requester, and (in the API tests, which can move a ticket into the past) every overdue case. `/code-review` found 6 issues, all fixed: the end-to-end test would have reset the author's own targets in the development database, a priority change at the same moment as a first reply could overwrite a deadline already met, a failing *Overdue* count could break the whole dashboard, and three smaller ones in the wording. `/security-review` found nothing.
 
 **Candidates** (each needs the author's go-ahead and its own spec and PR):
 
