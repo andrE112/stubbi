@@ -275,7 +275,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - ~~Full-text search (PostgreSQL `tsvector`)~~: done with the knowledge base (2026-11-15)
 - ~~Satisfaction rating after resolution~~: done (2026-11-15), see below
 - Two-factor authentication (TOTP)
-- Support teams / queues
+- ~~Support teams / queues~~: done (2026-11-15), see below
 
 **Chosen: knowledge base and full-text search (F-19)**
 
@@ -286,6 +286,15 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [x] *Link a help article* in the comment editor (public replies: public articles only)
 
 **How it went** (2026-11-15): the author chose the six open points: Support and Admin both write, articles can be public or internal, English language rules, suggestions on the New ticket form plus a link in replies, articles grouped by the ticket categories, and the ticket search covering title, description and comments. No new package: PostgreSQL's own full-text search with hand-written GIN expression indexes (checked that Prisma's migrations leave them alone). Built on top of the SLA branch. 821 unit, component and integration tests and 26 end-to-end tests. The end-to-end test showed that suggestions found nothing for a real title, because every word had to be in the article; suggestions now need only some of the words. `/code-review` found 4 issues, all fixed: a search could never be sorted by *Created*, the ticket search did the work for every ticket and returned an unbounded list of IDs (now limited to the requester's own tickets and the 1,000 best matches; words under 3 letters match whole), a link could land in the wrong place if the text changed while the article search was open, and the test clean-up would have deleted real articles a test account had edited. `/security-review` found nothing.
+
+**Chosen: team queues (F-24)**
+
+- [x] A category's team (`Category.teamId`); new tickets in it are assigned to that team
+- [x] *My teams' queue* in the ticket list (`assignee=queue`), *Take it* there and on the ticket page (`POST /api/tickets/:id/take`)
+- [x] Starting work assigns the starter whenever no person is assigned
+- [x] Queue sizes on the *Groups* page; a queue tile and short list on the dashboard
+
+**How it went** (2026-11-15): the author chose the four points: the groups are the teams, routing by category, a queue view with *Take it*, and Support still sees every ticket. I chose three smaller points myself, named in the PR for the author to change: routing happens only when a ticket is created, notifications stay as they were, and the menu keeps the name *Groups*. Starting work now assigns the starter whenever no person is assigned, so a started ticket leaves the queue. No new package; one new column (`Category.teamId`). 846 unit, component and integration tests and 28 end-to-end tests. The end-to-end test first failed because accounts left over from earlier runs had the same name, so it added the wrong person to the team; test accounts now get a name of their own. `/code-review` found 5 issues; 4 were fixed: a team without members would have hidden its tickets, the queue's sort stuck to the other tabs, equally urgent tickets showed newest first instead of longest waiting first, and the queue rule was written in two places. The fifth, that a ticket in my teams' queue also counts under *Assigned to me* (that view has always counted group tickets), is left for the author to decide. `/security-review` found nothing.
 
 **Chosen: satisfaction rating (F-23)**
 

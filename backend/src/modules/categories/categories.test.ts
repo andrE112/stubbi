@@ -253,6 +253,7 @@ describe('PATCH /api/categories/:id', () => {
       id: category.id,
       name: newName,
       isActive: true,
+      team: null,
     });
 
     const entries = await auditEntriesFor(category.id);
@@ -307,6 +308,7 @@ describe('PATCH /api/categories/:id', () => {
       id: category.id,
       name: newName,
       isActive: false,
+      team: null,
     });
     expect((await auditEntriesFor(category.id))[0]!.details).toEqual({
       fields: ['name', 'isActive'],

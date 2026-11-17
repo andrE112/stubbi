@@ -52,6 +52,7 @@ function makeGroup(overrides: Partial<Group> = {}): Group {
     members: [bo, sam],
     joinRequests: [{ id: 50, user: cy, createdAt: '2026-11-05T09:00:00.000Z' }],
     myJoinRequestId: null,
+    queueSize: 0,
     actions: noGroupActions,
     ...overrides,
   };
@@ -122,7 +123,7 @@ describe('GroupsPage', () => {
 
   it('shows each group with its members, and marks an inactive one', async () => {
     const fetchStub = await stubGroupsApi(supportUser, [
-      makeGroup(),
+      makeGroup({ queueSize: 3 }),
       makeGroup({ id: 8, name: 'Old team', isActive: false, members: [] }),
     ]);
     renderGroupsPage();
@@ -134,10 +135,13 @@ describe('GroupsPage', () => {
       'Sam Support (you)',
     ]);
     expect(network.queryByText('Inactive')).toBeNull();
+    // Its queue (F-24): the tickets nobody has taken yet.
+    expect(network.getByText('Queue: 3 tickets waiting to be taken')).toBeTruthy();
 
     const old = await groupRegion('Old team');
     expect(old.getByText('Inactive')).toBeTruthy();
     expect(old.getByText('No members yet.')).toBeTruthy();
+    expect(old.getByText('Queue: nothing waiting')).toBeTruthy();
     expect(callsTo(fetchStub, 'GET', '/api/users/options')[0][0]).toBe(
       '/api/users/options?role=SUPPORT&role=ADMIN',
     );

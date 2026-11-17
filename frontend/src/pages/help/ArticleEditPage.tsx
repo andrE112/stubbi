@@ -42,7 +42,7 @@ export async function articleEditLoader({
   // An article in a category that was deactivated since keeps it: list it too, so the
   // select can show it instead of silently picking another one.
   if (article && !categories.some((category) => category.id === article.category.id)) {
-    categories.push({ ...article.category, isActive: false });
+    categories.push({ ...article.category, isActive: false, team: null });
   }
   return { article, categories };
 }

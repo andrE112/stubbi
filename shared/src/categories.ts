@@ -17,19 +17,29 @@ export const categorySchema = z.object({
   id: z.number().int().positive(),
   name: z.string(),
   isActive: z.boolean(),
+  /**
+   * The team (a group) whose queue new tickets in this category go to (F-24), or null.
+   * Only Support and Admin get it; for requesters it is always null.
+   */
+  team: z.object({ id: z.number().int().positive(), name: z.string() }).nullable(),
 });
 export type Category = z.infer<typeof categorySchema>;
 
+/** A group's id, or null for "no team". */
+const teamIdSchema = z.number().int().positive().max(2_147_483_647).nullable();
+
 export const createCategoryRequestSchema = z.object({
   name: categoryNameSchema,
+  teamId: teamIdSchema.optional(),
 });
 export type CreateCategoryRequest = z.infer<typeof createCategoryRequestSchema>;
 
-/** An admin may rename a category, deactivate it, or both. */
+/** An admin may rename a category, deactivate it, or give it another team (or none). */
 export const updateCategoryRequestSchema = z
   .object({
     name: categoryNameSchema.optional(),
     isActive: z.boolean().optional(),
+    teamId: teamIdSchema.optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'Change at least one field.',

@@ -1,26 +1,29 @@
 import { useEffect } from 'react';
 import { useFetcher } from 'react-router';
-import type { Category } from '@stubbi/shared';
+import type { Category, GroupOption } from '@stubbi/shared';
 import { Button } from '../../../components/Button/Button.tsx';
 import { Dialog } from '../../../components/Dialog/Dialog.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
 import { TextField } from '../../../components/TextField/TextField.tsx';
 import type { categoriesAction } from './categoriesAction.ts';
-import styles from './RenameCategoryDialog.module.scss';
+import { TeamSelect } from './TeamSelect.tsx';
+import styles from './EditCategoryDialog.module.scss';
 
-type RenameCategoryDialogProps = {
+type EditCategoryDialogProps = {
   category: Category;
+  /** The active groups, for the team. */
+  teams: GroupOption[];
   onClose: () => void;
 };
 
-/** A small form in a dialog to give a category a new name. */
-export function RenameCategoryDialog({ category, onClose }: RenameCategoryDialogProps) {
+/** A small form in a dialog to give a category a new name or another team (F-24). */
+export function EditCategoryDialog({ category, teams, onClose }: EditCategoryDialogProps) {
   // See UserFormDialog.tsx for how a fetcher lets a form in a dialog use the page's action.
   const fetcher = useFetcher<typeof categoriesAction>();
   const result = fetcher.data;
   const saving = fetcher.state !== 'idle';
 
-  // Once the new name is saved there is nothing left to show: close the dialog.
+  // Once the changes are saved there is nothing left to show: close the dialog.
   useEffect(() => {
     if (result?.ok) {
       onClose();
@@ -28,20 +31,26 @@ export function RenameCategoryDialog({ category, onClose }: RenameCategoryDialog
   }, [result, onClose]);
 
   return (
-    <Dialog open onClose={onClose} title="Rename category">
+    <Dialog open onClose={onClose} title="Edit category">
       <fetcher.Form method="post" noValidate>
-        <input type="hidden" name="intent" value="rename" />
+        <input type="hidden" name="intent" value="edit" />
         <input type="hidden" name="id" value={category.id} />
 
         {result?.generalError && <FormError>{result.generalError}</FormError>}
 
         <TextField
-          id="rename-name"
+          id="edit-name"
           name="name"
           label="Name"
           autoComplete="off"
           defaultValue={category.name}
           error={result?.fieldErrors.name}
+        />
+        <TeamSelect
+          id="edit-team"
+          teams={teams}
+          current={category.team}
+          error={result?.fieldErrors.teamId}
         />
 
         <div className={styles.actions}>

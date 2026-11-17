@@ -11,6 +11,7 @@ import {
   canAddInternalNote,
   canAttachToTicket,
   canRate,
+  canTake,
   canComment,
   canSeeInternal,
   ticketActions,
@@ -24,7 +25,14 @@ const support: Actor = { userId: 20, role: 'SUPPORT' };
 const admin: Actor = { userId: 30, role: 'ADMIN' };
 
 function ticket(status: TicketStatus) {
-  return { status, requesterId: REQUESTER_ID, closeReason: null, closedAt: null, ratedAt: null };
+  return {
+    status,
+    requesterId: REQUESTER_ID,
+    closeReason: null,
+    closedAt: null,
+    ratedAt: null,
+    assignees: [],
+  };
 }
 
 const OPEN: TicketStatus[] = ['NEW', 'IN_PROGRESS', 'WAITING_ON_REQUESTER', 'RESOLVED'];
@@ -156,6 +164,16 @@ describe('rating the solution', () => {
   });
 });
 
+describe('taking a ticket from a queue', () => {
+  it('is for Support and Admin, while the ticket is open and no person is assigned', () => {
+    expect(canTake(ticket('NEW'), support)).toBe(true);
+    expect(canTake(ticket('WAITING_ON_REQUESTER'), admin)).toBe(true);
+    expect(canTake(ticket('NEW'), owner)).toBe(false);
+    expect(canTake(ticket('CLOSED'), support)).toBe(false);
+    expect(canTake({ ...ticket('NEW'), assignees: [{ id: 30 }] }, support)).toBe(false);
+  });
+});
+
 describe('the actions sent to the ticket page', () => {
   it('match the individual rules', () => {
     expect(ticketActions(ticket('NEW'), owner)).toEqual({
@@ -167,6 +185,7 @@ describe('the actions sent to the ticket page', () => {
       canAddInternalNote: false,
       canAttachToTicket: true,
       canRate: false,
+      canTake: false,
       transitions: [],
     });
 

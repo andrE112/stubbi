@@ -20,6 +20,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '.
 import { isUniqueConstraintError } from '../../lib/prisma-errors.ts';
 import type { Prisma } from '../../generated/prisma/client.ts';
 import { isStaff } from '../tickets/ticket-status.ts';
+import { WAITING_TO_BE_TAKEN } from '../tickets/tickets.service.ts';
 import type { Actor } from '../tickets/ticket-status.ts';
 import { canAddMembers, canAnswerRequests, groupActions } from './groups.policy.ts';
 import type { GroupForRules } from './groups.policy.ts';
@@ -45,6 +46,14 @@ const groupInclude = {
   joinRequests: {
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     select: { id: true, createdAt: true, user: personFields },
+  },
+  // The queue (F-24): the group's active tickets that no person has taken yet.
+  _count: {
+    select: {
+      tickets: {
+        where: { ticket: WAITING_TO_BE_TAKEN },
+      },
+    },
   },
 } satisfies Prisma.GroupInclude;
 
@@ -77,6 +86,7 @@ function toGroup(group: GroupRow, actor: Actor): Group {
         }))
       : [],
     myJoinRequestId: myRequest?.id ?? null,
+    queueSize: group._count.tickets,
     actions: groupActions(forRules, actor),
   };
 }

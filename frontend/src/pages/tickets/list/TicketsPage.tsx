@@ -32,6 +32,7 @@ import { TextField } from '../../../components/TextField/TextField.tsx';
 import { TicketPriorityBadge } from '../../../components/TicketPriorityBadge/TicketPriorityBadge.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
 import { OverdueBadge } from '../../../components/OverdueBadge/OverdueBadge.tsx';
+import { TakeButton } from './TakeButton.tsx';
 import { formatDate } from '../../../tickets/format.ts';
 import { AssigneeNames } from '../../../components/UserName/AssigneeNames.tsx';
 import { UserName } from '../../../components/UserName/UserName.tsx';
@@ -43,7 +44,7 @@ import styles from './TicketsPage.module.scss';
 // Everything is a string here (an empty string means "no filter"), because that is what
 // the text boxes and the dropdowns work with. Keeping the filters in the URL means a
 // reload, the back button and a shared link all show the same list (same idea as UsersPage).
-type View = 'me' | 'none' | '';
+type View = 'me' | 'none' | 'queue' | '';
 
 type Filters = {
   /** The view tab: '' = all tickets, 'me' = assigned to me, 'none' = unassigned. */
@@ -88,12 +89,14 @@ const VIEW_TABS: { view: View; label: string }[] = [
   { view: '', label: 'All' },
   { view: 'me', label: 'Assigned to me' },
   { view: 'none', label: 'Unassigned' },
+  // F-24: the active tickets of my teams that nobody has taken yet.
+  { view: 'queue', label: "My teams' queue" },
 ];
 
 // Values that make no sense (an unknown status, a page like "abc") are turned into "no
 // filter" instead of causing an error: anyone can type anything into the address bar.
 function toView(value: string | null): View {
-  return value === 'me' || value === 'none' ? value : '';
+  return value === 'me' || value === 'none' || value === 'queue' ? value : '';
 }
 
 function toStatus(value: string | null): StatusFilter {
@@ -271,6 +274,16 @@ export function TicketsPage() {
     } else {
       next.delete('assignee');
     }
+    // The queue starts with the most urgent tickets, unless a column was chosen already.
+    // Leaving it drops that sort again, so the other tabs keep their own (newest first).
+    const queueSort = next.get('sort') === 'priority' && next.get('order') === 'desc';
+    if (view === 'queue' && !next.has('sort')) {
+      next.set('sort', 'priority');
+      next.set('order', 'desc');
+    } else if (view !== 'queue' && filters.assignee === 'queue' && queueSort) {
+      next.delete('sort');
+      next.delete('order');
+    }
     return next.toString();
   }
 
@@ -285,11 +298,14 @@ export function TicketsPage() {
   }
 
   const heading = isStaff ? 'Tickets' : 'My tickets';
-  const emptyMessage = filtered
-    ? 'No tickets match these filters.'
-    : isStaff
-      ? 'There are no tickets here yet.'
-      : 'You have not created any tickets yet.';
+  const inQueue = filters.assignee === 'queue';
+  const emptyMessage = inQueue
+    ? "Your teams' queue is empty: every ticket of your teams has been taken."
+    : filtered
+      ? 'No tickets match these filters.'
+      : isStaff
+        ? 'There are no tickets here yet.'
+        : 'You have not created any tickets yet.';
 
   return (
     <div className={styles.page}>
@@ -398,9 +414,17 @@ export function TicketsPage() {
         </div>
       </form>
 
+      {inQueue && (
+        <p className={styles.hint}>
+          Active tickets of the groups you are in that no one has taken yet. <em>Take it</em>{' '}
+          assigns you; the group stays on the ticket.
+        </p>
+      )}
+
       <Table
         caption={heading}
-        columns={COLUMNS}
+        // In the queue each row has a "Take it" button.
+        columns={inQueue ? [...COLUMNS, { label: 'Action' }] : COLUMNS}
         sort={sort}
         onSort={onSort}
         isEmpty={tickets.items.length === 0}
@@ -430,6 +454,11 @@ export function TicketsPage() {
             </td>
             <td>{formatDate(ticket.createdAt)}</td>
             <td>{formatDate(ticket.updatedAt)}</td>
+            {inQueue && (
+              <td>
+                <TakeButton ticketId={ticket.id} title={ticket.title} />
+              </td>
+            )}
           </tr>
         ))}
       </Table>

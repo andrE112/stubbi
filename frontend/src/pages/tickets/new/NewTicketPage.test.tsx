@@ -21,8 +21,8 @@ afterEach(async () => {
 
 const categories = () =>
   Response.json([
-    { id: 1, name: 'Hardware', isActive: true },
-    { id: 2, name: 'Software', isActive: true },
+    { id: 1, name: 'Hardware', isActive: true, team: null },
+    { id: 2, name: 'Software', isActive: true, team: null },
   ]);
 
 const requesterOptions = () =>

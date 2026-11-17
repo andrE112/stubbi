@@ -41,6 +41,7 @@ export const noActions: TicketActions = {
   canAddInternalNote: false,
   canAttachToTicket: false,
   canRate: false,
+  canTake: false,
   transitions: [],
 };
 

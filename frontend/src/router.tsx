@@ -26,6 +26,7 @@ import {
 import { GroupsPage, groupsLoader } from './pages/groups/GroupsPage.tsx';
 import { groupsAction } from './pages/groups/groupsAction.ts';
 import { TicketsPage, ticketsLoader } from './pages/tickets/list/TicketsPage.tsx';
+import { ticketsAction } from './pages/tickets/list/ticketsAction.ts';
 import { NewTicketPage, newTicketLoader } from './pages/tickets/new/NewTicketPage.tsx';
 import { newTicketAction } from './pages/tickets/new/newTicketAction.ts';
 import { TicketDetailPage, ticketLoader } from './pages/tickets/detail/TicketDetailPage.tsx';
@@ -106,7 +107,12 @@ export const routes: RouteObject[] = [
           },
           // Tickets: every logged-in role. The API decides which tickets a person sees and
           // what they may do with them. React Router ranks the fixed path "new" above ":id".
-          { path: 'tickets', element: <TicketsPage />, loader: ticketsLoader },
+          {
+            path: 'tickets',
+            element: <TicketsPage />,
+            loader: ticketsLoader,
+            action: ticketsAction,
+          },
           {
             path: 'tickets/new',
             element: <NewTicketPage />,

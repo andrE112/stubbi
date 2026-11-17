@@ -89,6 +89,9 @@ model Category {
   name     String  @unique
   /// Deactivated categories stay on old tickets but can't be chosen for new ones.
   isActive Boolean @default(true)
+  /// The team (a group) whose queue new tickets in this category go to (F-24); optional.
+  team     Group?  @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  teamId   Int?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -315,6 +318,8 @@ model Group {
   members      GroupMember[]
   joinRequests GroupJoinRequest[]
   tickets      TicketGroup[]
+  /// The categories whose new tickets come to this group's queue (F-24).
+  categories   Category[]
 }
 
 /// One person in a group. The pair (group, user) is the key, so nobody is in it twice.

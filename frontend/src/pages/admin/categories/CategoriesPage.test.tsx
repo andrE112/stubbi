@@ -37,18 +37,28 @@ function renderCategoriesPage() {
   render(<RouterProvider router={router} />);
 }
 
+const TEAMS = [{ id: 7, name: 'Network team' }];
+
 // A fake category list that the stubbed endpoints change, like the real API would, so
 // the page can be seen reloading it after an action.
 function fakeCategoryApi(categories: Category[]) {
   return {
     'GET /api/categories': () => Response.json(categories),
+    // The active groups a category can send its new tickets to (F-24).
+    'GET /api/groups/options': () => Response.json(TEAMS),
     'POST /api/categories': ({ init }: { init?: RequestInit }) => {
-      const created = { id: 10, name: (bodyOf(init) as { name: string }).name, isActive: true };
+      const { name, teamId } = bodyOf(init) as { name: string; teamId: number | null };
+      const team = TEAMS.find((candidate) => candidate.id === teamId) ?? null;
+      const created = { id: 10, name, isActive: true, team };
       categories.push(created);
       return Response.json(created, { status: 201 });
     },
     'PATCH /api/categories/1': ({ init }: { init?: RequestInit }) => {
-      Object.assign(categories[0], bodyOf(init));
+      const { teamId, ...fields } = bodyOf(init) as { teamId?: number | null };
+      Object.assign(categories[0]!, fields);
+      if (teamId !== undefined) {
+        categories[0]!.team = TEAMS.find((candidate) => candidate.id === teamId) ?? null;
+      }
       return Response.json(categories[0]);
     },
   };
@@ -59,8 +69,8 @@ describe('CategoriesPage', () => {
     const fetchStub = await stubApiAs(
       adminUser,
       fakeCategoryApi([
-        { id: 1, name: 'Network', isActive: true },
-        { id: 2, name: 'Old printers', isActive: false },
+        { id: 1, name: 'Network', isActive: true, team: null },
+        { id: 2, name: 'Old printers', isActive: false, team: null },
       ]),
     );
     renderCategoriesPage();
@@ -79,9 +89,9 @@ describe('CategoriesPage', () => {
     const fetchStub = await stubApiAs(
       adminUser,
       fakeCategoryApi([
-        { id: 1, name: 'network', isActive: true },
-        { id: 2, name: 'Old printers', isActive: false },
-        { id: 3, name: 'Accounts', isActive: true },
+        { id: 1, name: 'network', isActive: true, team: null },
+        { id: 2, name: 'Old printers', isActive: false, team: null },
+        { id: 3, name: 'Accounts', isActive: true, team: null },
       ]),
     );
     renderCategoriesPage();
@@ -116,7 +126,7 @@ describe('CategoriesPage', () => {
   it('adds a category and shows it in the list', async () => {
     const fetchStub = await stubApiAs(
       adminUser,
-      fakeCategoryApi([{ id: 1, name: 'Network', isActive: true }]),
+      fakeCategoryApi([{ id: 1, name: 'Network', isActive: true, team: null }]),
     );
     renderCategoriesPage();
 
@@ -129,7 +139,7 @@ describe('CategoriesPage', () => {
     // ... the API got exactly the name that was typed ...
     const posts = callsTo(fetchStub, 'POST', '/api/categories');
     expect(posts).toHaveLength(1);
-    expect(bodyOf(posts[0][1])).toEqual({ name: 'Hardware' });
+    expect(bodyOf(posts[0][1])).toEqual({ name: 'Hardware', teamId: null });
     // ... and the text box is empty again, ready for the next one.
     await waitFor(() => expect(input.value).toBe(''));
   });
@@ -147,7 +157,7 @@ describe('CategoriesPage', () => {
 
   it('shows the API error when the name is already used', async () => {
     await stubApiAs(adminUser, {
-      ...fakeCategoryApi([{ id: 1, name: 'Network', isActive: true }]),
+      ...fakeCategoryApi([{ id: 1, name: 'Network', isActive: true, team: null }]),
       'POST /api/categories': () =>
         apiError(409, 'CONFLICT', 'A category with this name already exists.'),
     });
@@ -163,7 +173,7 @@ describe('CategoriesPage', () => {
   it('deactivates a category and offers to reactivate it', async () => {
     const fetchStub = await stubApiAs(
       adminUser,
-      fakeCategoryApi([{ id: 1, name: 'Network', isActive: true }]),
+      fakeCategoryApi([{ id: 1, name: 'Network', isActive: true, team: null }]),
     );
     renderCategoriesPage();
 
@@ -176,25 +186,46 @@ describe('CategoriesPage', () => {
     expect(screen.getByText('Inactive')).toBeTruthy();
   });
 
-  it('renames a category in a dialog', async () => {
+  it('renames a category and gives it a team in a dialog', async () => {
     const fetchStub = await stubApiAs(
       adminUser,
-      fakeCategoryApi([{ id: 1, name: 'Network', isActive: true }]),
+      fakeCategoryApi([{ id: 1, name: 'Network', isActive: true, team: null }]),
     );
     renderCategoriesPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Rename Network' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Rename category' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Network' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit category' });
     const input = within(dialog).getByLabelText('Name') as HTMLInputElement;
     expect(input.value).toBe('Network');
+    const team = within(dialog).getByLabelText(/^Team/) as HTMLSelectElement;
+    expect(team.value).toBe('');
 
     fireEvent.change(input, { target: { value: 'Networking' } });
+    fireEvent.change(team, { target: { value: '7' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('Networking')).toBeTruthy();
     await waitFor(() => expect(dialog.hasAttribute('open')).toBe(false));
+    // The table shows the team; the API got the new name and the team's id.
+    expect(screen.getByRole('cell', { name: 'Network team' })).toBeTruthy();
     expect(bodyOf(callsTo(fetchStub, 'PATCH', '/api/categories/1')[0][1])).toEqual({
       name: 'Networking',
+      teamId: 7,
+    });
+  });
+
+  it('adds a category with a team', async () => {
+    const fetchStub = await stubApiAs(adminUser, fakeCategoryApi([]));
+    renderCategoriesPage();
+
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Wi-Fi' } });
+    fireEvent.change(screen.getByLabelText(/^Team/), { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add category' }));
+
+    expect(await screen.findByRole('cell', { name: 'Network team' })).toBeTruthy();
+    expect(bodyOf(callsTo(fetchStub, 'POST', '/api/categories')[0][1])).toEqual({
+      name: 'Wi-Fi',
+      teamId: 7,
     });
   });
 

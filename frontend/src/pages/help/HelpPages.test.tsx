@@ -59,8 +59,8 @@ const page = (items: ArticleListItem[]) =>
 
 const categories = () =>
   Response.json([
-    { id: 1, name: 'Hardware', isActive: true },
-    { id: 4, name: 'Network', isActive: true },
+    { id: 1, name: 'Hardware', isActive: true, team: null },
+    { id: 4, name: 'Network', isActive: true, team: null },
   ]);
 
 async function renderAt(user: PublicUser, path: string, endpoints: StubbedEndpoints) {

@@ -79,6 +79,17 @@ export type TicketForRating = TicketForRules & {
   ratedAt: Date | null;
 };
 
+/** What the ticket page's buttons look at: the rating's fields and who is assigned. */
+export type TicketForActions = TicketForRating & { assignees: unknown[] };
+
+/**
+ * "Take it" (F-24): Support and Admin take an open ticket no person is assigned to yet,
+ * typically one waiting in a team's queue.
+ */
+export function canTake(ticket: TicketForActions, actor: Actor): boolean {
+  return canAssign(ticket, actor) && ticket.assignees.length === 0;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -99,7 +110,7 @@ export function canRate(ticket: TicketForRating, actor: Actor, now: Date): boole
 
 /** Everything this person may do with this ticket, for the ticket page. */
 export function ticketActions(
-  ticket: TicketForRating,
+  ticket: TicketForActions,
   actor: Actor,
   now = new Date(),
 ): TicketActions {
@@ -112,6 +123,7 @@ export function ticketActions(
     canAddInternalNote: canAddInternalNote(ticket, actor),
     canAttachToTicket: canAttachToTicket(ticket, actor),
     canRate: canRate(ticket, actor, now),
+    canTake: canTake(ticket, actor),
     transitions: allowedTransitions(ticket, actor),
   };
 }

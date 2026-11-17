@@ -3,13 +3,15 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import {
   adminUser,
+  apiError,
   callsTo,
   requesterUser,
   resetApiStub,
   stubApiAs,
 } from '../../../test/stubApi.ts';
-import { makeListItem, makeSla, ticketPage } from '../../../test/ticketFixtures.ts';
+import { makeDetail, makeListItem, makeSla, ticketPage } from '../../../test/ticketFixtures.ts';
 import { TicketsPage, ticketsLoader } from './TicketsPage.tsx';
+import { ticketsAction } from './ticketsAction.ts';
 
 afterEach(async () => {
   cleanup();
@@ -18,8 +20,8 @@ afterEach(async () => {
 
 const categories = () =>
   Response.json([
-    { id: 1, name: 'Hardware', isActive: true },
-    { id: 2, name: 'Software', isActive: true },
+    { id: 1, name: 'Hardware', isActive: true, team: null },
+    { id: 2, name: 'Software', isActive: true, team: null },
   ]);
 
 const printer = makeListItem();
@@ -56,7 +58,7 @@ const vpn = makeListItem({
 function renderTicketsPage(url = '/tickets') {
   const router = createMemoryRouter(
     [
-      { path: '/tickets', element: <TicketsPage />, loader: ticketsLoader },
+      { path: '/tickets', element: <TicketsPage />, loader: ticketsLoader, action: ticketsAction },
       { path: '/tickets/:id', element: <p>Detail page</p> },
     ],
     { initialEntries: [url] },
@@ -127,6 +129,52 @@ describe('TicketsPage', () => {
     expect(
       (await screen.findByRole('link', { name: 'Unassigned' })).getAttribute('aria-current'),
     ).toBe('page');
+  });
+
+  it("offers my teams' queue, the most urgent first, with Take it on each row", async () => {
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+      'POST /api/tickets/12/take': () => Response.json(makeDetail()),
+    });
+    const router = renderTicketsPage();
+
+    const tabs = within(await screen.findByRole('navigation', { name: 'Ticket views' }));
+    fireEvent.click(tabs.getByRole('link', { name: "My teams' queue" }));
+    await waitFor(() =>
+      expect(router.state.location.search).toBe('?assignee=queue&sort=priority&order=desc'),
+    );
+    expect(screen.getByText(/no one has taken yet/)).toBeTruthy();
+
+    // Back on All, the queue's sort is gone again.
+    fireEvent.click(tabs.getByRole('link', { name: 'All' }));
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    fireEvent.click(tabs.getByRole('link', { name: "My teams' queue" }));
+    await waitFor(() =>
+      expect(router.state.location.search).toBe('?assignee=queue&sort=priority&order=desc'),
+    );
+
+    // Taking a ticket opens it.
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Take #12 Printer on floor 2 is jammed' }),
+    );
+    expect(await screen.findByText('Detail page')).toBeTruthy();
+    expect(callsTo(fetchStub, 'POST', '/api/tickets/12/take')).toHaveLength(1);
+  });
+
+  it('says who was quicker when a ticket was taken already', async () => {
+    await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+      'POST /api/tickets/12/take': () =>
+        apiError(409, 'CONFLICT', 'This ticket has been taken already: Nina Network.'),
+    });
+    renderTicketsPage('/tickets?assignee=queue');
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Take #12 Printer on floor 2 is jammed' }),
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain('Nina Network');
   });
 
   it('puts a changed filter into the URL and loads the matching list', async () => {
@@ -308,8 +356,8 @@ describe('TicketsPage', () => {
   it('lets staff filter by a deactivated category, and requesters only by active ones', async () => {
     const withInactive = () =>
       Response.json([
-        { id: 1, name: 'Hardware', isActive: true },
-        { id: 3, name: 'Printers', isActive: false },
+        { id: 1, name: 'Hardware', isActive: true, team: null },
+        { id: 3, name: 'Printers', isActive: false, team: null },
       ]);
     const staffStub = await stubApiAs(adminUser, {
       'GET /api/tickets': () => ticketPage([printer]),
