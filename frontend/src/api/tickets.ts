@@ -1,6 +1,7 @@
 import { pageSchema, ticketDetailSchema, ticketListItemSchema } from '@stubbi/shared';
 import type {
   ChangeStatusRequest,
+  RateTicketRequest,
   CreateTicketRequest,
   Page,
   SetAssigneesRequest,
@@ -91,6 +92,11 @@ export function updateTicket(id: number, data: UpdateTicketRequest): Promise<Tic
 /** POST /api/tickets/:id/status. */
 export function changeTicketStatus(id: number, data: ChangeStatusRequest): Promise<TicketDetail> {
   return apiFetch(`/tickets/${id}/status`, ticketDetailSchema, sendJson('POST', data));
+}
+
+/** POST /api/tickets/:id/rating: the requester rates the solution, once (F-23). */
+export function rateTicket(id: number, data: RateTicketRequest): Promise<TicketDetail> {
+  return apiFetch(`/tickets/${id}/rating`, ticketDetailSchema, sendJson('POST', data));
 }
 
 /**

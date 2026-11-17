@@ -152,6 +152,8 @@ enum TicketEventType {
   ASSIGNED
   ASSIGNEES_CHANGED
   STATUS_CHANGED
+  /// The requester rated the solution (F-23).
+  RATED
 }
 
 /// One support request. Its id is the ticket number shown as #42 (F-06 to F-11).
@@ -187,6 +189,12 @@ model Ticket {
   /// moment the response deadline was met, or missed.
   firstRespondedAt DateTime?
 
+  /// The requester's satisfaction rating of the solution (F-23): 1 to 5 stars and an
+  /// optional comment, given once, on a resolved ticket or one closed as solved.
+  rating        Int?
+  ratingComment String?
+  ratedAt       DateTime?
+
   /// Everyone working on the ticket (several Support/Admin users are allowed).
   assignees      TicketAssignee[]
   /// Whole groups working on the ticket: their current members count as assignees.
@@ -211,6 +219,8 @@ model Ticket {
   // The "overdue" filter looks for deadlines that have passed.
   @@index([responseDueAt])
   @@index([resolutionDueAt])
+  // The reports count the ratings given in a range of days.
+  @@index([ratedAt])
 }
 
 /// A message on a ticket: the conversation (F-12), an internal note for Support and

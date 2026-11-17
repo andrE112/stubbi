@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { roleSchema } from './enums.ts';
+import { ratingSummarySchema } from './tickets.ts';
 
 // Profile statistics (F-22): GET /api/users/:id/stats. Everyone sees their own; an admin
 // sees anyone's. Support and Admin accounts get the "staff" numbers, requesters their own
@@ -70,6 +71,11 @@ export const staffStatsSchema = z.object({
     /** From creation to being resolved (the first time). */
     resolutionHours: z.number().nullable(),
   }),
+  /**
+   * The requesters' ratings of the tickets resolved while they were on them (F-23).
+   * Everyone who was on a ticket shares its rating.
+   */
+  satisfaction: ratingSummarySchema,
   /** What they wrote themselves, and their tickets closed per week (12 weeks, oldest first). */
   activity: z.object({
     publicReplies: z.number().int(),

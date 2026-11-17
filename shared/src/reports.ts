@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { idSchema } from './ids.ts';
-import { personSchema } from './tickets.ts';
+import { personSchema, ratingSummarySchema } from './tickets.ts';
 
 // Dashboards and reports for admins (F-16, F-17; docs/vision-and-features.md "Dashboards
 // and reports"):
@@ -145,5 +145,7 @@ export const reportSummarySchema = z.object({
    *   - resolution: the tickets resolved in the range, resolved by their deadline or after.
    */
   sla: z.object({ response: slaComplianceSchema, resolution: slaComplianceSchema }),
+  /** The satisfaction ratings given in the range (F-23). */
+  satisfaction: ratingSummarySchema,
 });
 export type ReportSummary = z.infer<typeof reportSummarySchema>;

@@ -31,6 +31,7 @@ Resources are plural nouns; nesting only shows real ownership (a comment belongs
 | Endpoint | Purpose |
 |---|---|
 | `POST /api/tickets/1042/status` | Change status per the lifecycle: `{ "status": "RESOLVED", "comment": "…" }` |
+| `POST /api/tickets/1042/rating` | The requester rates the solution, once (F-23): `{ "rating": 4, "comment": "…" }` (1 to 5 whole stars; comment optional, up to 1,000 characters). `403` for anyone but the requester, `409` when the ticket can't be rated (not solved, more than 14 days after closing, or rated already) |
 | `PUT /api/tickets/1042/assignees` | Set who works on it: `{ "assigneeIds": [7, 9], "groupIds": [3] }` |
 | `POST /api/auth/login`, `POST /api/auth/logout` | Start / end a session |
 
@@ -59,6 +60,8 @@ Planned resource overview (details are defined per feature):
 |---|---|---|
 | `GET /api/sla-targets` | Admin | The four targets, Urgent first: `[{ priority, responseMinutes, resolutionMinutes }]` |
 | `PUT /api/sla-targets` | Admin | `{ targets: [...] }` with every priority exactly once. Whole minutes from 1 to one year; the time to resolve must not be shorter than the time to respond. Answers with what was saved |
+
+**A ticket's rating.** The ticket itself carries `rating: { rating, comment, ratedAt }` once given (`null` before), for everyone who may see the ticket, and `actions.canRate` says whether this person may rate it now.
 
 **A ticket's SLA.** Ticket lists and the ticket itself carry `sla` for Support and Admin, `null` for requesters: `{ responseDueAt, resolutionDueAt, firstRespondedAt, responseOverdue, resolutionOverdue }`. The two flags are worked out at the moment of the request (docs/vision-and-features.md §6). The ticket list takes `overdue=true` to show only tickets past a deadline; for requesters it changes nothing.
 
@@ -89,7 +92,7 @@ For admins only (`403` for everyone else). The dashboards of requesters and Supp
 | Endpoint | Notes |
 |---|---|
 | `GET /api/reports/overview` | `overdue: { total, response, resolution }` (active tickets past an SLA deadline; a ticket can be past both). How things stand now: `byStatus` (every ticket), `activeByPriority`, `activeByCategory` (busiest first), `workload` (`{ user, active }` per person, busiest first), `unassigned` (no person and no group) and `withoutActivePerson` (assigned, but only to deactivated accounts or a group without members). *Active* = New, In progress, Waiting on requester |
-| `GET /api/reports/summary?from=&to=` | What happened in a range of days: `totals` (`created`, `resolved`, `closedWithoutSolution`), `series` (one `{ start, created, resolved }` per step, also for empty steps), `step` (`day` up to 31 days, `week` up to 183, else `month`), `averages` (`firstReplyHours`, `resolutionHours`; `null` when there is nothing to average), `createdByPriority`, `createdByCategory`, and `sla: { response, resolution }`, each `{ onTime, late }` (first response for the tickets created in the range, resolution for those resolved in it) |
+| `GET /api/reports/summary?from=&to=` | What happened in a range of days: `totals` (`created`, `resolved`, `closedWithoutSolution`), `series` (one `{ start, created, resolved }` per step, also for empty steps), `step` (`day` up to 31 days, `week` up to 183, else `month`), `averages` (`firstReplyHours`, `resolutionHours`; `null` when there is nothing to average), `createdByPriority`, `createdByCategory`, and `sla: { response, resolution }`, each `{ onTime, late }` (first response for the tickets created in the range, resolution for those resolved in it), and `satisfaction: { count, average, byStars }` for the ratings given in the range (`byStars[0]` = 1 star; `average` rounded to one decimal, `null` without ratings) |
 | `GET /api/reports/tickets.csv?from=&to=` | The tickets created in the range as a file: `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="stubbi-tickets-<from>-to-<to>.csv"`. UTF-8 with a byte order mark, comma-separated, CRLF line ends |
 
 `from` and `to` are calendar days (`2026-10-15`), both included, counted in UTC. `from` after `to`, a day that doesn't exist, or more than two years (731 days) answers `400`.
@@ -136,7 +139,7 @@ Notifications are never created through the API: the server writes them when som
 | `POST /api/groups/:id/join-requests` | Support, Admin who aren't members | Asks to join an active group; one open request per person and group (`409`) |
 | `POST /api/groups/:id/join-requests/:requestId/accept` | Admin; members of the group | Makes the person a member and removes the request |
 | `DELETE /api/groups/:id/join-requests/:requestId` | Admin and members (decline); the person who asked (withdraw) | Removes the request |
-| `GET /api/users/:id/stats` | The person themselves; Admin for anyone | Profile statistics (F-22). `kind: "staff"` for Support and Admin accounts: `active` (by status, `oldestCreatedAt`), `resolved` (`total`, `reopened`), `closed` (by outcome), `speed` (`firstReplyHours`, `resolutionHours`, `null` when there is nothing to average), `activity` (`publicReplies`, `internalNotes`, `closedPerWeek`: 12 weeks from Monday, UTC, oldest first). `kind: "requester"`: `open` (by status) and `outcomes` (`raised`, `closed` by outcome, `reopened`). Schemas in `shared/src/stats.ts`. `403` for anyone else's |
+| `GET /api/users/:id/stats` | The person themselves; Admin for anyone | Profile statistics (F-22). `kind: "staff"` for Support and Admin accounts: `active` (by status, `oldestCreatedAt`), `resolved` (`total`, `reopened`), `closed` (by outcome), `speed` (`firstReplyHours`, `resolutionHours`, `null` when there is nothing to average), `satisfaction` (`count`, `average`, `byStars` of the ratings of the tickets resolved while they were on them), `activity` (`publicReplies`, `internalNotes`, `closedPerWeek`: 12 weeks from Monday, UTC, oldest first). `kind: "requester"`: `open` (by status) and `outcomes` (`raised`, `closed` by outcome, `reopened`). Schemas in `shared/src/stats.ts`. `403` for anyone else's |
 | `GET /api/users/options` | Support, Admin | Active users as `{ id, fullName, role }` for pickers; repeat `role=` to filter (e.g. assignees: `role=SUPPORT&role=ADMIN`) |
 
 **Group changes** answer with the changed group (`200`, or `201` for a new group or request), in the same shape as `GET /api/groups`, so the page can show it at once. Adding and removing members, whoever does it, is written to the audit log (`GROUP_MEMBER_ADDED`, `GROUP_MEMBER_REMOVED`), as are `GROUP_CREATED` and `GROUP_UPDATED`.

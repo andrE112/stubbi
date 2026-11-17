@@ -1,0 +1,112 @@
+@use '../../../styles/mixins';
+
+.box {
+  margin: var(--space-6) 0;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.heading {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-lg);
+}
+
+.given {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+
+  // The stars a little larger than the text beside them.
+  > span:first-child {
+    font-size: var(--font-size-lg);
+  }
+}
+
+.comment {
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--color-border-strong);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fieldset {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  @include mixins.visually-hidden;
+}
+
+.starRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.star {
+  position: relative;
+  // Big enough to hit with a finger (44 px).
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--color-border-strong);
+  cursor: pointer;
+
+  // The keyboard focus is on the hidden radio button: show it around its star.
+  &:has(.radio:focus-visible) {
+    @include mixins.focus-ring;
+    border-radius: var(--radius-md);
+  }
+}
+
+.lit {
+  color: var(--color-warning);
+}
+
+// Hidden, but still focusable and announced (display: none would take it out of the
+// keyboard order).
+.radio {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.srOnly {
+  @include mixins.visually-hidden;
+}
+
+.chosenLabel {
+  margin-left: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.error {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-danger);
+}
+
+.hint {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}

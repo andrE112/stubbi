@@ -38,6 +38,7 @@ function reportFor(url: URL): ReportSummary {
       { category: { id: 2, name: 'Software' }, count: 4 },
     ],
     sla: { response: { onTime: 17, late: 3 }, resolution: { onTime: 0, late: 0 } },
+    satisfaction: { count: 4, average: 4.3, byStars: [0, 0, 1, 1, 2] },
   };
 }
 
@@ -103,6 +104,17 @@ describe('ReportsPage', () => {
     // SLA compliance: a share with its count, and a dash when there is nothing to count.
     expect(tile('First response on time')).toBe('85% (17 of 20)');
     expect(tile('Resolved on time')).toBe('–');
+
+    // Satisfaction: the average as stars and a number, and how many ratings per star.
+    expect(tile('Average rating')).toBe('★★★★★ 4.3 of 5');
+    expect(screen.getByRole('img', { name: '4.3 of 5 stars' })).toBeTruthy();
+    expect(bars('Ratings by stars')).toEqual([
+      '5 stars2',
+      '4 stars1',
+      '3 stars1',
+      '2 stars0',
+      '1 star0',
+    ]);
 
     // The two date fields show the range in use; no preset is marked.
     expect(screen.getByLabelText<HTMLInputElement>('From').value).toBe('2026-10-01');

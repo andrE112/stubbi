@@ -84,6 +84,7 @@ flowchart LR
 | **Notification** | In-app or email message about a relevant change |
 | **SLA target** | Time allowed for the first response and for resolution, per priority (see §6) |
 | **First response** | The first public comment by Support or Admin on a ticket |
+| **Rating** | The requester's 1 to 5 stars (and an optional comment) for a ticket's solution, given once |
 | **Article** | A help text in the knowledge base, in one ticket category. *Published* or a draft; *public* (requesters can read it) or *internal* (only Support and Admin) |
 
 ## 5. Ticket lifecycle
@@ -173,6 +174,7 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 | F-20 | Dark mode | Light and dark UI theme. It follows the computer's setting until the sun/moon button in the header is clicked; the choice is kept in the browser | Could | 9 | Done |
 | F-21 | Groups | Admins create groups of Support/Admin users, rename them, activate and deactivate them, and add or remove members. On the *Groups* page Support can ask to join a group; a member of the group or an admin accepts or declines, and the person asking can withdraw. Members can add people directly and leave. A ticket can be assigned to whole groups (a live link: the group's current members count as assignees), and groups can be @-mentioned like people, as can `@all`, `@Support` and `@Admin` | Should | 6 | Done |
 | F-22 | Profile statistics | Numbers on the profile page: for Support and Admin their active tickets, the tickets resolved and closed while they were on them (closed split by how they ended), average time to the first reply and to the solution, replies and notes written, and a weekly chart of closed tickets; for requesters their open tickets (with what waits for them) and how their tickets ended. Everyone sees their own; an admin sees anyone's by clicking their name anywhere in the app | Should | 6 | Done |
+| F-23 | Satisfaction rating | The requester rates a solved ticket once with 1 to 5 stars and an optional comment. Support and Admin see it on the ticket; the *Reports* page shows the average and how many per star; the profile statistics show each Support person's average | Could | 9 | Done |
 
 ## 8. Permissions matrix
 
@@ -204,6 +206,8 @@ The UI hides what a user can't do, but **the API is the source of truth** and ch
 | Read notifications, mark them as read, switch emails on or off | Own | Own | Own |
 | Dashboard | Own tickets | Own work | Own work and the overview of all tickets |
 | View reports and export tickets as CSV | ❌ | ❌ (own statistics on the profile) | ✅ |
+| Rate the solution (once, 1–5 stars) | Own ticket while *Resolved* or up to 14 days after it was closed as solved | ❌ | ❌ |
+| See a ticket's rating | Own tickets | ✅ | ✅ |
 | Read help articles | Published public ones | All, also drafts and internal ones | All, also drafts and internal ones |
 | Write and edit help articles, publish them, mark them internal | ❌ | ✅ | ✅ |
 | Delete a help article | ❌ | ❌ | ✅ |
@@ -267,6 +271,12 @@ Follow-up decisions (2026-11-04):
     - The time line counts per day for up to 31 days, per week (from Monday) up to half a year, per month beyond. The first and the last week or month can cover fewer days than the others; the page says so. Days are calendar days in UTC, like the ticket list's date filter.
   - **CSV export:** one row per ticket created in the range, oldest first: number, title, status, priority, category, requester, assignees, groups, and when it was created, first replied to, resolved and closed (UTC), with the close reason. The file opens in Excel and other spreadsheets. Text a spreadsheet would run as a formula (a title starting with `=`, `+`, `-` or `@`) gets a single quote in front, so opening the file can't do anything.
   - **Charts** are our own: bars with every number printed next to them, and a line chart with a legend, a tooltip that follows the pointer (or the arrow keys) and the same numbers as a table. No chart library.
+- **Satisfaction rating** (F-23, 2026-11-15):
+  - **1 to 5 stars** ("Very unhappy" to "Very happy") and an optional comment of up to 1,000 characters.
+  - **Who and when:** only the ticket's requester, and **once**: a rating can't be changed. It is offered on the ticket page while the ticket is *Resolved* (next to *Confirm solved* and *Reopen*) and after it was closed as solved (confirmed, or closed automatically after 7 days) for 14 more days. A ticket closed as a duplicate, invalid or cancelled had no solution and is never rated. A rating given while *Resolved* stays if the requester reopens the ticket afterwards.
+  - **Who sees it:** the requester their own rating; Support and Admin every rating, on the ticket page and as an entry in its history ("Rita rated the solution ★★★★☆").
+  - **Reports:** a *Satisfaction* section with the average and how many ratings got 1, 2, … 5 stars, for the ratings given in the range (whenever the ticket was created). The CSV export has the rating and its comment.
+  - **Profile statistics:** for Support and Admin the average rating of the tickets resolved while they were on them (the same people who get the credit for resolving it, see *Profile statistics*); everyone on such a ticket shares its rating.
 - **Knowledge base and full-text search** (F-19, 2026-11-15):
   - **Articles** have a title, a text in Markdown (the same editor and display as comments, without attached files) and one of the ticket categories. A new article needs an active category; an article keeps its category when that is deactivated later.
   - **Support and Admin both write**, edit and publish. Only an admin deletes an article; the audit log keeps its title. The article page shows when it was last changed and by whom.

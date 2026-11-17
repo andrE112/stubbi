@@ -9,7 +9,13 @@
 //   4. announce what happened on the event bus (lib/events.ts): the notifications module
 //      listens and tells the right people, without this file knowing about it,
 //   5. load the ticket again and return it in full.
-import { AUTO_CLOSE_AFTER_DAYS, MAX_ID, dueDates, slaState } from '@stubbi/shared';
+import {
+  AUTO_CLOSE_AFTER_DAYS,
+  MAX_ID,
+  RATING_WINDOW_DAYS,
+  dueDates,
+  slaState,
+} from '@stubbi/shared';
 import type {
   Attachment,
   ChangeStatusRequest,
@@ -18,6 +24,7 @@ import type {
   CreateTicketRequest,
   Page,
   Person,
+  RateTicketRequest,
   SetAssigneesRequest,
   TicketComment,
   TicketDetail,
@@ -44,6 +51,7 @@ import {
   canAssign,
   canAttachToTicket,
   canComment,
+  canRate,
   canDelete,
   canEditPriorityAndCategory,
   canEditText,
@@ -216,6 +224,15 @@ function toDetail(ticket: DetailRow, actor: Actor): TicketDetail {
     events: ticket.events.map((event) => toEvent(event, actor)),
     comments: comments.map(toComment),
     attachments: ticket.attachments.map(toAttachment),
+    // Whoever may see the ticket may see its rating: the requester their own, and the team.
+    rating:
+      ticket.rating !== null && ticket.ratedAt !== null
+        ? {
+            rating: ticket.rating,
+            comment: ticket.ratingComment,
+            ratedAt: ticket.ratedAt.toISOString(),
+          }
+        : null,
     // What this person may do next, worked out from the rules, so the page never has to.
     actions: ticketActions(ticket, actor),
   };
@@ -828,6 +845,47 @@ export async function changeStatus(
   });
   publish('ticket.changed', { ticketId: id, requesterId: ticket.requesterId });
 
+  return loadDetail(id, actor);
+}
+
+// ---------------------------------------------------------------------------
+// Satisfaction rating
+// ---------------------------------------------------------------------------
+
+/**
+ * The requester rates the solution (F-23): 1 to 5 stars and an optional comment, once.
+ * Saved with a history entry; the rating can't be changed afterwards.
+ */
+export async function rateTicket(
+  actor: Actor,
+  id: number,
+  input: RateTicketRequest,
+): Promise<TicketDetail> {
+  const ticket = await loadVisibleTicket(id, actor);
+  const now = new Date();
+  if (!canRate(ticket, actor, now)) {
+    if (ticket.requesterId !== actor.userId) {
+      throw new ForbiddenError('Only the person the ticket is for can rate the solution.');
+    }
+    throw new ConflictError(
+      ticket.ratedAt !== null
+        ? 'This ticket has been rated already.'
+        : `This ticket cannot be rated: only a solved ticket can, until ${RATING_WINDOW_DAYS} days after it was closed.`,
+    );
+  }
+
+  await prisma.$transaction(async (tx) => {
+    // Only if it is still unrated and in the state we checked: two clicks at the same
+    // moment, or a status change in between, give a 409 instead of a second rating.
+    const { count } = await tx.ticket.updateMany({
+      where: { id, status: ticket.status, ratedAt: null },
+      data: { rating: input.rating, ratingComment: input.comment ?? null, ratedAt: now },
+    });
+    if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
+    await addEvent(tx, id, actor.userId, 'RATED', { rating: input.rating });
+  });
+
+  publish('ticket.changed', { ticketId: id, requesterId: ticket.requesterId });
   return loadDetail(id, actor);
 }
 

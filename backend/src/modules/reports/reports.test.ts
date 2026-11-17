@@ -71,6 +71,9 @@ type TicketOptions = {
   responseDueAt?: string;
   resolutionDueAt?: string;
   firstRespondedAt?: string;
+  rating?: number;
+  ratingComment?: string;
+  ratedAt?: string;
 };
 
 /** Writes a ticket straight into the database, in exactly the state a test needs. */
@@ -91,6 +94,9 @@ async function insertTicket(options: TicketOptions = {}) {
       responseDueAt: options.responseDueAt ? new Date(options.responseDueAt) : undefined,
       resolutionDueAt: options.resolutionDueAt ? new Date(options.resolutionDueAt) : undefined,
       firstRespondedAt: options.firstRespondedAt ? new Date(options.firstRespondedAt) : undefined,
+      rating: options.rating,
+      ratingComment: options.ratingComment,
+      ratedAt: options.ratedAt ? new Date(options.ratedAt) : undefined,
       assignees: { create: (options.assigneeIds ?? []).map((userId) => ({ userId })) },
       groups: { create: (options.groupIds ?? []).map((id) => ({ groupId: id })) },
     },
@@ -242,6 +248,10 @@ describe('GET /api/reports/summary', () => {
       firstRespondedAt: '2001-03-02T10:00:00Z',
       assigneeIds: [sam.id],
       groupIds: [groupId],
+      // Rated 5 stars the morning after it was resolved.
+      rating: 5,
+      ratingComment: 'Quick, thanks',
+      ratedAt: '2001-03-03T09:00:00Z',
     });
     await prisma.comment.createMany({
       data: [
@@ -285,9 +295,17 @@ describe('GET /api/reports/summary', () => {
       status: 'RESOLVED',
       createdAt: '2001-02-20T12:00:00Z',
       resolvedAt: '2001-03-04T12:00:00Z',
+      // Created in February, but rated in March: the rating counts for March.
+      rating: 2,
+      ratedAt: '2001-03-05T10:00:00Z',
     });
-    // Just outside: created at midnight on 1 April.
-    await insertTicket({ title: 'Report april', createdAt: '2001-04-01T00:00:00Z' });
+    // Just outside: created at midnight on 1 April (and rated in April, so not counted).
+    await insertTicket({
+      title: 'Report april',
+      createdAt: '2001-04-01T00:00:00Z',
+      rating: 1,
+      ratedAt: '2001-04-02T10:00:00Z',
+    });
   });
 
   it('counts what was created, resolved and closed in the range, day by day', async () => {
@@ -322,6 +340,9 @@ describe('GET /api/reports/summary', () => {
       response: { onTime: 1, late: 0 },
       resolution: { onTime: 1, late: 0 },
     });
+
+    // Satisfaction: the ratings given in March, whenever the ticket was created.
+    expect(report.satisfaction).toEqual({ count: 2, average: 3.5, byStars: [0, 1, 0, 0, 1] });
   });
 
   it('answers a quiet range with zeros and no averages', async () => {
@@ -332,6 +353,7 @@ describe('GET /api/reports/summary', () => {
     expect(report.series).toHaveLength(7);
     expect(report.averages).toEqual({ firstReplyHours: null, resolutionHours: null });
     expect(report.createdByCategory).toEqual([]);
+    expect(report.satisfaction).toEqual({ count: 0, average: null, byStars: [0, 0, 0, 0, 0] });
   });
 
   it('counts by week for a longer range, with the same totals', async () => {
@@ -431,7 +453,7 @@ describe('GET /api/reports/tickets.csv', () => {
     expect(lines[0]).toBe(
       'Number,Title,Status,Priority,Category,Requester,Assignees,Groups,Created (UTC),' +
         'First reply (UTC),Resolved (UTC),Closed (UTC),Close reason,' +
-        'Response due (UTC),Resolution due (UTC)',
+        'Response due (UTC),Resolution due (UTC),Rating (1-5),Rating comment',
     );
     // The header, the three March tickets (oldest first), and the empty end of the last line.
     expect(lines).toHaveLength(5);
@@ -441,17 +463,17 @@ describe('GET /api/reports/tickets.csv', () => {
       new RegExp(
         `^\\d+,Report march A,Resolved,High,${hardware.name},Rita Requester,Sam Support,` +
           `${group.name},2001-03-02 08:00,2001-03-02 10:00,2001-03-03 08:00,,,` +
-          `2001-03-02 12:00,2001-03-03 08:00$`,
+          `2001-03-02 12:00,2001-03-03 08:00,5,"Quick, thanks"$`,
       ),
     );
     // A title that looks like a formula, with a comma and quotes: defused and quoted.
     expect(lines[2]).toMatch(
       new RegExp(
         `^\\d+,"'=1\\+1, ""quoted""",Closed,Low,${software.name},Rita Requester,,,` +
-          `2001-03-02 15:00,,,2001-03-05 09:00,Duplicate,,$`,
+          `2001-03-02 15:00,,,2001-03-05 09:00,Duplicate,,,,$`,
       ),
     );
-    expect(lines[3]).toMatch(/^\d+,Report march C,New,Medium,.*,2001-03-31 23:59,,,,,,$/);
+    expect(lines[3]).toMatch(/^\d+,Report march C,New,Medium,.*,2001-03-31 23:59,,,,,,,,$/);
   });
 
   it('refuses a range that makes no sense', async () => {

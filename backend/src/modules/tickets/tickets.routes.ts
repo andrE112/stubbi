@@ -3,6 +3,7 @@
 import { Router } from 'express';
 import type {
   ChangeStatusRequest,
+  RateTicketRequest,
   CreateCommentRequest,
   CreateTicketRequest,
   SetAssigneesRequest,
@@ -11,6 +12,7 @@ import type {
 } from '@stubbi/shared';
 import {
   changeStatusRequestSchema,
+  rateTicketRequestSchema,
   createCommentRequestSchema,
   createTicketRequestSchema,
   setAssigneesRequestSchema,
@@ -74,6 +76,17 @@ ticketsRouter.post(
     const id = parseIdParam(req.params.id, 'Ticket');
     const input = req.body as ChangeStatusRequest;
     res.status(200).json(await ticketsService.changeStatus(req.auth!, id, input));
+  },
+);
+
+ticketsRouter.post(
+  '/tickets/:id/rating',
+  ...loggedIn,
+  validate(rateTicketRequestSchema),
+  async (req, res) => {
+    const id = parseIdParam(req.params.id, 'Ticket');
+    const input = req.body as RateTicketRequest;
+    res.status(200).json(await ticketsService.rateTicket(req.auth!, id, input));
   },
 );
 

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { GroupRef, Person, TicketComment, TicketEvent } from '@stubbi/shared';
 import { Badge } from '../../../components/Badge/Badge.tsx';
 import { Markdown } from '../../../components/Markdown/Markdown.tsx';
+import { Stars } from '../../../components/Stars/Stars.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
 import { joinNodes } from '../../../components/UserName/joinNodes.tsx';
 import { UserName } from '../../../components/UserName/UserName.tsx';
@@ -132,6 +133,14 @@ function describeEvent(event: TicketEvent): ReactNode {
         </>
       );
     }
+
+    case 'RATED':
+      return (
+        <>
+          {/* The stars say "4 of 5 stars" to a screen reader. */}
+          {actor} rated the solution <Stars value={event.details.rating} />
+        </>
+      );
   }
 }
 

@@ -40,6 +40,7 @@ export const noActions: TicketActions = {
   canComment: false,
   canAddInternalNote: false,
   canAttachToTicket: false,
+  canRate: false,
   transitions: [],
 };
 
@@ -64,6 +65,7 @@ export function makeDetail(overrides: Partial<TicketDetail> = {}): TicketDetail 
     ],
     comments: [],
     attachments: [],
+    rating: null,
     actions: noActions,
     ...overrides,
   };
