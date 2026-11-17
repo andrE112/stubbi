@@ -41,7 +41,8 @@ The author is **new to React and Node.js**.
 
 ## Conventions
 
-- Conventional Commits (`feat(tickets): …`, `fix(auth): …`, `docs: …`). End commit messages with the Co-Authored-By trailer.
+- Conventional Commits (`feat(tickets): …`, `fix(auth): …`, `docs: …`).
+- **No AI attribution** anywhere: no `Co-Authored-By: Claude …` trailer in commit messages, and no "Generated with Claude Code" line in PR descriptions or comments.
 - PR title in Conventional Commit style; PR body uses the template in `docs/development-workflow.md`.
 - GitHub CLI is at `C:\Program Files\GitHub CLI\gh.exe` (may not be on PATH). If it's unavailable, push the branch and give the author the compare link: `https://github.com/andrE112/stubbi/compare/main...<branch>?expand=1`.
 - Platform: Windows 11 dev machine; Docker is available. Keep scripts cross-platform (no bash-only npm scripts).
