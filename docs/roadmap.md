@@ -294,7 +294,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [x] Setup page with QR code and key, the code step on the login page, the profile section, the admin reset on the *Users* page
 - [x] Demo staff accounts with the documented key; end-to-end tests with codes
 
-**How it went** (2026-11-20): TWOFA_NOTE
+**How it went** (2026-11-20): the author answered the four open points (Support and Admin must use it, requesters may; QR code plus key; recovery codes and an admin reset both) and accepted the ADR. TOTP is written with Node's own `crypto` and checked against the RFC 6238 test values; the secrets are encrypted with AES-256-GCM under a new setting, `TOTP_ENCRYPTION_KEY`. One new package, `qrcode-generator` (MIT, no dependencies), loaded only on the setup page. 879 unit, component and integration tests and 31 end-to-end tests. The end-to-end tests had to change the most: a code works only once, so every test now makes staff accounts of its own, and only the global setup logs the demo admin in. They also found a bug: after switching two-factor login on, the setup page reloaded itself and sent the person to the profile before they saw their recovery codes. `/code-review` found 4 issues, all fixed: the page the person wanted was lost through the forced setup, a challenge that was over kept its cookie, the QR library was in every page load, and a test mock was untyped. One more point is for the merge: existing `backend/.env` files need the new key. `/security-review` found nothing.
 
 **Chosen: team queues (F-24)**
 
