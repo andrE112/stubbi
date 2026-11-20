@@ -30,8 +30,12 @@ type LoginActionData = {
 function afterLogin(request: Request): Response {
   const user = getCachedUser();
   const first = user ? firstPageFor(user) : '/';
-  if (first !== '/') return redirect(first);
   const from = new URL(request.url).searchParams.get('from');
+  // The two-factor setup passes the target on, so the person still gets there afterwards.
+  if (first === '/two-factor/setup' && from) {
+    return redirect(`${first}?from=${encodeURIComponent(from)}`);
+  }
+  if (first !== '/') return redirect(first);
   return redirect(safeRedirectTarget(from));
 }
 

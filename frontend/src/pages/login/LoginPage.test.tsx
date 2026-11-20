@@ -115,8 +115,8 @@ describe('LoginPage', () => {
 
     /** The password step asks for a code; the code step answers with `codeResponse`. */
     function stubTwoSteps(codeResponse: () => Response) {
-      const fetchMock = vi.fn((url: string, init?: RequestInit) => {
-        void init;
+      // Typed with both parameters, so the test can read the body each call sent.
+      const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>((url) => {
         if (url.includes('/auth/refresh')) {
           return Promise.resolve(
             Response.json(

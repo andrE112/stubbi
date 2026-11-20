@@ -1,4 +1,13 @@
-import { Form, Link, redirect, useActionData, useLoaderData, useNavigation } from 'react-router';
+import { lazy, Suspense } from 'react';
+import {
+  Form,
+  Link,
+  redirect,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  useSearchParams,
+} from 'react-router';
 import type {
   ActionFunctionArgs,
   LoaderFunctionArgs,
@@ -11,11 +20,14 @@ import { ApiRequestError } from '../../api/client.ts';
 import { toFieldErrors, zodIssuesToDetails } from '../../api/formErrors.ts';
 import type { FieldErrors } from '../../api/formErrors.ts';
 import { enableTwoFactor, startTwoFactorSetup } from '../../api/twoFactor.ts';
-import { requireUser } from '../../auth/guards.ts';
+import { requireUser, safeRedirectTarget } from '../../auth/guards.ts';
 import { Button } from '../../components/Button/Button.tsx';
 import { FormError } from '../../components/FormError/FormError.tsx';
 import { PasswordField } from '../../components/PasswordField/PasswordField.tsx';
-import { QrCode } from '../../components/QrCode/QrCode.tsx';
+// Loaded only when this page needs it, so the QR library isn't part of every page load.
+const QrCode = lazy(() =>
+  import('../../components/QrCode/QrCode.tsx').then((module) => ({ default: module.QrCode })),
+);
 import { RecoveryCodes } from '../../components/RecoveryCodes/RecoveryCodes.tsx';
 import { TextField } from '../../components/TextField/TextField.tsx';
 import styles from './TwoFactorSetupPage.module.scss';
@@ -138,6 +150,9 @@ export function TwoFactorSetupPage() {
   const data = useActionData<typeof twoFactorSetupAction>();
   const navigation = useNavigation();
   const busy = navigation.state === 'submitting';
+  // Where the person wanted to go before the login sent them here (?from=).
+  const [searchParams] = useSearchParams();
+  const next = user.mustSetUpTwoFactor ? safeRedirectTarget(searchParams.get('from')) : '/profile';
 
   if (data?.step === 'codes') {
     return (
@@ -146,7 +161,7 @@ export function TwoFactorSetupPage() {
         <p>From now on you log in with your password and the code from your app.</p>
         <RecoveryCodes codes={data.recoveryCodes} />
         <p>
-          <Link to={user.mustSetUpTwoFactor ? '/' : '/profile'} className={styles.continue}>
+          <Link to={next} className={styles.continue}>
             I have saved the codes. Continue
           </Link>
         </p>
@@ -176,7 +191,9 @@ export function TwoFactorSetupPage() {
             Open an authenticator app on your phone (for example Microsoft Authenticator, Google
             Authenticator or Aegis), add an account and scan this code.
           </p>
-          <QrCode value={data.otpauthUri} label="QR code for your authenticator app" />
+          <Suspense fallback={<p>Loading the QR code…</p>}>
+            <QrCode value={data.otpauthUri} label="QR code for your authenticator app" />
+          </Suspense>
           <p>
             Can't scan it? Choose "enter a setup key" in the app and type:{' '}
             <code className={styles.key}>{groupedKey(data.secret)}</code>

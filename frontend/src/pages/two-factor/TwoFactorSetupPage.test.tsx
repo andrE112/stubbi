@@ -106,6 +106,21 @@ describe('TwoFactorSetupPage', () => {
     ).toBe('/');
   });
 
+  it('continues to the page the person wanted before logging in', async () => {
+    await stubApiAs(sam, setupEndpoints);
+    renderAt('/two-factor/setup?from=%2Ftickets%2F42');
+
+    fireEvent.change(await screen.findByLabelText('Your password'), { target: { value: 'pw' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.change(await screen.findByLabelText('The 6-digit code your app shows'), {
+      target: { value: '123456' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on two-factor login' }));
+
+    const link = await screen.findByRole('link', { name: 'I have saved the codes. Continue' });
+    expect(link.getAttribute('href')).toBe('/tickets/42');
+  });
+
   it('keeps the QR code on screen when the code was wrong', async () => {
     await stubApiAs(sam, {
       ...setupEndpoints,

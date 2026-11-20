@@ -143,7 +143,16 @@ authRouter.post(
   async (req, res) => {
     const { code } = req.body as LoginCodeRequest;
     const challenge = req.cookies?.[CHALLENGE_COOKIE_NAME] as string | undefined;
-    const result = await authService.loginWithCode(challenge, code);
+    let result: authService.AuthResult;
+    try {
+      result = await authService.loginWithCode(challenge, code);
+    } catch (error) {
+      // 401: the challenge is over (ran out, too many wrong codes); the cookie goes too.
+      if (error instanceof HttpError && error.status === 401) {
+        res.clearCookie(CHALLENGE_COOKIE_NAME, refreshCookieOptions);
+      }
+      throw error;
+    }
 
     res.clearCookie(CHALLENGE_COOKIE_NAME, refreshCookieOptions);
     setRefreshCookie(res, result.refreshToken, result.refreshTokenExpiresAt);

@@ -165,6 +165,10 @@ describe('logging in with two-factor login on', () => {
     });
     expectError(fifth, 401, 'UNAUTHENTICATED');
     expect(apiErrorSchema.parse(fifth.body).error.message).toContain('Too many wrong codes');
+    // The browser forgets the dead challenge too.
+    expect(
+      fifth.res.headers.getSetCookie().some((header) => header.startsWith(`${CHALLENGE_COOKIE}=;`)),
+    ).toBe(true);
     // Even the right code doesn't help now: the password must be entered again.
     expectError(
       await call('POST', '/api/auth/login/code', { cookie: challenge, body: { code: right } }),
