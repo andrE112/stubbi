@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { ADMIN, createRequester, createSupport, logIn, logOut } from './helpers.ts';
+import {
+  createAdmin,
+  createRequester,
+  createSupport,
+  logIn,
+  logOut,
+  uniqueName,
+} from './helpers.ts';
 
 // End-to-end test for team queues (Step 9, F-24): the admin gives a category a team, a
 // requester's new ticket in it lands in the team's queue, and a team member takes it.
@@ -11,6 +18,7 @@ test("a category's new tickets wait in its team's queue until a member takes one
   page,
   request,
 }) => {
+  const admin = await createAdmin(request, uniqueName('Ada'));
   const stamp = Date.now();
   const groupName = `E2E group ${stamp} network`;
   const categoryName = `E2E category ${stamp} Wi-Fi`;
@@ -21,7 +29,7 @@ test("a category's new tickets wait in its team's queue until a member takes one
   const requester = await createRequester(request, 'Quinn Queue');
 
   // 1. The admin creates the team with Nina in it, and a category that sends to it.
-  await logIn(page, ADMIN.email, ADMIN.password);
+  await logIn(page, admin);
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('link', { name: 'Groups' }).click();
   await page.getByLabel('Name', { exact: true }).fill(groupName);
@@ -42,7 +50,7 @@ test("a category's new tickets wait in its team's queue until a member takes one
   await logOut(page);
 
   // 2. The requester reports a problem in that category.
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
   await page.getByRole('link', { name: 'New ticket' }).click();
   await page.getByLabel('Title').fill(title);
   await page.getByLabel('Description').fill('Since the router was moved.');
@@ -52,7 +60,7 @@ test("a category's new tickets wait in its team's queue until a member takes one
   await logOut(page);
 
   // 3. Nina finds it in her teams' queue and takes it: its page opens with her assigned.
-  await logIn(page, member.email, member.password);
+  await logIn(page, member);
   await page
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Tickets' })

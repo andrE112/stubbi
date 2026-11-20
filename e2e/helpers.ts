@@ -1,15 +1,99 @@
 import { expect } from '@playwright/test';
 import type { APIRequestContext, Page } from '@playwright/test';
+import { stepAt, totpCode } from '../backend/src/lib/totp.ts';
 
 // Helpers shared by the end-to-end tests: the demo accounts, logging in and out, a fresh
-// requester (or Support user) per test, and changing a ticket's status through its dialog.
+// requester (or Support user, or admin) per test, and changing a ticket's status through
+// its dialog.
 //
 // Tests never change the demo accounts (admin@, support@, requester@stubbi.local), so
 // they keep working for the author after a test run. Whatever a test changes belongs to
 // an account of its own, "e2e-…@stubbi.local", which the teardown deletes again.
-export const ADMIN = { email: 'admin@stubbi.local', password: 'Stubbi!Demo1' };
-export const SUPPORT = { email: 'support@stubbi.local', password: 'Stubbi!Demo1' };
+//
+// Two-factor login (ADR-010): Support and Admin log in with a code. The helpers make the
+// codes an authenticator app would show, with the backend's own lib/totp.ts. A code works
+// only once, so tests use staff accounts of their own rather than the shared demo ones,
+// and the helpers remember which 30-second steps they have used.
+
+/** An account a test can log in with; `secret` when it uses two-factor login. */
+export type E2EUser = {
+  email: string;
+  password: string;
+  fullName?: string;
+  /** The two-factor secret, when the account uses two-factor login. */
+  secret?: string;
+  /** Unused recovery codes, for a login while no new app code is free yet. */
+  recoveryCodes?: string[];
+};
+
+/**
+ * A name no other test is using at the same moment, e.g. "Sam k3x9q2": tests run in
+ * parallel, and a name that two accounts share makes a list or a picker ambiguous.
+ */
+export function uniqueName(name: string): string {
+  return `${name} ${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+}
+
+/** The demo staff accounts' two-factor secret, as the seed sets it (backend/prisma/seed.ts). */
+export const DEMO_TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+
+export const ADMIN: E2EUser = {
+  email: 'admin@stubbi.local',
+  password: 'Stubbi!Demo1',
+  secret: DEMO_TOTP_SECRET,
+};
+export const SUPPORT: E2EUser = {
+  email: 'support@stubbi.local',
+  password: 'Stubbi!Demo1',
+  secret: DEMO_TOTP_SECRET,
+};
 const NEW_PASSWORD = 'E2e!Requester1';
+
+// The last 30-second step each account used a code for, in this test worker. Global setup
+// logged the demo admin in once (E2E_ADMIN_STEP).
+const usedSteps = new Map<string, number>();
+if (process.env.E2E_ADMIN_STEP) usedSteps.set(ADMIN.email, Number(process.env.E2E_ADMIN_STEP));
+
+/**
+ * The next code an authenticator app would show for this account that hasn't been used:
+ * the current step's, or the next step's if the current one is taken (the API accepts
+ * 30 seconds either way). Waits when even that one is used.
+ */
+export async function nextCode(user: E2EUser): Promise<string> {
+  if (!user.secret) throw new Error(`${user.email} has no two-factor secret.`);
+  const last = usedSteps.get(user.email) ?? -1;
+  let now = stepAt(Date.now());
+  while (last + 1 > now + 1) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    now = stepAt(Date.now());
+  }
+  const step = Math.max(now, last + 1);
+  usedSteps.set(user.email, step);
+  return totpCode(user.secret, step);
+}
+
+/**
+ * A code for the login page: the app's next code, or a recovery code when that code isn't
+ * free yet (the account logged in during this 30-second step already), so no test waits.
+ */
+async function loginCode(user: E2EUser): Promise<string> {
+  const last = usedSteps.get(user.email) ?? -1;
+  const appCodeFree = last + 1 <= stepAt(Date.now()) + 1;
+  if (!appCodeFree && user.recoveryCodes?.length) return user.recoveryCodes.shift()!;
+  return nextCode(user);
+}
+
+/** The demo admin's access token, from the one login in global setup (e2e/global-setup.ts). */
+function adminToken(): string {
+  const token = process.env.E2E_ADMIN_TOKEN;
+  if (!token) throw new Error('E2E_ADMIN_TOKEN is missing: global setup logs the admin in.');
+  return token;
+}
+
+/** The Authorization header with the demo admin's token, for setting things up through the API. */
+export function asAdmin(): { Authorization: string } {
+  return { Authorization: `Bearer ${adminToken()}` };
+}
 
 /**
  * Creates a user through the API, as an admin would: a requester unless another role is
@@ -18,17 +102,13 @@ const NEW_PASSWORD = 'E2e!Requester1';
 export async function createUserWithTemporaryPassword(
   request: APIRequestContext,
   fullName: string,
-  role: 'REQUESTER' | 'SUPPORT' = 'REQUESTER',
+  role: 'REQUESTER' | 'SUPPORT' | 'ADMIN' = 'REQUESTER',
 ) {
   const email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1000)}@stubbi.local`;
 
-  const adminLogin = await request.post('/api/auth/login', { data: ADMIN });
-  expect(adminLogin.ok()).toBe(true);
-  const { accessToken } = (await adminLogin.json()) as { accessToken: string };
-
   const created = await request.post('/api/users', {
     data: { email, fullName, role },
-    headers: { Authorization: `Bearer ${accessToken}` },
+    headers: asAdmin(),
   });
   expect(created.status()).toBe(201);
   const { temporaryPassword } = (await created.json()) as { temporaryPassword: string };
@@ -44,16 +124,21 @@ export function createRequester(request: APIRequestContext, fullName: string) {
   return createReadyUser(request, fullName, 'REQUESTER');
 }
 
-/** Like createRequester(), but a Support user: for tests that need staff of their own. */
+/** Like createRequester(), but a Support user with two-factor login set up. */
 export function createSupport(request: APIRequestContext, fullName: string) {
   return createReadyUser(request, fullName, 'SUPPORT');
+}
+
+/** Like createSupport(), but an admin: for tests that change things only admins may. */
+export function createAdmin(request: APIRequestContext, fullName: string) {
+  return createReadyUser(request, fullName, 'ADMIN');
 }
 
 async function createReadyUser(
   request: APIRequestContext,
   fullName: string,
-  role: 'REQUESTER' | 'SUPPORT',
-) {
+  role: 'REQUESTER' | 'SUPPORT' | 'ADMIN',
+): Promise<E2EUser> {
   const { email, temporaryPassword } = await createUserWithTemporaryPassword(
     request,
     fullName,
@@ -69,16 +154,60 @@ async function createReadyUser(
     headers: { Authorization: `Bearer ${user.accessToken}` },
   });
   expect(changed.ok()).toBe(true);
+  if (role === 'REQUESTER') return { email, password: NEW_PASSWORD, fullName };
 
-  return { email, password: NEW_PASSWORD };
+  // Support and Admin set up two-factor login before anything else, here through the API
+  // as the setup page would (its own test is two-factor.spec.ts).
+  const { accessToken } = (await changed.json()) as { accessToken: string };
+  const headers = { Authorization: `Bearer ${accessToken}` };
+  const setup = await request.post('/api/auth/two-factor/setup', {
+    data: { password: NEW_PASSWORD },
+    headers,
+  });
+  expect(setup.ok()).toBe(true);
+  const { secret } = (await setup.json()) as { secret: string };
+  const ready: E2EUser = { email, password: NEW_PASSWORD, secret, fullName };
+  const enabled = await request.post('/api/auth/two-factor/enable', {
+    data: { code: await nextCode(ready) },
+    headers,
+  });
+  expect(enabled.ok()).toBe(true);
+  ready.recoveryCodes = ((await enabled.json()) as { recoveryCodes: string[] }).recoveryCodes;
+  return ready;
 }
 
-export async function logIn(page: Page, email: string, password: string) {
+/**
+ * Logs in through the login page; with two-factor login, also types the code. If another
+ * test used the same code a moment ago (only the shared demo accounts), it tries the next.
+ */
+export async function logIn(page: Page, user: E2EUser) {
   await page.goto('/login');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByLabel('Email').fill(user.email);
+  await page.getByLabel('Password', { exact: true }).fill(user.password);
   await page.getByRole('button', { name: /log in/i }).click();
+
+  if (user.secret) {
+    await enterCode(page, user);
+    return;
+  }
   await expect(page.getByRole('button', { name: /log out/i })).toBeVisible();
+}
+
+/**
+ * The code step of the login page: types the account's next code. If another test used
+ * the same code a moment ago (only the shared demo accounts), it tries the next one.
+ */
+export async function enterCode(page: Page, user: E2EUser) {
+  const loggedIn = page.getByRole('button', { name: /log out/i });
+  const refused = page.getByText(/That code is not right/);
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    // The field takes a recovery code too.
+    await page.getByLabel('Code from your app').fill(await loginCode(user));
+    await page.getByRole('button', { name: /log in/i }).click();
+    await expect(loggedIn.or(refused)).toBeVisible();
+    if (await loggedIn.isVisible()) return;
+  }
+  throw new Error(`${user.email}: no code was accepted.`);
 }
 
 export async function logOut(page: Page) {

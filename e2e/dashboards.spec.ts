@@ -1,6 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { ADMIN, changeStatus, createRequester, createSupport, logIn, logOut } from './helpers.ts';
+import {
+  changeStatus,
+  createAdmin,
+  createRequester,
+  createSupport,
+  logIn,
+  logOut,
+  uniqueName,
+} from './helpers.ts';
 
 // End-to-end tests for the dashboards and the reports (Step 8): each role lands on its
 // own dashboard after logging in, and an admin reads the report for a range of days and
@@ -15,7 +23,7 @@ test('requester and Support land on dashboards that show their tickets', async (
   const title = `E2E ticket ${Date.now()} projector flickers`;
 
   // 1. A new requester's dashboard is empty; a ticket they create shows up on it.
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   await expect(page.getByText('You have no tickets yet.')).toBeVisible();
 
@@ -34,7 +42,7 @@ test('requester and Support land on dashboards that show their tickets', async (
   await logOut(page);
 
   // 2. Support starts work on it and asks a question: it is on their dashboard now.
-  await logIn(page, support.email, support.password);
+  await logIn(page, support);
   await expect(page.getByText('No active ticket is assigned to you.')).toBeVisible();
   await page.goto(ticketUrl);
   await changeStatus(page, 'Start work');
@@ -50,7 +58,7 @@ test('requester and Support land on dashboards that show their tickets', async (
   await logOut(page);
 
   // 3. The requester's dashboard now says that something waits for them.
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
   const waiting = page.getByRole('region', { name: /^Waiting on you \(1\)/ });
   await waiting.getByRole('link', { name: `#${ticketId} ${title}` }).click();
   await expect(page).toHaveURL(ticketUrl);
@@ -60,10 +68,11 @@ test('an admin sees the overview, reads a report and exports its tickets', async
   page,
   request,
 }) => {
+  const admin = await createAdmin(request, uniqueName('Ada'));
   // A ticket of today, so the report and the export have something of this test's own.
   const requester = await createRequester(request, 'Rex Report');
   const title = `E2E ticket ${Date.now()} = "quoted", export me`;
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
   await page.getByRole('link', { name: 'New ticket' }).click();
   await page.getByLabel('Title').fill(title);
   await page.getByLabel('Description').fill('For the report.');
@@ -74,7 +83,7 @@ test('an admin sees the overview, reads a report and exports its tickets', async
   await logOut(page);
 
   // The admin's dashboard has the overview of all tickets, with every number printed.
-  await logIn(page, ADMIN.email, ADMIN.password);
+  await logIn(page, admin);
   await expect(page.getByRole('heading', { name: 'All tickets now' })).toBeVisible();
   const byStatus = page.getByRole('figure', { name: 'Open tickets by status' });
   await expect(byStatus.getByRole('listitem')).toHaveCount(4);

@@ -1,14 +1,15 @@
 import { expect, test } from '@playwright/test';
-import { SUPPORT, changeStatus, createRequester, logIn } from './helpers.ts';
+import { changeStatus, createRequester, createSupport, logIn, uniqueName } from './helpers.ts';
 
 // End-to-end test for several assignees and @-mentions: Support assigns two people,
 // starts the ticket (nobody else is added, the history names who started it) and
 // mentions the requester in a comment by picking them from the suggestions.
 test('several assignees, and mentioning a participant in a comment', async ({ page, request }) => {
+  const support = await createSupport(request, uniqueName('Sam'));
   const requester = await createRequester(request, 'Rhea Requester');
   const title = `E2E ticket ${Date.now()} two people on it`;
 
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
   await page.getByRole('link', { name: 'New ticket' }).click();
   await page.getByLabel('Title').fill(title);
   await page.getByLabel('Description').fill('The VPN drops every hour.');
@@ -19,10 +20,10 @@ test('several assignees, and mentioning a participant in a comment', async ({ pa
   await page.getByRole('button', { name: /log out/i }).click();
 
   // Support takes the ticket and adds the admin as a second assignee.
-  await logIn(page, SUPPORT.email, SUPPORT.password);
+  await logIn(page, support);
   await page.goto(ticketUrl);
   await page.getByRole('button', { name: 'Assign to me' }).click();
-  await expect(page.getByRole('button', { name: 'Remove Sam Support' })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Remove ${support.fullName}` })).toBeVisible();
   await page.getByLabel('Add an assignee').selectOption({ label: 'Ada Admin' });
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Remove Ada Admin' })).toBeVisible();
@@ -30,9 +31,11 @@ test('several assignees, and mentioning a participant in a comment', async ({ pa
   // Starting work adds nobody else; the history says who started it.
   await changeStatus(page, 'Start work');
   const activity = page.getByRole('region', { name: 'Activity' });
-  await expect(activity).toContainText('Sam Support assigned themself');
-  await expect(activity).toContainText('Sam Support changed the status from New to In progress');
-  await expect(page.locator('dl')).toContainText('Sam Support, Ada Admin');
+  await expect(activity).toContainText(`${support.fullName} assigned themself`);
+  await expect(activity).toContainText(
+    `${support.fullName} changed the status from New to In progress`,
+  );
+  await expect(page.locator('dl')).toContainText(`${support.fullName}, Ada Admin`);
 
   // Typing @ suggests the ticket's participants; Tab picks the highlighted one.
   const comment = page.getByLabel('Comment', { exact: true });

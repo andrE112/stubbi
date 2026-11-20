@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { SUPPORT, changeStatus, createRequester, logIn, logOut } from './helpers.ts';
+import {
+  changeStatus,
+  createRequester,
+  createSupport,
+  logIn,
+  logOut,
+  uniqueName,
+} from './helpers.ts';
 
 // End-to-end test for the ticket lifecycle (Step 5): a requester opens a ticket, Support
 // starts and resolves it, and the requester confirms the solution.
@@ -9,13 +16,14 @@ test('a ticket goes from New to Closed, and only the people involved can see it'
   page,
   request,
 }) => {
+  const support = await createSupport(request, uniqueName('Sam'));
   const requester = await createRequester(request, 'Rhea Requester');
   const stranger = await createRequester(request, 'Otto Other');
   const title = `E2E ticket ${Date.now()}`;
   const solution = 'Replaced the network cable.';
 
   // 1. The requester opens a ticket and suggests a high priority.
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
   await page.getByRole('link', { name: 'New ticket' }).click();
   await page.getByLabel('Title').fill(title);
   await page.getByLabel('Description').fill('The printer on floor 2 does not print.');
@@ -31,14 +39,14 @@ test('a ticket goes from New to Closed, and only the people involved can see it'
   await logOut(page);
 
   // 2. Support finds it among the unassigned tickets and starts work, which assigns it.
-  await logIn(page, SUPPORT.email, SUPPORT.password);
+  await logIn(page, support);
   await page.getByRole('link', { name: 'Tickets', exact: true }).click();
   await page.getByRole('link', { name: 'Unassigned' }).click();
   await page.getByRole('link', { name: title }).click();
 
   await changeStatus(page, 'Start work');
   const details = page.locator('dl');
-  await expect(details.getByText('Sam Support')).toBeVisible();
+  await expect(details.getByText(support.fullName!)).toBeVisible();
   await expect(page.getByRole('heading', { name: title }).locator('..')).toContainText(
     'In progress',
   );
@@ -49,13 +57,13 @@ test('a ticket goes from New to Closed, and only the people involved can see it'
   await logOut(page);
 
   // 4. Somebody else's requester does not even learn that the ticket exists.
-  await logIn(page, stranger.email, stranger.password);
+  await logIn(page, stranger);
   await page.goto(ticketUrl);
   await expect(page.getByText('Ticket not found.')).toBeVisible();
   await logOut(page);
 
   // 5. The requester reads the solution and confirms it.
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
   await page.goto(ticketUrl);
   await expect(page.getByText(solution)).toBeVisible();
   await changeStatus(page, 'Confirm solved');

@@ -30,6 +30,7 @@ import {
   TwoFactorSetupPage,
   twoFactorSetupAction,
   twoFactorSetupLoader,
+  twoFactorSetupShouldRevalidate,
 } from './pages/two-factor/TwoFactorSetupPage.tsx';
 import { ticketsAction } from './pages/tickets/list/ticketsAction.ts';
 import { NewTicketPage, newTicketLoader } from './pages/tickets/new/NewTicketPage.tsx';
@@ -116,6 +117,7 @@ export const routes: RouteObject[] = [
             element: <TwoFactorSetupPage />,
             loader: twoFactorSetupLoader,
             action: twoFactorSetupAction,
+            shouldRevalidate: twoFactorSetupShouldRevalidate,
           },
           // Tickets: every logged-in role. The API decides which tickets a person sees and
           // what they may do with them. React Router ranks the fixed path "new" above ":id".

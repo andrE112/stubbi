@@ -1,5 +1,9 @@
 import { Form, Link, redirect, useActionData, useLoaderData, useNavigation } from 'react-router';
-import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  ShouldRevalidateFunctionArgs,
+} from 'react-router';
 import { enableTwoFactorRequestSchema } from '@stubbi/shared';
 import type { PublicUser } from '@stubbi/shared';
 import { refreshSession } from '../../api/auth.ts';
@@ -27,6 +31,19 @@ export async function twoFactorSetupLoader({ request }: LoaderFunctionArgs): Pro
   const user = await requireUser(request);
   if (user.twoFactorEnabled) throw redirect('/profile');
   return user;
+}
+
+/**
+ * React Router normally runs the loader again after the page's own form was sent. Here
+ * that would undo the last step: once two-factor login is on, the loader sends the person
+ * to their profile, before they have seen their recovery codes. So this page's loader
+ * only runs again on a real navigation; the rest of the app (the menu) still updates.
+ */
+export function twoFactorSetupShouldRevalidate({
+  formMethod,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs): boolean {
+  return formMethod ? false : defaultShouldRevalidate;
 }
 
 type SetupActionData =

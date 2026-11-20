@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { ADMIN, createSupport, logIn, logOut } from './helpers.ts';
+import { createAdmin, createSupport, logIn, logOut, uniqueName } from './helpers.ts';
 
 // End-to-end test for groups (F-21): the admin creates a group, a new Support user asks to
 // join and the admin accepts. A ticket assigned to the group then shows its member, and a
@@ -20,6 +20,7 @@ test('a group: asking to join, accepting, assigning a ticket and mentioning it',
   page,
   request,
 }) => {
+  const admin = await createAdmin(request, uniqueName('Ada'));
   const groupName = `E2E group ${Date.now()}`;
   const title = `E2E ticket ${Date.now()} for a group`;
   const member = await createSupport(request, 'Gus Grouper');
@@ -27,7 +28,7 @@ test('a group: asking to join, accepting, assigning a ticket and mentioning it',
   const group = page.getByRole('region', { name: groupName });
 
   // 1. The admin creates the group. Nobody is in it yet.
-  await logIn(page, ADMIN.email, ADMIN.password);
+  await logIn(page, admin);
   await openGroups(page);
   await page.getByLabel('Name', { exact: true }).fill(groupName);
   await page.getByRole('button', { name: 'Create group' }).click();
@@ -35,7 +36,7 @@ test('a group: asking to join, accepting, assigning a ticket and mentioning it',
   await logOut(page);
 
   // 2. The new Support user asks to join.
-  await logIn(page, member.email, member.password);
+  await logIn(page, member);
   await openGroups(page);
   await group.getByRole('button', { name: 'Ask to join' }).click();
   await expect(group.getByText('Request sent')).toBeVisible();
@@ -43,7 +44,7 @@ test('a group: asking to join, accepting, assigning a ticket and mentioning it',
   await logOut(page);
 
   // 3. The admin accepts: the Support user is a member now.
-  await logIn(page, ADMIN.email, ADMIN.password);
+  await logIn(page, admin);
   await openGroups(page);
   await group.getByRole('button', { name: 'Accept Gus Grouper' }).click();
   await expect(group.getByRole('list', { name: 'Members' })).toContainText('Gus Grouper');
@@ -64,7 +65,7 @@ test('a group: asking to join, accepting, assigning a ticket and mentioning it',
   await expect(assignedGroups).toContainText('Gus Grouper');
   await expect(page.locator('dl')).toContainText(`${groupName} (Gus Grouper)`);
   const activity = page.getByRole('region', { name: 'Activity' });
-  await expect(activity).toContainText(`Ada Admin assigned the group ${groupName}`);
+  await expect(activity).toContainText(`${admin.fullName} assigned the group ${groupName}`);
 
   // 5. A comment mentions the group: typing @ suggests it, Tab picks it.
   const comment = page.getByLabel('Comment', { exact: true });

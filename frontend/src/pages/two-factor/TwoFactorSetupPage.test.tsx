@@ -8,6 +8,7 @@ import {
   TwoFactorSetupPage,
   twoFactorSetupAction,
   twoFactorSetupLoader,
+  twoFactorSetupShouldRevalidate,
 } from './TwoFactorSetupPage.tsx';
 
 // Setting up two-factor login (ADR-010).
@@ -38,6 +39,7 @@ function renderAt(path: string) {
         element: <TwoFactorSetupPage />,
         loader: twoFactorSetupLoader,
         action: twoFactorSetupAction,
+        shouldRevalidate: twoFactorSetupShouldRevalidate,
       },
       {
         path: '/',
