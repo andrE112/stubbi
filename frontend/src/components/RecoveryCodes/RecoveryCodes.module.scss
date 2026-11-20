@@ -14,12 +14,16 @@
 }
 
 // Two columns of codes in a monospace font, so similar letters are easy to tell apart.
+// Text columns (not a grid) keep each number next to its code: the gap leaves room for
+// the second column's numbers, which sit to the left of their codes.
 .codes {
-  display: grid;
-  grid-template-columns: repeat(2, max-content);
-  gap: var(--space-2) var(--space-6);
+  columns: 2;
+  column-gap: 3.5em;
+  width: max-content;
+  max-width: 100%;
   margin: 0;
-  padding-left: var(--space-5);
+  padding-left: 2.5em;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: var(--font-size-md);
+  line-height: 1.8;
 }

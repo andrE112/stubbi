@@ -34,11 +34,14 @@ Resources are plural nouns; nesting only shows real ownership (a comment belongs
 | `POST /api/tickets/1042/rating` | The requester rates the solution, once (F-23): `{ "rating": 4, "comment": "…" }` (1 to 5 whole stars; comment optional, up to 1,000 characters). `403` for anyone but the requester, `409` when the ticket can't be rated (not solved, more than 14 days after closing, or rated already) |
 | `PUT /api/tickets/1042/assignees` | Set who works on it: `{ "assigneeIds": [7, 9], "groupIds": [3] }` |
 | `POST /api/auth/login`, `POST /api/auth/logout` | Start / end a session |
+| `POST /api/auth/login/code` | The second step of a two-factor login: `{ "code": "123456" }` (or a recovery code) |
 
 Planned resource overview (details are defined per feature):
 
 ```text
-/api/auth/login | refresh | logout | me | password
+/api/auth/login | login/code | refresh | logout | me | password
+/api/auth/two-factor   /api/auth/two-factor/setup | enable | disable | recovery-codes
+/api/users/:id/two-factor
 /api/users            /api/users/:id        /api/users/:id/stats
 /api/categories       /api/categories/:id
 /api/groups           /api/groups/options   /api/groups/:id
@@ -233,6 +236,7 @@ Every error uses the same shape:
 | `401` | `UNAUTHENTICATED` | No valid session |
 | `403` | `FORBIDDEN` | Logged in, but the role or rule doesn't allow the action |
 | `403` | `PASSWORD_CHANGE_REQUIRED` | User must set a new password first |
+| `403` | `TWO_FACTOR_SETUP_REQUIRED` | A Support or Admin account must set up two-factor login first |
 | `404` | `NOT_FOUND` | Doesn't exist, **or** the user may not see it |
 | `409` | `CONFLICT` | Business rule violated: invalid status transition, email already used |
 | `413` | `PAYLOAD_TOO_LARGE` | Request body (100 KB for JSON) or file upload exceeds the size limit |
@@ -249,6 +253,10 @@ Every error uses the same shape:
 | CSRF protection | The access token travels in a header, which browsers never add on their own. The refresh cookie is `SameSite=Strict`, so browsers keep it off cross-site requests, and state-changing `/api/auth/*` requests that do carry an `Origin` header must match `APP_ORIGIN` (the address the browser uses) |
 | Current user | `GET /api/auth/me` returns the logged-in user or `401` |
 | Forced password change | While the user must set a new password, every endpoint except `me`, `password` and `logout` answers `403 PASSWORD_CHANGE_REQUIRED` |
+| Two-factor login ([ADR-010](adr/010-two-factor-login.md)) | With it on, `POST /api/auth/login` answers `200 { "twoFactorRequired": true }` and sets the httpOnly cookie `stubbi_login_challenge` (5 minutes, `Path=/api/auth`) instead of signing in; `POST /api/auth/login/code { code }` finishes the login like a normal one. A wrong code: `400` with a `code` field error and the tries left; a challenge that ran out, too many wrong codes (5) or none at all: `401`, start again with the password. No code works twice |
+| Forced two-factor setup | While a Support or Admin account has no two-factor login (the access token says `mustSetUpTwoFactor`), every endpoint except `me`, `password`, `logout`, `refresh` and `/api/auth/two-factor` (status, setup, enable) answers `403 TWO_FACTOR_SETUP_REQUIRED` |
+| Two-factor settings | `GET /api/auth/two-factor`: `{ enabled, required, enabledAt, recoveryCodesLeft }`. `POST …/setup { password }`: a new secret `{ secret, otpauthUri }`, not active yet (`409` if it is on). `POST …/enable { code }`: switches it on, answers `{ recoveryCodes }` (10, shown once); the client then calls `POST /api/auth/refresh` for a token without `mustSetUpTwoFactor`. `POST …/disable { password, code }`: requesters only (`403` for Support and Admin), `204`. `POST …/recovery-codes { password, code }`: 10 new codes, the old ones void. A wrong password or code is a `400` field error. `code` is 6 digits or a recovery code; spaces and dashes are ignored |
+| Two-factor reset | `DELETE /api/users/:id/two-factor` (admins, never their own: `403`): switches it off, deletes the recovery codes and ends every session of that person; answers the user. `409` when it is off. User objects carry `twoFactorEnabled`; `PublicUser` (`me`, login) carries `twoFactorEnabled` and `mustSetUpTwoFactor` |
 | Validation | Every body, query and route parameter is validated before the service is called; unknown fields are rejected |
 | Rate limits | Login attempts are limited per IP and per email |
 
