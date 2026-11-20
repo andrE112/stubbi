@@ -24,6 +24,8 @@ export const userSchema = z.object({
   role: roleSchema,
   isActive: z.boolean(),
   mustChangePassword: z.boolean(),
+  /** Two-factor login is on (ADR-010): an admin may reset it (lost phone). */
+  twoFactorEnabled: z.boolean(),
   createdAt: z.string(),
 });
 export type User = z.infer<typeof userSchema>;

@@ -6,7 +6,7 @@
 //                token was probably stolen, so the whole login is revoked.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
-import { ROLES, type Role } from '@stubbi/shared';
+import { ROLES, twoFactorRequiredFor, type Role } from '@stubbi/shared';
 import { config } from '../config.ts';
 import { prisma } from '../db.ts';
 
@@ -24,15 +24,27 @@ export type AccessTokenClaims = {
   userId: number;
   role: Role;
   mustChangePassword: boolean;
+  /** A Support or Admin account that must set up two-factor login first (ADR-010). */
+  mustSetUpTwoFactor: boolean;
   /** When the token stops being valid. The live stream ends then (ADR-009). */
   expiresAt: Date;
 };
 
-type TokenUser = { id: number; role: Role; mustChangePassword: boolean };
+type TokenUser = {
+  id: number;
+  role: Role;
+  mustChangePassword: boolean;
+  totpEnabledAt: Date | null;
+};
 
 /** Signs a new access token for this user. */
 export async function createAccessToken(user: TokenUser): Promise<string> {
-  return new SignJWT({ role: user.role, mustChangePassword: user.mustChangePassword })
+  const mustSetUpTwoFactor = twoFactorRequiredFor(user.role) && user.totpEnabledAt === null;
+  return new SignJWT({
+    role: user.role,
+    mustChangePassword: user.mustChangePassword,
+    mustSetUpTwoFactor,
+  })
     .setProtectedHeader({ alg: ALGORITHM })
     .setSubject(String(user.id))
     .setIssuedAt()
@@ -61,6 +73,7 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenClaim
     const userId = Number(payload.sub);
     if (!Number.isSafeInteger(userId) || userId <= 0) return null;
     if (!isRole(payload.role) || typeof payload.mustChangePassword !== 'boolean') return null;
+    if (typeof payload.mustSetUpTwoFactor !== 'boolean') return null;
     // Every token we sign has an expiry (`exp`, in seconds); one without is not ours.
     if (typeof payload.exp !== 'number') return null;
 
@@ -68,6 +81,7 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenClaim
       userId,
       role: payload.role,
       mustChangePassword: payload.mustChangePassword,
+      mustSetUpTwoFactor: payload.mustSetUpTwoFactor,
       expiresAt: new Date(payload.exp * 1000),
     };
   } catch {

@@ -1,8 +1,8 @@
 # ADR-010: Two-factor login with authenticator-app codes (TOTP)
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Proposed on:** 2026-11-15
-- **Decided on:** —
+- **Decided on:** 2026-11-20
 
 ## Context
 
@@ -165,4 +165,4 @@ These are proposed above; changing any of them changes this ADR before it is acc
 3. **Admin reset:** admins may reset another person's two-factor login, audit-logged, never their own (proposed).
 4. **Demo accounts:** the seed switches it on for the demo staff accounts with a fixed, documented secret (proposed), or the demo accounts stay without it.
 
-The author's answers (2026-11-17): all four as proposed above. The ADR itself is still waiting for the author's decision.
+The author's answers (2026-11-17): all four as proposed above. The author accepted this ADR on 2026-11-20.

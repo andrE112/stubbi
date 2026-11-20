@@ -1,6 +1,7 @@
 // Route protection in two layers (ADR-007, docs/architecture.md §8 "Three checks"):
 // requireAuth checks the access token, requireRole checks the role, and
-// requirePasswordChanged blocks everything until a temporary password is replaced.
+// requirePasswordChanged blocks everything until a temporary password is replaced and,
+// for Support and Admin, two-factor login is set up (ADR-010).
 import type { NextFunction, Request, Response } from 'express';
 import type { Role } from '@stubbi/shared';
 import { verifyAccessToken } from '../lib/tokens.ts';
@@ -23,6 +24,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     userId: claims.userId,
     role: claims.role,
     mustChangePassword: claims.mustChangePassword,
+    mustSetUpTwoFactor: claims.mustSetUpTwoFactor,
     tokenExpiresAt: claims.expiresAt,
   };
   next();
@@ -41,9 +43,28 @@ export function requireRole(...roles: Role[]) {
 /**
  * Must run after requireAuth. Blocks every route except the few a user with a
  * temporary password is still allowed to call (ADR-007): GET /auth/me,
- * POST /auth/password and POST /auth/logout mount this middleware, so it never applies.
+ * POST /auth/password and POST /auth/logout don't mount this middleware, so it never
+ * applies there. The same for a Support or Admin account without two-factor login
+ * (ADR-010): only the two-factor setup routes (requireNewPassword) work until it is on.
  */
-export function requirePasswordChanged(req: Request, _res: Response, next: NextFunction) {
+export function requirePasswordChanged(req: Request, res: Response, next: NextFunction) {
+  requireNewPassword(req, res, () => {
+    if (req.auth?.mustSetUpTwoFactor) {
+      throw new HttpError(
+        403,
+        'TWO_FACTOR_SETUP_REQUIRED',
+        'You must set up two-factor login first.',
+      );
+    }
+    next();
+  });
+}
+
+/**
+ * Must run after requireAuth. Only the temporary-password check: for the two-factor
+ * setup routes, which a Support or Admin account must reach before anything else.
+ */
+export function requireNewPassword(req: Request, _res: Response, next: NextFunction) {
   if (req.auth?.mustChangePassword) {
     throw new HttpError(403, 'PASSWORD_CHANGE_REQUIRED', 'You must set a new password first.');
   }

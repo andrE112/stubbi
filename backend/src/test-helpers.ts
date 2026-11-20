@@ -7,12 +7,14 @@
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { expect } from 'vitest';
-import { apiErrorSchema, type ErrorCode, type Role } from '@stubbi/shared';
+import { apiErrorSchema, twoFactorRequiredFor, type ErrorCode, type Role } from '@stubbi/shared';
 import { createApp } from './app.ts';
 import { prisma } from './db.ts';
 import { eventsSettled } from './lib/events.ts';
 import { hashPassword } from './lib/password.ts';
 import { createAccessToken } from './lib/tokens.ts';
+import { encryptSecret } from './lib/secret-box.ts';
+import { generateTotpSecret } from './lib/totp.ts';
 import { deleteStoredFiles } from './lib/uploads.ts';
 
 export const DEFAULT_PASSWORD = 'TestPass123!';
@@ -117,6 +119,11 @@ type TestUserOptions = {
   isActive?: boolean;
   fullName?: string;
   email?: string;
+  /**
+   * Two-factor login on (ADR-010). Defaults to on for Support and Admin, who must have it
+   * (otherwise every request answers TWO_FACTOR_SETUP_REQUIRED), and off for requesters.
+   */
+  twoFactor?: boolean;
 };
 
 /**
@@ -124,14 +131,19 @@ type TestUserOptions = {
  * Their password is DEFAULT_PASSWORD.
  */
 export async function createTestUser(options: TestUserOptions = {}) {
+  const role = options.role ?? 'REQUESTER';
+  const twoFactor = options.twoFactor ?? twoFactorRequiredFor(role);
+  // The secret in plain text, so a test can make the codes an app would show.
+  const totpSecret = generateTotpSecret();
   const user = await prisma.user.create({
     data: {
       email: options.email ?? `admin-test-${randomUUID()}@stubbi.local`,
       fullName: options.fullName ?? 'Test User',
       passwordHash: defaultPasswordHash,
-      role: options.role ?? 'REQUESTER',
+      role,
       mustChangePassword: options.mustChangePassword ?? false,
       isActive: options.isActive ?? true,
+      ...(twoFactor ? { totpSecret: encryptSecret(totpSecret), totpEnabledAt: new Date() } : {}),
     },
   });
   createdUserIds.push(user.id);
@@ -140,6 +152,7 @@ export async function createTestUser(options: TestUserOptions = {}) {
     id: user.id,
     email: user.email,
     password: DEFAULT_PASSWORD,
+    totpSecret: twoFactor ? totpSecret : null,
     token: await createAccessToken(user),
   };
 }

@@ -38,11 +38,22 @@ model User {
   /// The switch on the profile page: also send notifications as emails (F-15).
   emailNotifications Boolean @default(true)
 
+  /// Two-factor login (ADR-010). The authenticator app's secret, encrypted with
+  /// TOTP_ENCRYPTION_KEY (lib/secret-box.ts). Written when setup starts; it only counts
+  /// once totpEnabledAt is set.
+  totpSecret    String?
+  /// When two-factor login was switched on; null while it is off.
+  totpEnabledAt DateTime?
+  /// The last 30-second step whose code was accepted: no code works twice.
+  totpLastStep  Int?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  refreshTokens RefreshToken[]
-  auditEntries  AuditLog[]
+  refreshTokens   RefreshToken[]
+  auditEntries    AuditLog[]
+  recoveryCodes   RecoveryCode[]
+  loginChallenges LoginChallenge[]
 
   // Tickets are linked to users in three different ways, so each link has a name.
   requestedTickets    Ticket[]              @relation("TicketRequester")
@@ -454,4 +465,35 @@ model Article {
   updatedAt   DateTime @updatedAt
 
   @@index([categoryId])
+}
+
+/// One-time codes for logging in without the phone (ADR-010). Only a hash is stored,
+/// like a refresh token: the codes are long random values, shown to their owner once.
+model RecoveryCode {
+  id        Int       @id @default(autoincrement())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
+  codeHash  String
+  /// Set when the code is used; a used code never works again.
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// The step between a correct password and the code (ADR-010): only the hash of a random
+/// value that the browser keeps in an httpOnly cookie for 5 minutes. A few wrong codes
+/// end it, and the password must be entered again.
+model LoginChallenge {
+  id        Int      @id @default(autoincrement())
+  tokenHash String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
+  /// Wrong codes tried so far.
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }

@@ -1,16 +1,37 @@
-// POST /auth/login | refresh | logout, GET /auth/me, POST /auth/password
-// (ADR-006, docs/api-conventions.md §5).
+// POST /auth/login | login/code | refresh | logout, GET /auth/me, POST /auth/password,
+// and the two-factor settings under /auth/two-factor (ADR-006, ADR-010,
+// docs/api-conventions.md §5).
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import type { Request, Response } from 'express';
-import type { ApiError, AuthResponse, PublicUser } from '@stubbi/shared';
-import { changePasswordRequestSchema, loginRequestSchema } from '@stubbi/shared';
+import type {
+  ApiError,
+  AuthResponse,
+  LoginCodeRequest,
+  PasswordAndCodeRequest,
+  PublicUser,
+  RecoveryCodes,
+  TwoFactorSetupRequest,
+} from '@stubbi/shared';
+import {
+  changePasswordRequestSchema,
+  enableTwoFactorRequestSchema,
+  loginCodeRequestSchema,
+  loginRequestSchema,
+  passwordAndCodeRequestSchema,
+  twoFactorSetupRequestSchema,
+} from '@stubbi/shared';
 import { config } from '../../config.ts';
 import { prisma } from '../../db.ts';
 import { HttpError } from '../../lib/errors.ts';
-import { requireAuth } from '../../middleware/require-auth.ts';
+import {
+  requireAuth,
+  requireNewPassword,
+  requirePasswordChanged,
+} from '../../middleware/require-auth.ts';
 import { validate } from '../../middleware/validate.ts';
 import * as authService from './auth.service.ts';
+import * as twoFactorService from './two-factor.service.ts';
 
 export const authRouter = Router();
 
@@ -34,6 +55,10 @@ function setRefreshCookie(res: Response, token: string, expiresAt: Date) {
 function clearRefreshCookie(res: Response) {
   res.clearCookie(REFRESH_COOKIE_NAME, refreshCookieOptions);
 }
+
+// The code step of a two-factor login (ADR-010): a random value that ties the code to the
+// correct password a moment ago. Same protection as the refresh cookie, for 5 minutes.
+const CHALLENGE_COOKIE_NAME = 'stubbi_login_challenge';
 
 function sendAuthResponse(
   res: Response,
@@ -96,6 +121,31 @@ authRouter.post(
     const { email, password } = req.body as { email: string; password: string };
     const result = await authService.login(email, password);
 
+    if (result.kind === 'code-needed') {
+      // No tokens yet: only the challenge for the code step.
+      res.cookie(CHALLENGE_COOKIE_NAME, result.challengeToken, {
+        ...refreshCookieOptions,
+        maxAge: result.challengeExpiresAt.getTime() - Date.now(),
+      });
+      res.status(200).json({ twoFactorRequired: true });
+      return;
+    }
+
+    setRefreshCookie(res, result.refreshToken, result.refreshTokenExpiresAt);
+    sendAuthResponse(res, 200, result);
+  },
+);
+
+authRouter.post(
+  '/auth/login/code',
+  loginIpLimiter,
+  validate(loginCodeRequestSchema),
+  async (req, res) => {
+    const { code } = req.body as LoginCodeRequest;
+    const challenge = req.cookies?.[CHALLENGE_COOKIE_NAME] as string | undefined;
+    const result = await authService.loginWithCode(challenge, code);
+
+    res.clearCookie(CHALLENGE_COOKIE_NAME, refreshCookieOptions);
     setRefreshCookie(res, result.refreshToken, result.refreshTokenExpiresAt);
     sendAuthResponse(res, 200, result);
   },
@@ -150,5 +200,68 @@ authRouter.post(
     // gets a fresh cookie and stays logged in here.
     setRefreshCookie(res, result.refreshToken, result.refreshTokenExpiresAt);
     sendAuthResponse(res, 200, result);
+  },
+);
+
+// ---------------------------------------------------------------------------
+// Two-factor settings (ADR-010). Setup works with requireNewPassword only: a Support or
+// Admin account must reach it before anything else (requirePasswordChanged blocks the
+// rest until it is on).
+// ---------------------------------------------------------------------------
+
+authRouter.get('/auth/two-factor', requireAuth, requireNewPassword, async (req, res) => {
+  res.status(200).json(await twoFactorService.getStatus(req.auth!.userId));
+});
+
+authRouter.post(
+  '/auth/two-factor/setup',
+  requireAuth,
+  requireNewPassword,
+  validate(twoFactorSetupRequestSchema),
+  async (req, res) => {
+    const { password } = req.body as TwoFactorSetupRequest;
+    res.status(200).json(await twoFactorService.beginSetup(req.auth!.userId, password));
+  },
+);
+
+authRouter.post(
+  '/auth/two-factor/enable',
+  requireAuth,
+  requireNewPassword,
+  validate(enableTwoFactorRequestSchema),
+  async (req, res) => {
+    const { code } = req.body as { code: string };
+    const body: RecoveryCodes = {
+      recoveryCodes: await twoFactorService.enable(req.auth!.userId, code),
+    };
+    // The access token still says "must set up two-factor login": the page gets a fresh
+    // one with POST /auth/refresh.
+    res.status(200).json(body);
+  },
+);
+
+authRouter.post(
+  '/auth/two-factor/disable',
+  requireAuth,
+  requirePasswordChanged,
+  validate(passwordAndCodeRequestSchema),
+  async (req, res) => {
+    const { password, code } = req.body as PasswordAndCodeRequest;
+    await twoFactorService.disable(req.auth!.userId, password, code);
+    res.status(204).end();
+  },
+);
+
+authRouter.post(
+  '/auth/two-factor/recovery-codes',
+  requireAuth,
+  requirePasswordChanged,
+  validate(passwordAndCodeRequestSchema),
+  async (req, res) => {
+    const { password, code } = req.body as PasswordAndCodeRequest;
+    const body: RecoveryCodes = {
+      recoveryCodes: await twoFactorService.renewRecoveryCodes(req.auth!.userId, password, code),
+    };
+    res.status(200).json(body);
   },
 );

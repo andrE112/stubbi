@@ -1,5 +1,6 @@
-// GET/POST /users, GET/PATCH /users/:id, POST /users/:id/password-reset: account
-// management for admins (F-04, docs/api-conventions.md §2).
+// GET/POST /users, GET/PATCH /users/:id, POST /users/:id/password-reset,
+// DELETE /users/:id/two-factor: account management for admins (F-04, ADR-010,
+// docs/api-conventions.md §2).
 import { Router } from 'express';
 import { z } from 'zod';
 import type {
@@ -20,6 +21,7 @@ import { parseIdParam } from '../../lib/params.ts';
 import { requireAuth, requirePasswordChanged, requireRole } from '../../middleware/require-auth.ts';
 import { validate, validateQuery } from '../../middleware/validate.ts';
 import * as usersService from './users.service.ts';
+import * as twoFactorService from '../auth/two-factor.service.ts';
 
 export const usersRouter = Router();
 
@@ -78,4 +80,11 @@ usersRouter.patch(
 usersRouter.post('/users/:id/password-reset', ...adminOnly, async (req, res) => {
   const id = parseIdParam(req.params.id, 'User');
   res.status(200).json(await usersService.resetPassword(req.auth!.userId, id));
+});
+
+// Switches someone's two-factor login off (lost phone, ADR-010): they set it up again.
+usersRouter.delete('/users/:id/two-factor', ...adminOnly, async (req, res) => {
+  const id = parseIdParam(req.params.id, 'User');
+  const user = await twoFactorService.resetByAdmin(req.auth!.userId, id);
+  res.status(200).json(usersService.toUser(user));
 });
