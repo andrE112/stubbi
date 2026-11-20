@@ -26,6 +26,11 @@ import {
 import { GroupsPage, groupsLoader } from './pages/groups/GroupsPage.tsx';
 import { groupsAction } from './pages/groups/groupsAction.ts';
 import { TicketsPage, ticketsLoader } from './pages/tickets/list/TicketsPage.tsx';
+import {
+  TwoFactorSetupPage,
+  twoFactorSetupAction,
+  twoFactorSetupLoader,
+} from './pages/two-factor/TwoFactorSetupPage.tsx';
 import { ticketsAction } from './pages/tickets/list/ticketsAction.ts';
 import { NewTicketPage, newTicketLoader } from './pages/tickets/new/NewTicketPage.tsx';
 import { newTicketAction } from './pages/tickets/new/newTicketAction.ts';
@@ -71,7 +76,7 @@ export async function rootLoader(): Promise<RootLoaderData> {
   // API refuses everything else until then. If loading fails, the bell just stays empty;
   // the page itself must still show.
   const notifications =
-    user && !user.mustChangePassword
+    user && !user.mustChangePassword && !user.mustSetUpTwoFactor
       ? await getNotifications(1, BELL_PAGE_SIZE).catch(() => null)
       : null;
   return { user, notifications };
@@ -104,6 +109,13 @@ export const routes: RouteObject[] = [
             element: <ChangePasswordPage />,
             loader: changePasswordLoader,
             action: changePasswordAction,
+          },
+          // Two-factor login (ADR-010): forced for Support and Admin, from the profile for others.
+          {
+            path: 'two-factor/setup',
+            element: <TwoFactorSetupPage />,
+            loader: twoFactorSetupLoader,
+            action: twoFactorSetupAction,
           },
           // Tickets: every logged-in role. The API decides which tickets a person sees and
           // what they may do with them. React Router ranks the fixed path "new" above ":id".

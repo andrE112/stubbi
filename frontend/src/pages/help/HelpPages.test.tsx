@@ -27,6 +27,8 @@ const supportUser: PublicUser = {
   fullName: 'Sam Support',
   role: 'SUPPORT',
   mustChangePassword: false,
+  twoFactorEnabled: true,
+  mustSetUpTwoFactor: false,
 };
 
 function item(overrides: Partial<ArticleListItem> = {}): ArticleListItem {

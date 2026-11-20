@@ -1,0 +1,8 @@
+// Big enough to scan from a phone held at a comfortable distance, never wider than the page.
+.code {
+  display: block;
+  width: 220px;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+}

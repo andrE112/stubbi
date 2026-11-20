@@ -14,7 +14,15 @@ const bo = { id: 4, fullName: 'Bo Builder' };
 const network = { id: 7, name: 'Network team', isActive: true, members: [ada, bo] };
 
 function viewer(role: Role): PublicUser {
-  return { id: 99, email: 'me@example.com', fullName: 'Me', role, mustChangePassword: false };
+  return {
+    id: 99,
+    email: 'me@example.com',
+    fullName: 'Me',
+    role,
+    mustChangePassword: false,
+    twoFactorEnabled: false,
+    mustSetUpTwoFactor: false,
+  };
 }
 
 /** Renders inside a router (for the links) as the given viewer. */

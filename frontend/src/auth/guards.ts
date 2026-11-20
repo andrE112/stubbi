@@ -24,7 +24,8 @@ export function ensureSessionLoaded(): Promise<void> {
  * Guard for a page that requires a login. Call it at the start of the route's
  * loader. Throws a redirect (which React Router treats as a navigation, not an
  * error) to /login — remembering the page the user wanted in `?from=` — if nobody
- * is logged in, or to /change-password if they must set a new password first.
+ * is logged in, to /change-password if they must set a new password first, or to
+ * /two-factor/setup if a Support or Admin account must set up two-factor login.
  * Otherwise returns the current user.
  */
 export async function requireUser(request: Request): Promise<PublicUser> {
@@ -41,6 +42,11 @@ export async function requireUser(request: Request): Promise<PublicUser> {
     throw redirect('/change-password');
   }
 
+  // Support and Admin set up two-factor login before anything else (ADR-010).
+  if (!user.mustChangePassword && user.mustSetUpTwoFactor && url.pathname !== '/two-factor/setup') {
+    throw redirect('/two-factor/setup');
+  }
+
   return user;
 }
 
@@ -50,8 +56,15 @@ export async function redirectIfAuthenticated(): Promise<void> {
   await ensureSessionLoaded();
   const user = getCachedUser();
   if (user) {
-    throw redirect(user.mustChangePassword ? '/change-password' : '/');
+    throw redirect(firstPageFor(user));
   }
+}
+
+/** Where a person goes after logging in: a forced step first, otherwise the dashboard. */
+export function firstPageFor(user: PublicUser): string {
+  if (user.mustChangePassword) return '/change-password';
+  if (user.mustSetUpTwoFactor) return '/two-factor/setup';
+  return '/';
 }
 
 /**
