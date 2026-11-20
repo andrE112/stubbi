@@ -16,6 +16,11 @@ export default defineConfig([
   js.configs.recommended,
   tseslint.configs.recommended,
   {
+    // The demo's Content-Security-Policy forbids running strings as code
+    // (docker/security-headers.conf), so our own code never does it.
+    rules: { 'no-eval': 'error', 'no-new-func': 'error', 'no-implied-eval': 'error' },
+  },
+  {
     // React rules only for the frontend.
     files: ['frontend/src/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended],
