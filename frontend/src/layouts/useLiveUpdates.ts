@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useLocation, useRevalidator } from 'react-router';
+import { useFetchers, useLocation, useNavigation, useRevalidator } from 'react-router';
 import { listenForUpdates } from '../api/liveUpdates.ts';
 import type { LiveEvent } from '../api/liveUpdates.ts';
 
@@ -49,6 +49,19 @@ export function useLiveUpdates(userId: number | null): void {
     pathnameRef.current = pathname;
   }, [pathname]);
 
+  // Is a form being sent or a page being opened right now? Then the reload has to wait.
+  // React Router drops the redirect of a form (like "Take it", which opens the ticket)
+  // when a reload starts while the form is still on its way: the person would click and
+  // nothing would open. After a form, React Router loads the page's data again anyway,
+  // so the waiting reload only has to come after it.
+  const navigation = useNavigation();
+  const fetchers = useFetchers();
+  const busy = navigation.state !== 'idle' || fetchers.some((fetcher) => fetcher.state !== 'idle');
+  const busyRef = useRef(busy);
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
+
   useEffect(() => {
     if (userId === null) return;
 
@@ -59,10 +72,17 @@ export function useLiveUpdates(userId: number | null): void {
     function reloadSoon() {
       // A reload is already on its way: it will show this change too.
       if (timer !== undefined) return;
-      timer = setTimeout(() => {
-        timer = undefined;
-        void revalidate();
-      }, RELOAD_DELAY_MS);
+      timer = setTimeout(reloadWhenIdle, RELOAD_DELAY_MS);
+    }
+
+    function reloadWhenIdle() {
+      // Still busy (see busyRef above): look again a little later.
+      if (busyRef.current) {
+        timer = setTimeout(reloadWhenIdle, RELOAD_DELAY_MS);
+        return;
+      }
+      timer = undefined;
+      void revalidate();
     }
 
     function listen() {
