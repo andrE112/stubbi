@@ -148,6 +148,10 @@ describe('rating the solution', () => {
     expect(canRate(ticket('RESOLVED'), owner, now)).toBe(true);
     expect(canRate(ticket('RESOLVED'), support, now)).toBe(false);
     expect(canRate(ticket('RESOLVED'), otherRequester, now)).toBe(false);
+    // Staff who opened a ticket for themselves still don't rate it.
+    const ownTicket = { ...ticket('RESOLVED'), requesterId: support.userId };
+    expect(canRate(ownTicket, support, now)).toBe(false);
+    expect(canRate(ownTicket, { userId: support.userId, role: 'ADMIN' }, now)).toBe(false);
     expect(canRate({ ...ticket('RESOLVED'), ratedAt: daysAgo(1) }, owner, now)).toBe(false);
 
     const closed = (days: number, closeReason: 'DUPLICATE' | null = null) => ({

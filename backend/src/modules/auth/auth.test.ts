@@ -371,6 +371,43 @@ describe('login rate limiting', () => {
     expect(status).toBe(429);
     expect(apiErrorSchema.parse(body).error.code).toBe('TOO_MANY_REQUESTS');
   });
+
+  // The backend stands behind one proxy (nginx, or Vite in development), which reports the
+  // browser's address in X-Forwarded-For. Here the test plays that proxy, so each test
+  // has addresses of its own and the limit reached above doesn't get in the way.
+  function loginFrom(address: string, email: string, password: string) {
+    return fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': address },
+      body: JSON.stringify({ email, password }),
+    });
+  }
+
+  it('counts only failed logins, so people who log in correctly never lock anyone out', async () => {
+    const user = await createTestUser();
+
+    // More successful logins than the limit allows failed ones...
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      expect((await loginFrom('203.0.113.1', user.email, user.password)).status).toBe(200);
+    }
+    // ...and a mistake afterwards is still just a wrong password.
+    expect((await loginFrom('203.0.113.1', user.email, 'Wrong!Password1')).status).toBe(401);
+  });
+
+  it('counts per address behind the proxy, not one counter for everybody', async () => {
+    // Unknown emails, each different, so only the per-address limit can be reached.
+    let status = 0;
+    for (let attempt = 0; attempt < 12 && status !== 429; attempt += 1) {
+      status = (await loginFrom('203.0.113.2', `nobody-${attempt}@stubbi.local`, 'Wrong!1a'))
+        .status;
+    }
+    expect(status).toBe(429);
+
+    // Someone else, at another address, is not affected.
+    expect((await loginFrom('203.0.113.3', 'nobody-else@stubbi.local', 'Wrong!1a')).status).toBe(
+      401,
+    );
+  });
 });
 
 // The refresh cookie is sent by the browser automatically, so /api/auth also checks

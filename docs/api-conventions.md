@@ -258,7 +258,7 @@ Every error uses the same shape:
 | Two-factor settings | `GET /api/auth/two-factor`: `{ enabled, required, enabledAt, recoveryCodesLeft }`. `POST …/setup { password }`: a new secret `{ secret, otpauthUri }`, not active yet (`409` if it is on). `POST …/enable { code }`: switches it on, answers `{ recoveryCodes }` (10, shown once); the client then calls `POST /api/auth/refresh` for a token without `mustSetUpTwoFactor`. `POST …/disable { password, code }`: requesters only (`403` for Support and Admin), `204`. `POST …/recovery-codes { password, code }`: 10 new codes, the old ones void. A wrong password or code is a `400` field error. `code` is 6 digits or a recovery code; spaces and dashes are ignored |
 | Two-factor reset | `DELETE /api/users/:id/two-factor` (admins, never their own: `403`): switches it off, deletes the recovery codes and ends every session of that person; answers the user. `409` when it is off. User objects carry `twoFactorEnabled`; `PublicUser` (`me`, login) carries `twoFactorEnabled` and `mustSetUpTwoFactor` |
 | Validation | Every body, query and route parameter is validated before the service is called; unknown fields are rejected |
-| Rate limits | Login attempts are limited per IP and per email |
+| Rate limits | Failed login attempts are limited per IP and per email (the code step of two-factor login has its own counter); successful logins don't count |
 
 ## 6. Live updates
 

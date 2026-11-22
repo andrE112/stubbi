@@ -28,6 +28,13 @@ export function createApp() {
   // (lib/events.ts), so the right people are told about a change.
   registerNotificationListeners();
 
+  // One proxy stands in front of the backend: nginx in the demo, the Vite dev server in
+  // development. Without this every request would seem to come from the proxy, so the
+  // login limit "per IP address" would be one counter for everybody. With it, req.ip is
+  // the address the proxy reports (X-Forwarded-For). Only one proxy is trusted, so a
+  // browser can't fake its address by sending the header itself.
+  app.set('trust proxy', 1);
+
   app.use(helmet());
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());

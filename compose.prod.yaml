@@ -28,6 +28,9 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
+      # Listen on every interface inside the container, so nginx can reach the backend
+      # through Docker's network. The port isn't published, so nothing else can.
+      HOST: 0.0.0.0
       DATABASE_URL: postgresql://stubbi:${POSTGRES_PASSWORD:-stubbi}@db:5432/stubbi
       # Signs the access tokens. The default is only for the local demo: set your own
       # JWT_SECRET (at least 32 characters) in the environment for anything else.
@@ -75,7 +78,9 @@ services:
       context: .
       dockerfile: docker/frontend.Dockerfile
     ports:
-      - '8080:80'
+      # 127.0.0.1: only this computer can open the demo. It uses the example secrets from
+      # this file, so it must not be reachable from the rest of the network.
+      - '127.0.0.1:8080:80'
     depends_on:
       backend:
         condition: service_healthy
