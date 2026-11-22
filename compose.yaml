@@ -11,7 +11,8 @@ services:
       POSTGRES_PASSWORD: stubbi
       POSTGRES_DB: stubbi
     ports:
-      - '5432:5432'
+      # 127.0.0.1: only this computer can connect (the password is the public "stubbi").
+      - '127.0.0.1:5432:5432'
     volumes:
       # PostgreSQL 18 images keep their data under /var/lib/postgresql/<version>.
       - pgdata:/var/lib/postgresql

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import {
   Form,
   Link,
@@ -21,6 +21,7 @@ import { toFieldErrors, zodIssuesToDetails } from '../../api/formErrors.ts';
 import type { FieldErrors } from '../../api/formErrors.ts';
 import { enableTwoFactor, startTwoFactorSetup } from '../../api/twoFactor.ts';
 import { requireUser, safeRedirectTarget } from '../../auth/guards.ts';
+import { useFocusFirstError } from '../../forms/useFocusFirstError.ts';
 import { Button } from '../../components/Button/Button.tsx';
 import { FormError } from '../../components/FormError/FormError.tsx';
 import { PasswordField } from '../../components/PasswordField/PasswordField.tsx';
@@ -153,6 +154,9 @@ export function TwoFactorSetupPage() {
   // Where the person wanted to go before the login sent them here (?from=).
   const [searchParams] = useSearchParams();
   const next = user.mustSetUpTwoFactor ? safeRedirectTarget(searchParams.get('from')) : '/profile';
+  // One ref for whichever of the two forms below is showing.
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstError(formRef, data?.step === 'codes' ? undefined : data?.fieldErrors);
 
   if (data?.step === 'codes') {
     return (
@@ -198,7 +202,7 @@ export function TwoFactorSetupPage() {
             Can't scan it? Choose "enter a setup key" in the app and type:{' '}
             <code className={styles.key}>{groupedKey(data.secret)}</code>
           </p>
-          <Form method="post" className={styles.form} noValidate>
+          <Form method="post" ref={formRef} className={styles.form} noValidate>
             <input type="hidden" name="intent" value="enable" />
             <input type="hidden" name="secret" value={data.secret} />
             <input type="hidden" name="otpauthUri" value={data.otpauthUri} />
@@ -217,7 +221,7 @@ export function TwoFactorSetupPage() {
           </Form>
         </section>
       ) : (
-        <Form method="post" className={styles.form} noValidate>
+        <Form method="post" ref={formRef} className={styles.form} noValidate>
           <input type="hidden" name="intent" value="start" />
           {data?.generalError && <FormError>{data.generalError}</FormError>}
           <PasswordField

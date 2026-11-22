@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFetcher } from 'react-router';
+import { useFocusFirstError } from '../../forms/useFocusFirstError.ts';
 import type { Group } from '@stubbi/shared';
 import { Button } from '../../components/Button/Button.tsx';
 import { Dialog } from '../../components/Dialog/Dialog.tsx';
@@ -17,6 +18,8 @@ type RenameGroupDialogProps = {
 export function RenameGroupDialog({ group, onClose }: RenameGroupDialogProps) {
   const fetcher = useFetcher<typeof groupsAction>();
   const result = fetcher.data;
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstError(formRef, result?.fieldErrors);
   const saving = fetcher.state !== 'idle';
 
   // Once the new name is saved there is nothing left to show: close the dialog.
@@ -26,7 +29,7 @@ export function RenameGroupDialog({ group, onClose }: RenameGroupDialogProps) {
 
   return (
     <Dialog open onClose={onClose} title="Rename group">
-      <fetcher.Form method="post" noValidate>
+      <fetcher.Form method="post" ref={formRef} noValidate>
         <input type="hidden" name="intent" value="rename" />
         <input type="hidden" name="id" value={group.id} />
 

@@ -156,7 +156,7 @@ describe('TicketsPage', () => {
 
     // Taking a ticket opens it.
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Take #12 Printer on floor 2 is jammed' }),
+      await screen.findByRole('button', { name: 'Take it: #12 Printer on floor 2 is jammed' }),
     );
     expect(await screen.findByText('Detail page')).toBeTruthy();
     expect(callsTo(fetchStub, 'POST', '/api/tickets/12/take')).toHaveLength(1);
@@ -172,7 +172,7 @@ describe('TicketsPage', () => {
     renderTicketsPage('/tickets?assignee=queue');
 
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Take #12 Printer on floor 2 is jammed' }),
+      await screen.findByRole('button', { name: 'Take it: #12 Printer on floor 2 is jammed' }),
     );
     expect((await screen.findByRole('alert')).textContent).toContain('Nina Network');
   });

@@ -19,7 +19,9 @@ export function TakeButton({ ticketId, title }: TakeButtonProps) {
       <Button
         type="submit"
         variant="secondary"
-        aria-label={`Take #${ticketId} ${title}`}
+        // The name starts with the visible text "Take it" (WCAG 2.5.3), so someone using
+        // voice control can say "click Take it"; the ticket tells the rows apart.
+        aria-label={`Take it: #${ticketId} ${title}`}
         disabled={fetcher.state !== 'idle'}
       >
         {fetcher.state !== 'idle' ? 'Taking…' : 'Take it'}

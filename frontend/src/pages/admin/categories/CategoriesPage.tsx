@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useFetcher, useLoaderData } from 'react-router';
+import { useFocusFirstError } from '../../../forms/useFocusFirstError.ts';
 import type { LoaderFunctionArgs } from 'react-router';
 import { CATEGORY_SORT } from '@stubbi/shared';
 import type { Category, GroupOption } from '@stubbi/shared';
@@ -68,6 +69,7 @@ export function CategoriesPage() {
       addFormRef.current?.reset();
     }
   }, [addFetcher.data]);
+  useFocusFirstError(addFormRef, addFetcher.data?.fieldErrors);
 
   function toggleActive(category: Category) {
     toggleFetcher.submit(

@@ -464,11 +464,14 @@ export function MarkdownEditor({
         <div className={styles.header}>
           {/* These names must not contain the field's label: a search for the label
               ("Description") should find only the text box. */}
-          <div role="tablist" aria-label="Write or preview" className={styles.tabs}>
+          {/* Write and Preview look like tabs but are toggle buttons: `aria-pressed` tells
+              a screen reader which one is on. (Real ARIA tabs would also need arrow-key
+              navigation and tab panels, which two views don't need.) A role="group" with a
+              name only groups the buttons for screen readers. */}
+          <div role="group" aria-label="Write or preview" className={styles.tabs}>
             <button
               type="button"
-              role="tab"
-              aria-selected={tab === 'write'}
+              aria-pressed={tab === 'write'}
               className={styles.tab}
               onClick={() => setTab('write')}
             >
@@ -476,8 +479,7 @@ export function MarkdownEditor({
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={tab === 'preview'}
+              aria-pressed={tab === 'preview'}
               className={styles.tab}
               onClick={() => setTab('preview')}
             >
@@ -485,8 +487,10 @@ export function MarkdownEditor({
             </button>
           </div>
 
+          {/* A plain group, not role="toolbar": a toolbar promises moving between its
+              buttons with the arrow keys; here each button is reached with Tab. */}
           {tab === 'write' && (
-            <div role="toolbar" aria-label="Formatting" className={styles.toolbar}>
+            <div role="group" aria-label="Formatting" className={styles.toolbar}>
               {BUTTONS.map((button) => (
                 <button
                   key={button.format}

@@ -25,7 +25,7 @@ import type {
 } from '@stubbi/shared';
 import { prisma } from '../../db.ts';
 import { toCsv } from '../../lib/csv.ts';
-import { averageFirstReplyHours, averageHours, firstReplyTimes } from '../stats/stats.service.ts';
+import { averageHours, averageReplyHours, firstReplyTimes } from '../stats/stats.service.ts';
 import type { Prisma } from '../../generated/prisma/client.ts';
 import { overdueWhere } from '../sla/sla.service.ts';
 
@@ -201,7 +201,7 @@ export function buildSeries(
 export async function getSummary(range: ReportRange, now = new Date()): Promise<ReportSummary> {
   const moments = rangeMoments(range);
 
-  const [created, resolved, closedWithoutSolution, rated] = await Promise.all([
+  const [created, resolved, closedWithoutSolution, rated, firstReplies] = await Promise.all([
     prisma.ticket.findMany({
       where: { createdAt: moments },
       select: {
@@ -226,6 +226,10 @@ export async function getSummary(range: ReportRange, now = new Date()): Promise<
       where: { ratedAt: moments, rating: { not: null } },
       select: { rating: true },
     }),
+    // When the tickets created in the range got their first reply. They are given by the
+    // same condition as above, not as a list of their ids: a year holds thousands of tickets,
+    // and a query with thousands of ids is slow to send (docs/architecture.md "Performance").
+    firstReplyTimes([{ createdAt: moments }]),
   ]);
 
   const createdByPriority = { LOW: 0, MEDIUM: 0, HIGH: 0, URGENT: 0 };
@@ -250,7 +254,7 @@ export async function getSummary(range: ReportRange, now = new Date()): Promise<
     ),
     averages: {
       // The same rule as the profile statistics, from the same function.
-      firstReplyHours: await averageFirstReplyHours(created.map((ticket) => ticket.id)),
+      firstReplyHours: averageReplyHours(firstReplies),
       resolutionHours: averageHours(
         resolved.map((ticket) => ticket.resolvedAt!.getTime() - ticket.createdAt.getTime()),
       ),
@@ -341,35 +345,58 @@ function csvMoment(moment: Date | null | undefined): string {
 export async function exportTickets(
   range: ReportRange,
 ): Promise<{ fileName: string; csv: string }> {
-  const tickets = await prisma.ticket.findMany({
-    where: { createdAt: rangeMoments(range) },
-    orderBy: { id: 'asc' },
-    select: {
-      id: true,
-      title: true,
-      status: true,
-      priority: true,
-      closeReason: true,
-      createdAt: true,
-      resolvedAt: true,
-      closedAt: true,
-      responseDueAt: true,
-      resolutionDueAt: true,
-      rating: true,
-      ratingComment: true,
-      category: { select: { name: true } },
-      requester: { select: { fullName: true } },
-      assignees: {
-        orderBy: [{ assignedAt: 'asc' }, { userId: 'asc' }],
-        select: { user: { select: { fullName: true } } },
+  const inRange: Prisma.TicketWhereInput = { createdAt: rangeMoments(range) };
+  // The tickets, their people, their groups and their first replies are four separate
+  // queries that all use the same condition. Loading the people and groups inside the ticket
+  // query (`assignees: { select: … }`) would make Prisma send every ticket id of the range
+  // along, thousands of them, which is slow (docs/architecture.md "Performance").
+  const [tickets, people, groups, replies] = await Promise.all([
+    prisma.ticket.findMany({
+      where: inRange,
+      orderBy: { id: 'asc' },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        priority: true,
+        closeReason: true,
+        createdAt: true,
+        resolvedAt: true,
+        closedAt: true,
+        responseDueAt: true,
+        resolutionDueAt: true,
+        rating: true,
+        ratingComment: true,
+        category: { select: { name: true } },
+        requester: { select: { fullName: true } },
       },
-      groups: {
-        orderBy: [{ assignedAt: 'asc' }, { groupId: 'asc' }],
-        select: { group: { select: { name: true } } },
-      },
-    },
-  });
-  const replies = await firstReplyTimes(tickets.map((ticket) => ticket.id));
+    }),
+    prisma.ticketAssignee.findMany({
+      where: { ticket: inRange },
+      orderBy: [{ assignedAt: 'asc' }, { userId: 'asc' }],
+      select: { ticketId: true, user: { select: { fullName: true } } },
+    }),
+    prisma.ticketGroup.findMany({
+      where: { ticket: inRange },
+      orderBy: [{ assignedAt: 'asc' }, { groupId: 'asc' }],
+      select: { ticketId: true, group: { select: { name: true } } },
+    }),
+    firstReplyTimes([inRange]),
+  ]);
+  const namesOf = (rows: { ticketId: number; name: string }[]) => {
+    // The names per ticket, in the order of the rows (already sorted by the query).
+    const names = new Map<number, string[]>();
+    for (const row of rows) {
+      const list = names.get(row.ticketId) ?? [];
+      list.push(row.name);
+      names.set(row.ticketId, list);
+    }
+    return names;
+  };
+  const peopleOf = namesOf(
+    people.map((row) => ({ ticketId: row.ticketId, name: row.user.fullName })),
+  );
+  const groupsOf = namesOf(groups.map((row) => ({ ticketId: row.ticketId, name: row.group.name })));
 
   const rows = tickets.map((ticket) => [
     ticket.id,
@@ -378,8 +405,8 @@ export async function exportTickets(
     PRIORITY_LABELS[ticket.priority as TicketPriority],
     ticket.category.name,
     ticket.requester.fullName,
-    ticket.assignees.map((row) => row.user.fullName).join('; '),
-    ticket.groups.map((row) => row.group.name).join('; '),
+    (peopleOf.get(ticket.id) ?? []).join('; '),
+    (groupsOf.get(ticket.id) ?? []).join('; '),
     csvMoment(ticket.createdAt),
     csvMoment(replies.get(ticket.id)?.repliedAt),
     csvMoment(ticket.resolvedAt),

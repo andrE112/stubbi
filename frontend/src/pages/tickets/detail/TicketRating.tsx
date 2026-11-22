@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useFetcher } from 'react-router';
+import { useFocusFirstError } from '../../../forms/useFocusFirstError.ts';
 import { RATING_COMMENT_MAX_LENGTH } from '@stubbi/shared';
 import type { TicketDetail } from '@stubbi/shared';
 import { Button } from '../../../components/Button/Button.tsx';
@@ -54,6 +55,8 @@ export function TicketRating({ ticket, currentUserId }: TicketRatingProps) {
 function RatingForm() {
   const fetcher = useFetcher<typeof ticketAction>();
   const result = fetcher.data;
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstError(formRef, result?.fieldErrors);
   const saving = fetcher.state !== 'idle';
   // The star under the pointer, so the stars up to it light up before the click.
   const [hovered, setHovered] = useState(0);
@@ -66,7 +69,7 @@ function RatingForm() {
       <h2 id="rating-heading" className={styles.heading}>
         How happy are you with the solution?
       </h2>
-      <fetcher.Form method="post" noValidate>
+      <fetcher.Form method="post" ref={formRef} noValidate>
         <input type="hidden" name="intent" value="rate" />
         {result?.generalError && <FormError>{result.generalError}</FormError>}
 
@@ -92,6 +95,9 @@ function RatingForm() {
                     value={value}
                     checked={chosen === value}
                     onChange={() => setChosen(value)}
+                    // Marks the stars as the field with the error, so the focus goes to
+                    // them after a send without a rating (useFocusFirstError).
+                    aria-invalid={ratingError ? true : undefined}
                     className={styles.radio}
                   />
                   <span aria-hidden="true">★</span>

@@ -69,7 +69,7 @@ test("a category's new tickets wait in its team's queue until a member takes one
     .getByRole('navigation', { name: 'Ticket views' })
     .getByRole('link', { name: "My teams' queue" })
     .click();
-  await page.getByRole('button', { name: new RegExp(`^Take #\\d+ ${title}$`) }).click();
+  await page.getByRole('button', { name: new RegExp(`^Take it: #\\d+ ${title}$`) }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(title);
   const assignees = page.locator('dt', { hasText: 'Assignees' }).locator('+ dd');
   await expect(assignees).toContainText(memberName);

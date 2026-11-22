@@ -98,6 +98,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * closing. A ticket closed as a duplicate, invalid or cancelled had no solution to rate.
  */
 export function canRate(ticket: TicketForRating, actor: Actor, now: Date): boolean {
+  // Support and Admin never rate, not even a ticket they opened for themselves: their
+  // own stars would count towards their own satisfaction score.
+  if (isStaff(actor.role)) return false;
   if (ticket.requesterId !== actor.userId || ticket.ratedAt !== null) return false;
   if (ticket.status === 'RESOLVED') return true;
   return (
