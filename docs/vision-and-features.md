@@ -347,7 +347,7 @@ Follow-up decisions (2026-11-04):
 |---|---|
 | Security | OWASP Top 10 aware; strong password hashing (Argon2id); short-lived access tokens with rotating refresh tokens in httpOnly cookies; two-factor login (TOTP) required for Support and Admin; every permission checked in the API; login rate limiting; audit trail for ticket and admin changes |
 | Usability | English UI; clear empty, loading and error states; usable from 360 px phone width up to desktop, optimised for desktop |
-| Accessibility | Target WCAG 2.1 AA: keyboard navigation, visible focus, labelled form fields, sufficient contrast |
+| Accessibility | Target WCAG 2.1 AA: keyboard navigation, visible focus, labelled form fields, sufficient contrast (text 4.5:1, field edges and focus rings 3:1, in both themes), a title per page, errors and new notifications announced to screen readers, no sideways scrolling at 360 px. Reviewed in Step 10 (2026-11-22); the shared patterns are in docs/architecture.md §6 "Accessibility" |
 | Browsers | Current versions of Chrome, Edge and Firefox |
 | Performance | Ticket list and detail responses under 500 ms with 10,000 tickets on the demo laptop; all lists paginated |
 | Capacity assumption | One organisation, up to about 500 users, 50 Support staff and tens of thousands of tickets |

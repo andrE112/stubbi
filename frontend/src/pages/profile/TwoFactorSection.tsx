@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useFetcher } from 'react-router';
 import type { TwoFactorStatus } from '@stubbi/shared';
 import { Button } from '../../components/Button/Button.tsx';
@@ -7,6 +7,7 @@ import { FormError } from '../../components/FormError/FormError.tsx';
 import { PasswordField } from '../../components/PasswordField/PasswordField.tsx';
 import { RecoveryCodes } from '../../components/RecoveryCodes/RecoveryCodes.tsx';
 import { TextField } from '../../components/TextField/TextField.tsx';
+import { useFocusFirstError } from '../../forms/useFocusFirstError.ts';
 import { formatDate } from '../../tickets/format.ts';
 import type { profileAction } from './ProfilePage.tsx';
 import styles from './ProfilePage.module.scss';
@@ -83,6 +84,8 @@ function PasswordAndCodeDialog({
   useEffect(() => {
     if (turnedOff) onClose();
   }, [turnedOff, onClose]);
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstError(formRef, result?.ok === false ? result.fieldErrors : undefined);
 
   // New codes are shown once, in place of the form.
   if (result?.recoveryCodes) {
@@ -99,7 +102,7 @@ function PasswordAndCodeDialog({
 
   return (
     <Dialog open onClose={onClose} title={title}>
-      <fetcher.Form method="post" noValidate className={styles.dialogForm}>
+      <fetcher.Form method="post" ref={formRef} noValidate className={styles.dialogForm}>
         <input
           type="hidden"
           name="intent"

@@ -33,7 +33,8 @@
 
   th,
   td {
-    padding: var(--space-2) var(--space-3) var(--space-2) 0;
+    // Narrow gaps between the columns, so the three fit side by side on a 360px phone.
+    padding: var(--space-2) var(--space-2) var(--space-2) 0;
     text-align: left;
     vertical-align: middle;
   }
@@ -63,7 +64,9 @@
   gap: var(--space-2);
 
   input {
-    width: 6rem;
+    // Room for a value like 0.25 or 120 with the browser's up/down arrows, and narrow
+    // enough that the table needs no sideways scrolling on a phone (WCAG 1.4.10).
+    width: 4.5rem;
     padding: var(--space-2);
     border: 1px solid var(--color-border-strong);
     border-radius: var(--radius-sm);
@@ -78,7 +81,12 @@
   }
 }
 
+// Empty until a save worked; only then it takes room above the button.
 .saved {
   margin: 0;
   color: var(--color-success);
+
+  &:not(:empty) {
+    margin-bottom: var(--space-4);
+  }
 }

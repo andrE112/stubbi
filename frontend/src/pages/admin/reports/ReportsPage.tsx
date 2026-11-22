@@ -102,7 +102,10 @@ export function ReportsPage() {
       {selection.problem && <FormError>{selection.problem}</FormError>}
 
       {report && (
-        <div className={loading ? `${styles.report} ${styles.loading}` : styles.report}>
+        <div
+          className={loading ? `${styles.report} ${styles.loading}` : styles.report}
+          aria-busy={loading}
+        >
           <Report report={report} />
         </div>
       )}

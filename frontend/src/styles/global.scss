@@ -39,6 +39,14 @@ button {
   font: inherit;
 }
 
+// The hint text inside an empty field. Browsers draw it in their own light grey (about
+// 2.4:1 on white), too faint to read (WCAG 1.4.3 asks for 4.5:1); the muted text colour
+// keeps 4.5:1 in both themes. Firefox also dims it with opacity, hence `opacity: 1`.
+::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
 // A clear outline for keyboard users, everywhere in the app, without
 // showing it for mouse clicks (`:focus-visible` skips those automatically).
 :focus-visible {

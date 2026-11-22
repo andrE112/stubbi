@@ -37,6 +37,7 @@ describe('ArticleSuggestions', () => {
     render(<ArticleSuggestions title="vpn token" categoryId={4} />);
 
     const link = await screen.findByRole('link', { name: 'How to reset your VPN token' });
+    expect(screen.getByRole('status', { name: 'Help articles' }).contains(link)).toBe(true);
     // A new tab, so nothing typed into the form is lost.
     expect(link.getAttribute('href')).toBe('/help/12');
     expect(link.getAttribute('target')).toBe('_blank');
@@ -57,7 +58,8 @@ describe('ArticleSuggestions', () => {
 
     rerender(<ArticleSuggestions title="vpn" categoryId={undefined} />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole('status')).toBeNull();
+    // The live region stays on the page, empty, so later suggestions are read out.
+    expect(screen.getByRole('status', { name: 'Help articles' }).textContent).toBe('');
   });
 });
 

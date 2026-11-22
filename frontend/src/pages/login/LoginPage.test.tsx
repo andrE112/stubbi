@@ -60,6 +60,8 @@ describe('LoginPage', () => {
     await fillAndSubmit('not-an-email', 'whatever-password');
 
     expect(await screen.findByText('Enter a valid email address.')).toBeTruthy();
+    // The focus moves to the field with the error.
+    expect(document.activeElement).toBe(screen.getByLabelText('Email'));
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/auth/login'))).toBe(false);
   });
 

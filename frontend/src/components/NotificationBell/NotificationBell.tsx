@@ -29,6 +29,24 @@ export function NotificationBell({ notifications }: NotificationBellProps) {
   const unread = notifications?.unreadCount ?? 0;
   const label = unread > 0 ? `Notifications, ${unread} unread` : 'Notifications';
 
+  // What a screen reader says when a new notification arrives (live updates, F-14). The
+  // button's name changes too, but a screen reader only reads that when the bell is
+  // focused. `seenUnread` is the count from the last render: when the count goes up, the
+  // sentence is set; when it goes down (something was read), it is emptied, so the next
+  // rise is a change again and gets announced. (Updating state while rendering, when a
+  // value from the parent changed, is React's recommended way for this; see
+  // PictureViewer.tsx for the same pattern.)
+  const [seenUnread, setSeenUnread] = useState(unread);
+  const [announcement, setAnnouncement] = useState('');
+  if (unread !== seenUnread) {
+    setSeenUnread(unread);
+    setAnnouncement(
+      unread > seenUnread
+        ? `New notification. You have ${unread} unread ${unread === 1 ? 'notification' : 'notifications'}.`
+        : '',
+    );
+  }
+
   // While the panel is open, listen on the whole page for a click outside it and for the
   // Escape key. The function returned from the effect removes the listeners again.
   useEffect(() => {
@@ -57,6 +75,12 @@ export function NotificationBell({ notifications }: NotificationBellProps) {
 
   return (
     <div className={styles.container} ref={containerRef}>
+      {/* A "live region": a screen reader reads out whatever text appears in it, politely
+          (after what it is saying now). It must be on the page all the time, even while
+          empty: a region that appears together with its text is often not read at all. */}
+      <p role="status" className={styles.srOnly}>
+        {announcement}
+      </p>
       <button
         type="button"
         ref={buttonRef}

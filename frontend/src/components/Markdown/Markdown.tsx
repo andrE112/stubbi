@@ -88,6 +88,20 @@ const components: Components = {
   img: Picture,
 };
 
+// A help article (F-19) is the page's main content, right under the page's <h1>, so its
+// headings start one level below: # becomes <h2>, ## <h3> and so on. Screen reader users
+// move through a page by its headings; skipping levels (h1 straight to h4) suggests that
+// something is missing. Everything else is the same as above.
+const articleComponents: Components = {
+  ...components,
+  h1: ({ children }) => <h2 className={styles.heading}>{children}</h2>,
+  h2: ({ children }) => <h3 className={styles.heading}>{children}</h3>,
+  h3: ({ children }) => <h4 className={styles.heading}>{children}</h4>,
+  h4: ({ children }) => <h5 className={styles.heading}>{children}</h5>,
+  h5: ({ children }) => <h6 className={styles.heading}>{children}</h6>,
+  h6: ({ children }) => <h6 className={styles.heading}>{children}</h6>,
+};
+
 type MarkdownProps = {
   /** The text as it was written, with its Markdown signs. */
   text: string;
@@ -98,16 +112,21 @@ type MarkdownProps = {
    * brackets instead.
    */
   renderPicture?: (fileName: string) => ReactNode;
+  /**
+   * True for a help article: its headings start at <h2> instead of <h4>, because the
+   * article is the page's main content.
+   */
+  isArticle?: boolean;
 };
 
-export function Markdown({ text, className, renderPicture }: MarkdownProps) {
+export function Markdown({ text, className, renderPicture, isArticle = false }: MarkdownProps) {
   return (
     <div className={[styles.markdown, className].filter(Boolean).join(' ')}>
       <PictureContext value={renderPicture}>
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           skipHtml
-          components={components}
+          components={isArticle ? articleComponents : components}
           urlTransform={urlTransform}
         >
           {text}
