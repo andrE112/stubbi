@@ -51,6 +51,8 @@ describe('FileInput', () => {
     const input = screen.getByLabelText('Files');
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.getAttribute('aria-describedby')).toContain(message.id);
+    // Announced by screen readers as soon as it appears.
+    expect(screen.getByRole('alert')).toBe(message);
   });
 
   it('says when there are too many files', () => {

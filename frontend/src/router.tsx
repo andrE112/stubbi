@@ -86,6 +86,10 @@ export async function rootLoader(): Promise<RootLoaderData> {
 // Exported on its own (not just wrapped in `router` below) so tests can feed
 // the same route tree into createMemoryRouter instead of the real browser
 // history that createBrowserRouter uses.
+//
+// `handle` is a place React Router keeps free for our own data about a route. Each page
+// puts its title there; AppLayout reads it and sets the browser tab's title
+// ("Tickets · Stubbi"), so every page has its own name (WCAG 2.4.2).
 export const routes: RouteObject[] = [
   {
     path: '/',
@@ -103,11 +107,23 @@ export const routes: RouteObject[] = [
         // that the layout itself fails.
         errorElement: <ErrorPage />,
         children: [
-          { index: true, element: <HomePage />, loader: homeLoader },
-          { path: 'login', element: <LoginPage />, loader: loginLoader, action: loginAction },
+          {
+            index: true,
+            element: <HomePage />,
+            loader: homeLoader,
+            handle: { title: 'Dashboard' },
+          },
+          {
+            path: 'login',
+            element: <LoginPage />,
+            loader: loginLoader,
+            action: loginAction,
+            handle: { title: 'Log in' },
+          },
           {
             path: 'change-password',
             element: <ChangePasswordPage />,
+            handle: { title: 'Change password' },
             loader: changePasswordLoader,
             action: changePasswordAction,
           },
@@ -115,6 +131,7 @@ export const routes: RouteObject[] = [
           {
             path: 'two-factor/setup',
             element: <TwoFactorSetupPage />,
+            handle: { title: 'Two-factor login' },
             loader: twoFactorSetupLoader,
             action: twoFactorSetupAction,
             shouldRevalidate: twoFactorSetupShouldRevalidate,
@@ -124,35 +141,57 @@ export const routes: RouteObject[] = [
           {
             path: 'tickets',
             element: <TicketsPage />,
+            handle: { title: 'Tickets' },
             loader: ticketsLoader,
             action: ticketsAction,
           },
           {
             path: 'tickets/new',
             element: <NewTicketPage />,
+            handle: { title: 'New ticket' },
             loader: newTicketLoader,
             action: newTicketAction,
           },
           {
             path: 'tickets/:id',
             element: <TicketDetailPage />,
+            handle: { title: 'Ticket' },
             loader: ticketLoader,
             action: ticketAction,
           },
           // Support and Admin: the loader sends requesters to /forbidden.
-          { path: 'groups', element: <GroupsPage />, loader: groupsLoader, action: groupsAction },
+          {
+            path: 'groups',
+            element: <GroupsPage />,
+            loader: groupsLoader,
+            action: groupsAction,
+            handle: { title: 'Groups' },
+          },
           // Admin only: the loaders send everybody else to /forbidden.
-          { path: 'admin/users', element: <UsersPage />, loader: usersLoader, action: usersAction },
-          { path: 'admin/reports', element: <ReportsPage />, loader: reportsLoader },
+          {
+            path: 'admin/users',
+            element: <UsersPage />,
+            loader: usersLoader,
+            action: usersAction,
+            handle: { title: 'Users' },
+          },
+          {
+            path: 'admin/reports',
+            element: <ReportsPage />,
+            loader: reportsLoader,
+            handle: { title: 'Reports' },
+          },
           {
             path: 'admin/sla',
             element: <SlaTargetsPage />,
+            handle: { title: 'SLA targets' },
             loader: slaTargetsLoader,
             action: slaTargetsAction,
           },
           {
             path: 'admin/categories',
             element: <CategoriesPage />,
+            handle: { title: 'Categories' },
             loader: categoriesLoader,
             action: categoriesAction,
             // The categories are sorted on the page: a new sort needs no reload.
@@ -163,40 +202,50 @@ export const routes: RouteObject[] = [
           {
             path: 'notifications',
             element: <NotificationsPage />,
+            handle: { title: 'Notifications' },
             loader: notificationsLoader,
             action: notificationsAction,
           },
           {
             path: 'profile',
             element: <ProfilePage />,
+            handle: { title: 'Your profile' },
             loader: profileLoader,
             action: profileAction,
           },
           // Admin only: another person's profile and statistics, opened from their name.
-          { path: 'users/:id', element: <UserProfilePage />, loader: userProfileLoader },
+          {
+            path: 'users/:id',
+            element: <UserProfilePage />,
+            loader: userProfileLoader,
+            handle: { title: 'Profile' },
+          },
           // The knowledge base (F-19): every role reads; Support and Admin write. The fixed
           // path "new" ranks above ":id".
-          { path: 'help', element: <HelpPage />, loader: helpLoader },
+          { path: 'help', element: <HelpPage />, loader: helpLoader, handle: { title: 'Help' } },
           {
             path: 'help/new',
             element: <ArticleEditPage />,
+            handle: { title: 'New article' },
             loader: articleEditLoader,
             action: articleEditAction,
           },
           {
             path: 'help/:id',
             element: <ArticlePage />,
+            handle: { title: 'Help article' },
             loader: articleLoader,
             action: articleAction,
           },
           {
             path: 'help/:id/edit',
             element: <ArticleEditPage />,
+            handle: { title: 'Edit article' },
             loader: articleEditLoader,
             action: articleEditAction,
           },
-          { path: 'forbidden', element: <ForbiddenPage /> },
-          { path: '*', element: <NotFoundPage /> },
+          { path: 'forbidden', element: <ForbiddenPage />, handle: { title: 'No access' } },
+          { path: '*', element: <NotFoundPage />, handle: { title: 'Page not found' } },
         ],
       },
     ],

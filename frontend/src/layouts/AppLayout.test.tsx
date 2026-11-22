@@ -138,6 +138,49 @@ describe('AppLayout navigation', () => {
     expect(screen.getByText('Ada Admin')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy();
   });
+
+  it('lets the skip link move the focus to the main content', async () => {
+    await renderLayout(admin);
+
+    const main = screen.getByRole('main');
+    expect(screen.getByRole('link', { name: 'Skip to main content' }).getAttribute('href')).toBe(
+      `#${main.id}`,
+    );
+    // -1: focusable by the skip link, but no stop of its own for Tab.
+    expect(main.getAttribute('tabindex')).toBe('-1');
+  });
+});
+
+describe('AppLayout page title', () => {
+  it("names the browser tab after the page, from the route's handle", async () => {
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/',
+          id: 'root',
+          element: <AppLayout />,
+          loader: () => ({ user: admin, notifications: null }),
+          children: [
+            { index: true, element: <p>Home content</p>, handle: { title: 'Dashboard' } },
+            { path: 'tickets', element: <p>Ticket list</p>, handle: { title: 'Tickets' } },
+            { path: 'plain', element: <p>No title</p> },
+          ],
+        },
+      ],
+      { initialEntries: ['/'] },
+    );
+    render(<RouterProvider router={router} />);
+    await screen.findByText('Home content');
+    expect(document.title).toBe('Dashboard · Stubbi');
+
+    await router.navigate('/tickets');
+    await screen.findByText('Ticket list');
+    expect(document.title).toBe('Tickets · Stubbi');
+
+    await router.navigate('/plain');
+    await screen.findByText('No title');
+    expect(document.title).toBe('Stubbi');
+  });
 });
 
 describe('AppLayout live updates', () => {

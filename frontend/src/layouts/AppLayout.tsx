@@ -1,4 +1,5 @@
-import { NavLink, Outlet, useLoaderData, useNavigate } from 'react-router';
+import { useEffect } from 'react';
+import { NavLink, Outlet, useLoaderData, useMatches, useNavigate } from 'react-router';
 import type { rootLoader, RootLoaderData } from '../router.tsx';
 import { logout } from '../api/auth.ts';
 import { AuthProvider, useAuth } from '../auth/AuthContext.tsx';
@@ -26,6 +27,24 @@ export function AppLayout() {
   );
 }
 
+/**
+ * Sets the browser tab's title to the current page's, e.g. "Tickets · Stubbi" (WCAG 2.4.2:
+ * screen readers announce it, and it tells open tabs apart). Each route names its page in
+ * `handle.title` (router.tsx). useMatches() lists the routes that match the address, from
+ * the root down to the page, so the last one with a title is the page's.
+ */
+function usePageTitle() {
+  const matches = useMatches();
+  const title = matches
+    .map((match) => (match.handle as { title?: string } | undefined)?.title)
+    .filter(Boolean)
+    .at(-1);
+
+  useEffect(() => {
+    document.title = title ? `${title} · Stubbi` : 'Stubbi';
+  }, [title]);
+}
+
 // NavLink calls this with `isActive`, true while the link points at the current page.
 function linkClassName({ isActive }: { isActive: boolean }): string {
   return isActive ? `${styles.link} ${styles.linkActive}` : styles.link;
@@ -37,6 +56,7 @@ function linkClassName({ isActive }: { isActive: boolean }): string {
 function AppShell({ notifications }: Pick<RootLoaderData, 'notifications'>) {
   const { user, clearUser } = useAuth();
   const navigate = useNavigate();
+  usePageTitle();
   // Whoever can use the app gets live updates: pages and the bell refresh by themselves.
   const canUseApp = user !== null && !user.mustChangePassword && !user.mustSetUpTwoFactor;
   useLiveUpdates(canUseApp ? user.id : null);
@@ -132,7 +152,9 @@ function AppShell({ notifications }: Pick<RootLoaderData, 'notifications'>) {
         </div>
       </header>
 
-      <main id="main" className={styles.main}>
+      {/* tabIndex={-1}: the skip link above can move the keyboard focus here (the page's
+          content then comes next with Tab), while Tab itself never stops on <main>. */}
+      <main id="main" tabIndex={-1} className={styles.main}>
         <Outlet />
       </main>
     </div>

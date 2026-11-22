@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFetcher } from 'react-router';
+import { useFocusFirstError } from '../../../forms/useFocusFirstError.ts';
 import { CLOSE_REASONS } from '@stubbi/shared';
 import type { TicketStatus, TicketTransitionOption } from '@stubbi/shared';
 import { Button } from '../../../components/Button/Button.tsx';
@@ -34,6 +35,8 @@ export function StatusChangeDialog({
 }: StatusChangeDialogProps) {
   const fetcher = useFetcher<typeof ticketAction>();
   const result = fetcher.data;
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstError(formRef, result?.fieldErrors);
   const saving = fetcher.state !== 'idle';
   const label = transitionLabel(from, transition);
 
@@ -46,7 +49,7 @@ export function StatusChangeDialog({
 
   return (
     <Dialog open onClose={onClose} title={label}>
-      <fetcher.Form method="post" noValidate>
+      <fetcher.Form method="post" ref={formRef} noValidate>
         {/* Hidden fields tell the action what to do, and what this change requires. */}
         <input type="hidden" name="intent" value="status" />
         <input type="hidden" name="status" value={transition.to} />

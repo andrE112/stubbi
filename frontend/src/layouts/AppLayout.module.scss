@@ -110,6 +110,12 @@
     padding: var(--space-6);
   }
 
+  // The skip link puts the focus on <main> itself. It is not a control, so no focus ring
+  // around the whole page: the next Tab goes on to the first link or button in it.
+  &:focus {
+    outline: none;
+  }
+
   // Each page limits its own width (a form narrower than a table); `margin-inline: auto`
   // puts whatever width it has in the middle of the window. Text inside stays left-aligned.
   > * {

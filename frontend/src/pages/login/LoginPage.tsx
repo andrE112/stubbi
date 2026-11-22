@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Form, redirect, useActionData, useNavigation } from 'react-router';
 import type { ActionFunctionArgs } from 'react-router';
 import { loginCodeRequestSchema, loginRequestSchema } from '@stubbi/shared';
@@ -7,6 +7,7 @@ import { ApiRequestError } from '../../api/client.ts';
 import { toFieldErrors, zodIssuesToDetails } from '../../api/formErrors.ts';
 import type { FieldErrors } from '../../api/formErrors.ts';
 import { firstPageFor, redirectIfAuthenticated, safeRedirectTarget } from '../../auth/guards.ts';
+import { useFocusFirstError } from '../../forms/useFocusFirstError.ts';
 import { Button } from '../../components/Button/Button.tsx';
 import { FormError } from '../../components/FormError/FormError.tsx';
 import { PasswordField } from '../../components/PasswordField/PasswordField.tsx';
@@ -107,6 +108,9 @@ export function LoginPage() {
   const actionData = useActionData<typeof loginAction>();
   const navigation = useNavigation();
   const submitting = navigation.state === 'submitting';
+  // Hooks must run before the early return below, on every render.
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstError(formRef, actionData?.fieldErrors);
 
   if (actionData?.step === 'code') {
     return <CodeStep actionData={actionData} submitting={submitting} />;
@@ -116,7 +120,7 @@ export function LoginPage() {
     <div className={styles.page}>
       <h1>Log in</h1>
 
-      <Form method="post" className={styles.form} noValidate>
+      <Form method="post" ref={formRef} className={styles.form} noValidate>
         {actionData?.generalError && <FormError>{actionData.generalError}</FormError>}
 
         <TextField
@@ -155,6 +159,8 @@ function CodeStep({
   submitting: boolean;
 }) {
   const [useRecoveryCode, setUseRecoveryCode] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstError(formRef, actionData.fieldErrors);
 
   return (
     <div className={styles.page}>
@@ -165,7 +171,7 @@ function CodeStep({
           : 'Open the authenticator app on your phone and type the 6-digit code it shows for Stubbi.'}
       </p>
 
-      <Form method="post" className={styles.form} noValidate>
+      <Form method="post" ref={formRef} className={styles.form} noValidate>
         <input type="hidden" name="intent" value="code" />
         {actionData.generalError && <FormError>{actionData.generalError}</FormError>}
 

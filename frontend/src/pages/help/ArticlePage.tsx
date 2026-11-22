@@ -83,7 +83,7 @@ export function ArticlePage() {
       )}
 
       <div className={styles.body}>
-        <Markdown text={article.body} />
+        <Markdown text={article.body} isArticle />
       </div>
 
       {deleting && <DeleteArticleDialog article={article} onClose={() => setDeleting(false)} />}

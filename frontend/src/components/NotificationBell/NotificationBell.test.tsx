@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import type { Notification, NotificationList } from '@stubbi/shared';
@@ -161,5 +162,37 @@ describe('NotificationBell', () => {
     renderBell(null);
     fireEvent.click(bell());
     expect(screen.getByText('Your notifications could not be loaded.')).toBeTruthy();
+  });
+  it('announces a new notification politely, from a live region that is always there', () => {
+    // A stand-in for the layout: the unread count changes as live updates arrive.
+    function Host() {
+      const [unread, setUnread] = useState(1);
+      return (
+        <>
+          <button type="button" onClick={() => setUnread((count) => count + 1)}>
+            One more
+          </button>
+          <button type="button" onClick={() => setUnread(0)}>
+            All read
+          </button>
+          <NotificationBell notifications={{ ...two, unreadCount: unread }} />
+        </>
+      );
+    }
+    const router = createMemoryRouter([{ path: '/', element: <Host /> }]);
+    render(<RouterProvider router={router} />);
+
+    // Present, but quiet, from the start: nothing new has arrived yet.
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'One more' }));
+    expect(status.textContent).toBe('New notification. You have 2 unread notifications.');
+
+    // Reading them empties it, so the next one is announced again.
+    fireEvent.click(screen.getByRole('button', { name: 'All read' }));
+    expect(status.textContent).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'One more' }));
+    expect(status.textContent).toBe('New notification. You have 1 unread notification.');
   });
 });
