@@ -91,27 +91,22 @@ const skipInTest = () => config.nodeEnv === 'test' && process.env.ENABLE_RATE_LI
 
 // Only failed attempts count (skipSuccessfulRequests: an answer below 400): people who
 // log in correctly never lock anybody out.
-const loginIpLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: config.loginRateLimit,
-  standardHeaders: true,
-  legacyHeaders: false,
-  skipSuccessfulRequests: true,
-  skip: skipInTest,
-  handler: tooManyRequests,
-});
+function failedLoginsPerIp() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: config.loginRateLimit,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skipSuccessfulRequests: true,
+    skip: skipInTest,
+    handler: tooManyRequests,
+  });
+}
 
+const loginIpLimiter = failedLoginsPerIp();
 // The code step of two-factor login (ADR-010) has a counter of its own, so a login that
 // needs both steps doesn't use up two attempts of the password step's limit.
-const loginCodeIpLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: config.loginRateLimit,
-  standardHeaders: true,
-  legacyHeaders: false,
-  skipSuccessfulRequests: true,
-  skip: skipInTest,
-  handler: tooManyRequests,
-});
+const loginCodeIpLimiter = failedLoginsPerIp();
 
 const loginEmailLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
