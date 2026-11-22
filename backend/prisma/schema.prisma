@@ -255,6 +255,8 @@ model Comment {
   attachments Attachment[]
 
   @@index([ticketId, createdAt])
+  // The profile statistics count what a person wrote, split into replies and internal notes.
+  @@index([authorId, isInternal])
 }
 
 /// One entry in a ticket's history. Written in the same transaction as the change it
@@ -275,6 +277,8 @@ model TicketEvent {
   createdAt DateTime        @default(now())
 
   @@index([ticketId, createdAt])
+  // The requester's profile statistics count the reopenings they did themselves.
+  @@index([actorId])
 }
 
 /// A file uploaded to a ticket, either with a comment or to the ticket itself (F-13).

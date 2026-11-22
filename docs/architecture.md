@@ -224,7 +224,7 @@ flowchart TB
     auth & users & categories & groups & stats & tickets & attachments & sla & notifications & reports & articles --> prisma
 ```
 
-Comments and uploads live in the `tickets` module, because every rule about them depends on the ticket (who may see it, its status); `lib/uploads.ts` holds the file handling they share. Only the download has its own `attachments` module. `stats` (profile statistics, F-22) only reads: it counts tickets, history entries and comments with plain queries and sums them up in TypeScript; when a ticket is resolved or closed, the tickets service records who was on it then in `TicketOutcomeMember`, which `stats` reads (the dotted arrow means "reads the data of", not a call). `groups` holds the group rules (`groups.policy.ts`, pure functions like the ticket rules); the tickets module reads a ticket's groups and their members straight from the database, and `users` calls `groups` to write the audit entries when someone whose role becomes Requester leaves their groups. Solid arrows are service calls. The dotted "events" arrow is the **event bus** (`lib/events.ts`), built on Node's own `EventEmitter`: `tickets` announces `ticket.created`, `ticket.assigned`, `ticket.commented` and `ticket.statusChanged` (and `ticket.changed` for anything at all, for the live stream), `notifications` reacts. That way `tickets` doesn't need to know that notifications exist.
+Comments and uploads live in the `tickets` module, because every rule about them depends on the ticket (who may see it, its status); `lib/uploads.ts` holds the file handling they share. Only the download has its own `attachments` module. `stats` (profile statistics, F-22) only reads: it counts tickets, history entries and comments with plain queries and sums them up in TypeScript (the tickets a person was on are passed to the queries as conditions, never as long lists of IDs, see *Performance*); when a ticket is resolved or closed, the tickets service records who was on it then in `TicketOutcomeMember`, which `stats` reads (the dotted arrow means "reads the data of", not a call). `groups` holds the group rules (`groups.policy.ts`, pure functions like the ticket rules); the tickets module reads a ticket's groups and their members straight from the database, and `users` calls `groups` to write the audit entries when someone whose role becomes Requester leaves their groups. Solid arrows are service calls. The dotted "events" arrow is the **event bus** (`lib/events.ts`), built on Node's own `EventEmitter`: `tickets` announces `ticket.created`, `ticket.assigned`, `ticket.commented` and `ticket.statusChanged` (and `ticket.changed` for anything at all, for the live stream), `notifications` reacts. That way `tickets` doesn't need to know that notifications exist.
 
 **How a notification comes about** (F-14, F-15):
 
@@ -327,8 +327,29 @@ flowchart LR
 ```
 
 - **The search finds IDs, Prisma does the rest.** The raw SQL (`prisma.$queryRaw`, which sends the typed words as a parameter, never as part of the SQL) only returns matching IDs and their rank. The usual Prisma queries then apply who may see what and the other filters, so the permission rules stay in one place.
-- **A ticket matches as a whole.** The words may be spread over the title, the description and several comments. `ticket-search.ts` first takes the tickets where any word appears (fast, through the indexes), then joins each one's text and visible comments into one document and keeps those with every word. Internal notes join the document only for Support and Admin. A requester's search only looks at their own tickets, and at most the 1,000 best matches come back, so the work and the list of IDs handed to Prisma stay small. The ticket's own text gets weight A and comments weight C, so `ts_rank` puts tickets that are *about* the words first. Searching for a part of the title (`ILIKE`) and for a number still work as before, combined with OR.
+- **A ticket matches as a whole.** The words may be spread over the title, the description and several comments. `ticket-search.ts` first takes the tickets where any word appears (fast, through the indexes), then joins each one's text and its visible comments that contain at least one of the words into one document and keeps those with every word (a comment with none of the words can't change that). Internal notes join the document only for Support and Admin. The document step is a `MATERIALIZED` CTE, so PostgreSQL builds each document once instead of once for the check and again for the rank (see *Performance*). A requester's search only looks at their own tickets, and at most the 1,000 best matches come back, so the work and the list of IDs handed to Prisma stay small. The ticket's own text gets weight A and comments weight C, so `ts_rank` puts tickets that are *about* the words first. Searching for a part of the title (`ILIKE`) and for a number still work as before, combined with OR.
 - **Indexes Prisma can't describe.** The GIN indexes are on expressions (`to_tsvector('english', "title" || ' ' || "description")`), which `schema.prisma` can't express, so they are written by hand in the migration. Prisma's migration check leaves expression indexes alone (tested: a new migration doesn't try to drop them). The queries repeat the exact expression and the literal `'english'`, otherwise PostgreSQL wouldn't use the index.
+
+### Performance (Step 10)
+
+The requirement is ticket list and detail responses under 500 ms with 10,000 tickets on the demo laptop, and every list paginated (docs/vision-and-features.md §10). It was measured with generated data: 10,000 tickets over two years, 342 users, 6 groups, 73,000 comments, 67,000 history entries, 109,000 notifications and 200 articles. Each endpoint was called 20 times after a warm-up, as a requester with 250 tickets, a Support user on about 2,400 tickets and an admin. The scripts (data generator and measurement) are kept outside the repository, in the author's local `.claude/perf/` folder.
+
+| Endpoint (median, ms) | Before | After |
+|---|---|---|
+| Ticket list: default, every filter, tab and sort by a column, page 500, detail with 150 comments | 4–12 | 4–12 |
+| Search as Support ("printer", two words, a frequent word) | 205–343 | 40–101 |
+| Sort by the Assignees column | 114–145 | 76–93 |
+| Profile statistics of a busy Support user | 273 | 57 |
+| Reports: summary for 1 year / 2 years | 214 / 267 | 109 / 140 |
+| CSV export of 1 year (1.5 MB) | 291 | 175 |
+
+Every list endpoint takes `page` and `pageSize` with at most 100 per page (`shared/src/pagination.ts`); a bigger `pageSize` is refused with 400. The ticket search returns at most 1,000 matches. Short lists of choices (groups, categories, the people for a dropdown) are not paginated. A ticket list request makes 10 queries (Prisma loads each included relation with its own query), a ticket detail 19, however many tickets there are: no "N+1" queries.
+
+What made the difference:
+
+- **No long lists of IDs in a query.** A query such as `WHERE "id" IN ($1, …, $2000)`, which Prisma writes for `{ id: { in: ids } }` and for loading a relation of many rows (`include`/`select` of a relation), grows with the data. In the development setup every query message of 16 KB or more also waited about 44 ms (measured with plain `pg`, independent of the SQL: most likely Docker Desktop's port forwarding on Windows). The statistics, the reports, the CSV export and the Assignees sort now pass *conditions* instead: Prisma turns `{ ticket: { createdAt: range } }` or `{ outcomeMembers: { some: { userId } } }` into a small sub-query, and the rows of related tables are read with flat queries and matched up by ticket ID in TypeScript. One `OR` of such conditions on comments made PostgreSQL choose a slow plan, so `firstReplyTimes()` runs one query per condition.
+- **The search builds each document once**, and only from the matching comments (see *Full-text search*). Turning text into word stems is what costs the time.
+- **Indexes** on `Comment(authorId, isInternal)` (what a person wrote) and `TicketEvent(actorId)` (a requester's reopenings). The other list filters and sorts already had theirs; at 10,000 tickets sorting by title, category or requester reads the whole table in under 10 ms, which needs no index.
 
 ### File uploads (Step 6)
 
@@ -754,6 +775,7 @@ Tables are added step by step, so each migration stays small:
 | 7 | `Notification`, and the user column `emailNotifications` |
 | 8 | No new tables: indexes on `Ticket.resolvedAt` and `Ticket.closedAt` for the reports |
 | 9 | `SlaTarget`, and the ticket columns `responseDueAt`, `resolutionDueAt`, `firstRespondedAt`; `Article`, and the full-text search indexes on tickets, comments and articles (see *Full-text search*); the ticket columns `rating` (with a database check for 1 to 5), `ratingComment`, `ratedAt` and the history type `RATED`; the category column `teamId` (team queues); the user columns `totpSecret`, `totpEnabledAt`, `totpLastStep` and the tables `RecoveryCode` and `LoginChallenge` (two-factor login) |
+| 10 | No new tables: indexes on `Comment(authorId, isInternal)` and `TicketEvent(actorId)` for the profile statistics (see *Performance*) |
 
 ## 8. Authentication & authorization
 

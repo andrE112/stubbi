@@ -366,6 +366,18 @@ describe('searching tickets', () => {
     expect(ticketTitles(ritas.body)).toEqual([]);
   });
 
+  it('needs every word, also when they are spread over several comments', async () => {
+    // The ticket's title has the tag, a public reply "button", an internal note "motherboard":
+    // all three words appear only for Support, who may read the note.
+    const sams = await call(sam, 'GET', `/api/tickets?q=${word} button motherboard`);
+    expect(ticketTitles(sams.body)).toEqual([`Laptop ${word} will not start`]);
+    const ritas = await call(rita, 'GET', `/api/tickets?q=${word} button motherboard`);
+    expect(ticketTitles(ritas.body)).toEqual([]);
+    // A word in none of them: no match, even though the others are there.
+    const missing = await call(sam, 'GET', `/api/tickets?q=${word} button keyboard`);
+    expect(ticketTitles(missing.body)).toEqual([]);
+  });
+
   it("never finds another requester's ticket", async () => {
     const ritas = await call(rita, 'GET', `/api/tickets?q=${word}`);
     expect(ticketTitles(ritas.body)).toEqual([`Laptop ${word} will not start`]);

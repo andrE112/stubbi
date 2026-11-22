@@ -413,6 +413,43 @@ describe('the assignee filter counts group members', () => {
 
 // ---------------------------------------------------------------------------
 
+describe('sorting by the Assignees column', () => {
+  it('sorts by the first person, else the first group assigned; unassigned tickets last', async () => {
+    const tag = uniqueTag();
+    // Created in this order, so "Zulu" has the smaller id of the two.
+    const zulu = await createTestGroup({ name: `Zulu ${tag}` });
+    const mike = await createTestGroup({ name: `Mike ${tag}` });
+    const alpha = await createTestGroup({ name: `Alpha ${tag}` });
+
+    // A person and a group: the person's name is shown first ("Sue Support").
+    const withPerson = await createTicket(`Sort ${tag} person`);
+    expectTicket(await setAssignees(support, withPerson.id, [otherSupport.id], [alpha.id]));
+    // Only a group: its name ("Alpha …").
+    const alphaOnly = await createTicket(`Sort ${tag} alpha`);
+    expectTicket(await setAssignees(support, alphaOnly.id, [], [alpha.id]));
+    // Two groups in one request: the first assigned is the smaller id, "Zulu …", although
+    // "Mike …" comes first by name.
+    const twoGroups = await createTicket(`Sort ${tag} two groups`);
+    expectTicket(await setAssignees(support, twoGroups.id, [], [mike.id, zulu.id]));
+    // Nobody.
+    const nobody = await createTicket(`Sort ${tag} nobody`);
+
+    const ids = async (order: string) => {
+      const response = await call(
+        support,
+        'GET',
+        `/api/tickets?q=${tag}&sort=assignees&order=${order}`,
+      );
+      expect(response.status).toBe(200);
+      return pageSchema(ticketListItemSchema)
+        .parse(response.body)
+        .items.map((item) => item.id);
+    };
+    expect(await ids('asc')).toEqual([alphaOnly.id, withPerson.id, twoGroups.id, nobody.id]);
+    expect(await ids('desc')).toEqual([twoGroups.id, withPerson.id, alphaOnly.id, nobody.id]);
+  });
+});
+
 describe('history entries from before groups', () => {
   it('still come out with empty group lists', async () => {
     const ticket = await createTicket();

@@ -431,9 +431,13 @@ const nameCollator = new Intl.Collator('en', { sensitivity: 'base', numeric: tru
  * assigned, or else the first group), with unassigned tickets at the end in both directions.
  *
  * The database can't sort by "the first of several related rows", so this one sort happens
- * here: every matching ticket is read with just that first name, the list is sorted, and only
- * the requested page is then loaded in full. That is fine for the few thousand tickets of a
- * help desk; a much bigger one would do this sort in an SQL query instead.
+ * here: the first name of every matching ticket is read, the list is sorted, and only the
+ * requested page is then loaded in full. That is fine for the ~10,000 tickets of a help desk
+ * (Step 10); a much bigger one would do this sort in an SQL query instead.
+ *
+ * Three flat queries with the same condition instead of one ticket query with its people and
+ * groups inside: for those, Prisma would send every ticket id along (thousands), which is
+ * slow (docs/architecture.md "Performance").
  */
 async function listByAssignees(
   where: Prisma.TicketWhereInput,
@@ -443,27 +447,35 @@ async function listByAssignees(
   actor: Actor,
   now: Date,
 ): Promise<Page<TicketListItem>> {
-  const rows = await prisma.ticket.findMany({
-    where,
-    select: {
-      id: true,
-      assignees: {
-        orderBy: assigneesInclude.orderBy,
-        take: 1,
-        select: { user: { select: { fullName: true } } },
-      },
-      groups: {
-        orderBy: groupsInclude.orderBy,
-        take: 1,
-        select: { group: { select: { name: true } } },
-      },
-    },
-  });
+  const [tickets, people, groups] = await Promise.all([
+    prisma.ticket.findMany({ where, select: { id: true } }),
+    prisma.ticketAssignee.findMany({
+      where: { ticket: where },
+      orderBy: assigneesInclude.orderBy,
+      select: { ticketId: true, user: { select: { fullName: true } } },
+    }),
+    prisma.ticketGroup.findMany({
+      where: { ticket: where },
+      orderBy: groupsInclude.orderBy,
+      select: { ticketId: true, group: { select: { name: true } } },
+    }),
+  ]);
 
-  const firstName = (row: (typeof rows)[number]) =>
-    row.assignees[0]?.user.fullName ?? row.groups[0]?.group.name ?? null;
+  // The first name in each ticket's Assignees column: the first person assigned, or else
+  // the first group. The rows come in assignment order, so the first one seen wins.
+  const firstPerson = new Map<number, string>();
+  for (const row of people) {
+    if (!firstPerson.has(row.ticketId)) firstPerson.set(row.ticketId, row.user.fullName);
+  }
+  const firstGroup = new Map<number, string>();
+  for (const row of groups) {
+    if (!firstGroup.has(row.ticketId)) firstGroup.set(row.ticketId, row.group.name);
+  }
+  const firstName = (id: number) => firstPerson.get(id) ?? firstGroup.get(id) ?? null;
+
   const direction = order === 'asc' ? 1 : -1;
-  rows.sort((a, b) => {
+  const ids = tickets.map((ticket) => ticket.id);
+  ids.sort((a, b) => {
     const x = firstName(a);
     const y = firstName(b);
     // Unassigned tickets go last whichever the direction.
@@ -471,16 +483,10 @@ async function listByAssignees(
     if (y === null && x !== null) return -1;
     // Equal names (or both unassigned): the ticket number decides, in the same direction.
     const byName = x !== null && y !== null ? nameCollator.compare(x, y) : 0;
-    return (byName || a.id - b.id) * direction;
+    return (byName || a - b) * direction;
   });
 
-  return loadPage(
-    rows.map((row) => row.id),
-    page,
-    pageSize,
-    actor,
-    now,
-  );
+  return loadPage(ids, page, pageSize, actor, now);
 }
 
 /**
