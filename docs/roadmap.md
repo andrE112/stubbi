@@ -323,7 +323,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [ ] Close gaps in test coverage
 - [ ] Full `/security-review` pass, OWASP Top 10 checklist, `npm audit`
 - [x] Content-Security-Policy and security headers for the app in the demo (nginx, `docker/security-headers.conf`), checked with the whole end-to-end suite against the demo build: no violations (2026-11-20)
-- [ ] Accessibility pass: keyboard navigation, focus, contrast, labels (WCAG 2.1 AA target)
+- [x] Accessibility pass: keyboard navigation, focus, contrast, labels (WCAG 2.1 AA target). Reviewed against the code and fixed (2026-11-22): stronger field borders, a title per page, focus moves to the first field with an error, always-present live regions, and a few names and heading levels.
 - [ ] Performance: indexes for list filters, check query counts, 10,000-ticket test data meets the 500 ms target
 - [ ] Realistic demo data seed for the defence
 - [ ] `/simplify` pass on the most complex modules

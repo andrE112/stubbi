@@ -441,6 +441,12 @@ Rules:
 - **Component styles** go in a `*.module.scss` next to the component. Vite turns class names into unique ones, so styles never leak between components.
 - **Colours, spacing, font sizes and radii are CSS custom properties** (`var(--color-primary)`), defined in `_tokens.scss`. They work at runtime (they are what switches the theme, see *Dark mode* below) and show up in browser dev tools. SCSS variables are only for build-time values, such as breakpoints in media queries.
 - **Use the named colours** (`--color-text`, `--color-surface`, `--color-surface-subtle`, `--color-border`, …), not the grey scale `--color-neutral-*`: only the named ones change with the theme. The grey scale is for something meant to look the same in both themes (the picture viewer).
+- **Contrast (WCAG 2.1 AA), in both themes:** text at least 4.5:1 on whatever it sits on; the edges of form fields, focus rings and other marks that must be seen at least 3:1. Pick the token by its job:
+  - `--color-border` is a quiet line between parts of the page (cards, table rows). It is too faint for a field's edge.
+  - `--color-border-strong` is the edge of a text box, select, text area, file picker or the Markdown editor's box: 3.6:1 on white and 3.4:1 on the page background in the light theme, 5.2:1 and 5.8:1 in the dark one.
+  - `--color-text-muted` is the faintest colour for text, and also for placeholder text (`::placeholder` in `global.scss`; browsers' own grey is too light). Don't dim text further with `opacity`.
+  - Inside the picture viewer, which is dark in both themes, the focus ring is white (the viewer sets `--color-primary` to `--color-neutral-0` for itself).
+  - A new colour pair is checked by computing its ratio, not by eye.
 - **Use the Sass module system:** `@use` and `@forward`, never `@import`. `@import` is deprecated and will be removed from Sass.
 - **Keep nesting to at most three levels**, so selectors stay readable.
 - **No inline styles** in components, except for values computed at runtime (e.g. a chart bar's width).
@@ -515,6 +521,23 @@ flowchart LR
    - **sorted on the page** (short lists the API sends whole): `sortRows(rows, sort, { name: (row) => row.name, … })`, and `shouldRevalidate: skipReloadOnSort` on the route, so a new sort doesn't load the list again.
 
 Sorted by the API today: tickets and users. Sorted on the page: categories. The ticket list's *Assignees* column is the one sort the database can't do (it sorts by the first of several related names), so the tickets service sorts the matching ids itself and then loads only the requested page (`listByAssignees`).
+
+### Accessibility
+
+The target is WCAG 2.1 AA ([vision §10](vision-and-features.md#10-non-functional-requirements)), in both themes and from 360 px wide. Contrast rules are under *Styling* above. A few patterns are shared, so new pages get them by following them:
+
+| Pattern | Where | Rule |
+|---|---|---|
+| Page title | `handle: { title }` on each route in `router.tsx`; `usePageTitle()` in `AppLayout.tsx` | Every page has its own browser-tab title, "Tickets · Stubbi". A new route gets a `handle.title` |
+| Skip link | `AppLayout.tsx` | *Skip to main content* is the first stop for Tab; `<main tabIndex={-1}>` takes the focus |
+| Labelled fields with errors | `TextField`, `Select`, `TextArea`, `PasswordField`, `FileInput`, `MarkdownEditor` | A `<label>` for every field. An error sets `aria-invalid` and is linked with `aria-describedby`. A form-wide error is a `FormError` (`role="alert"`) |
+| Focus on the first error | `forms/useFocusFirstError.ts` | A form whose action can return `fieldErrors` calls `useFocusFirstError(formRef, result?.fieldErrors)`. After a send with errors, the focus moves to the first field with `aria-invalid="true"` |
+| Live regions | `NotificationBell` (new notifications), `LineChart` (the picked step), the SLA page ("saved"), `ArticleSuggestions` | A `role="status"` element is **always on the page**, empty while there is nothing to say. Screen readers often miss a region that appears together with its text |
+| Icon-only buttons | Header, Markdown toolbar, picture viewer | `aria-label`, and an icon marked `aria-hidden`. When a button has visible text, its name starts with that text (*Take it: #12 …*), so voice control works |
+| Toggle buttons | Markdown editor's *Write* / *Preview* | Buttons with `aria-pressed`, not ARIA tabs (which would also need arrow keys and tab panels) |
+| Headings | Pages: one `<h1>`, then `<h2>` sections. Markdown | Headings written in a comment become `<h4>`–`<h6>`. In a help article (`<Markdown isArticle>`) they start at `<h2>` |
+| Charts | `BarList`, `ColumnChart`, `LineChart` | Every number is also text: printed, or in *Show as a table* |
+| Wide content | `Table` | Scrolls sideways inside its own focusable region; the page itself never does at 360 px |
 
 ## 7. Domain model
 
