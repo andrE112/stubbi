@@ -89,11 +89,26 @@ function tooManyRequests(_req: Request, res: Response) {
 // `skip` is evaluated per request, so switching the variable takes effect immediately.
 const skipInTest = () => config.nodeEnv === 'test' && process.env.ENABLE_RATE_LIMIT !== 'true';
 
+// Only failed attempts count (skipSuccessfulRequests: an answer below 400): people who
+// log in correctly never lock anybody out.
 const loginIpLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: config.loginRateLimit,
   standardHeaders: true,
   legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  skip: skipInTest,
+  handler: tooManyRequests,
+});
+
+// The code step of two-factor login (ADR-010) has a counter of its own, so a login that
+// needs both steps doesn't use up two attempts of the password step's limit.
+const loginCodeIpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: config.loginRateLimit,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
   skip: skipInTest,
   handler: tooManyRequests,
 });
@@ -103,6 +118,7 @@ const loginEmailLimiter = rateLimit({
   limit: config.loginRateLimit,
   standardHeaders: true,
   legacyHeaders: false,
+  skipSuccessfulRequests: true,
   skip: skipInTest,
   // Body parsing (express.json()) already ran by the time this route middleware
   // executes, but the body hasn't been validated yet, so fall back to a constant
@@ -138,7 +154,7 @@ authRouter.post(
 
 authRouter.post(
   '/auth/login/code',
-  loginIpLimiter,
+  loginCodeIpLimiter,
   validate(loginCodeRequestSchema),
   async (req, res) => {
     const { code } = req.body as LoginCodeRequest;
