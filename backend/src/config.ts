@@ -14,6 +14,15 @@ const envSchema = z.object({
   JWT_SECRET: z
     .string({ error: 'JWT_SECRET is required.' })
     .min(32, 'JWT_SECRET must be at least 32 characters long.'),
+  // Encrypts the two-factor secrets in the database (ADR-010): 32 random bytes written as
+  // 64 hexadecimal characters. Losing or changing it makes every stored secret unreadable,
+  // so it belongs in the same backup as the database.
+  TOTP_ENCRYPTION_KEY: z
+    .string({ error: 'TOTP_ENCRYPTION_KEY is required.' })
+    .regex(
+      /^[0-9a-fA-F]{64}$/,
+      'TOTP_ENCRYPTION_KEY must be 64 hexadecimal characters (32 bytes).',
+    ),
   // The address the browser uses. Requests to /api/auth must come from it (CSRF check).
   // In development that is the Vite dev server, in the demo the nginx container.
   APP_ORIGIN: z
@@ -56,6 +65,7 @@ function loadConfig() {
     port: result.data.PORT,
     databaseUrl: result.data.DATABASE_URL,
     jwtSecret: result.data.JWT_SECRET,
+    totpEncryptionKey: result.data.TOTP_ENCRYPTION_KEY,
     appOrigin: result.data.APP_ORIGIN,
     loginRateLimit: result.data.LOGIN_RATE_LIMIT,
     accessTokenMinutes: result.data.ACCESS_TOKEN_MINUTES,

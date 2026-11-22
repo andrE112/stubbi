@@ -77,6 +77,11 @@ export function listUserOptions(roles: Role[]): Promise<UserOption[]> {
   return apiFetch(`/users/options?${params.toString()}`, userOptionSchema.array());
 }
 
+/** DELETE /api/users/:id/two-factor: switches someone's two-factor login off (lost phone). */
+export function resetUserTwoFactor(id: number): Promise<User> {
+  return apiFetch(`/users/${id}/two-factor`, userSchema, { method: 'DELETE' });
+}
+
 /** POST /api/users/:id/password-reset. Sets a new temporary password, shown only once. */
 export function resetUserPassword(id: number): Promise<TemporaryPasswordResponse> {
   return apiFetch(`/users/${id}/password-reset`, temporaryPasswordResponseSchema, {

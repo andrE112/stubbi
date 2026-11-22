@@ -26,6 +26,8 @@ const supportUser: PublicUser = {
   fullName: 'Sam Support',
   role: 'SUPPORT',
   mustChangePassword: false,
+  twoFactorEnabled: true,
+  mustSetUpTwoFactor: false,
 };
 
 const sam = { id: 3, fullName: 'Sam Support' };

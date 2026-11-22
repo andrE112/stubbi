@@ -23,7 +23,7 @@ test('a reply reaches the requester in the bell and by email', async ({ page, re
   const title = `E2E ticket ${Date.now()} monitor stays black`;
 
   // 1. The requester opens a ticket; nobody has told them anything yet.
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
   const bell = page.getByRole('button', { name: /^Notifications/ });
   await expect(bell).toHaveAccessibleName('Notifications');
   await page.getByRole('link', { name: 'New ticket' }).click();
@@ -37,7 +37,7 @@ test('a reply reaches the requester in the bell and by email', async ({ page, re
   await logOut(page);
 
   // 2. Support was told about the new ticket, starts work and replies.
-  await logIn(page, support.email, support.password);
+  await logIn(page, support);
   await bell.click();
   const panel = page.getByRole('region', { name: 'Notifications' });
   await panel.getByRole('link', { name: `Nora Notified created #${ticketId} ${title}` }).click();
@@ -49,7 +49,7 @@ test('a reply reaches the requester in the bell and by email', async ({ page, re
   await logOut(page);
 
   // 3. The requester's bell counts both news; opening one marks it as read.
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
   await expect(bell).toHaveAccessibleName('Notifications, 2 unread');
   await bell.click();
   await expect(panel.getByRole('listitem')).toContainText([
@@ -88,7 +88,7 @@ test('a reply appears live, without reloading the page', async ({ page, browser,
   const reply = 'Please try the other USB port.';
 
   // The requester opens a ticket and stays on its page.
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
   await page.getByRole('link', { name: 'New ticket' }).click();
   await page.getByLabel('Title').fill(title);
   await page.getByLabel('Description').fill('Since this morning.');
@@ -102,7 +102,7 @@ test('a reply appears live, without reloading the page', async ({ page, browser,
   // Support works on it in a second browser window (a separate "context": its own login).
   const supportContext = await browser.newContext();
   const supportPage = await supportContext.newPage();
-  await logIn(supportPage, support.email, support.password);
+  await logIn(supportPage, support);
   await supportPage.goto(ticketUrl);
   await changeStatus(supportPage, 'Start work');
   await supportPage.getByLabel('Comment', { exact: true }).fill(reply);
@@ -130,7 +130,7 @@ test('no emails for someone who switched them off', async ({ page, request }) =>
   const title = `E2E ticket ${Date.now()} keyboard types twice`;
 
   // The requester switches emails off on the profile page, then opens a ticket.
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
   await page.getByRole('link', { name: 'Profile' }).click();
   const emailSwitch = page.getByLabel('Email me when something happens on my tickets');
   await expect(emailSwitch).toBeChecked();

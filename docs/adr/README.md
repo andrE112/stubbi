@@ -38,4 +38,4 @@ Each ADR is one decision per file, named `NNN-short-title.md`.
 | [007](007-roles-and-authorization.md) | Three roles, admin-created accounts, authorization in the API | Accepted |
 | [008](008-docker-deployment.md) | Docker Compose for development and the laptop demo | Accepted |
 | [009](009-live-updates.md) | Live updates over Server-Sent Events, read with `fetch` and the access token | Accepted |
-| [010](010-two-factor-login.md) | Two-factor login with authenticator-app codes (TOTP): required for Support and Admin, optional for requesters | Proposed |
+| [010](010-two-factor-login.md) | Two-factor login with authenticator-app codes (TOTP): required for Support and Admin, optional for requesters | Accepted |

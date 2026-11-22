@@ -21,6 +21,8 @@ const testUser: PublicUser = {
   fullName: 'A User',
   role: 'REQUESTER',
   mustChangePassword: true,
+  twoFactorEnabled: false,
+  mustSetUpTwoFactor: false,
 };
 
 // One fetch stub handles every /api/auth/* call this page's tests can make:

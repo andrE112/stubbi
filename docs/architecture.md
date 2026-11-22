@@ -60,6 +60,7 @@ Every package in the project must appear here with its reason ([ADR-002](adr/002
 | frontend | `react`, `react-dom` | UI library chosen by the author | 2 |
 | frontend | `react-router` | URL routing, plus loaders/actions that load data and handle form submissions | 2 |
 | frontend | `react-markdown`, `remark-gfm` | Shows comments and descriptions written in Markdown as formatted text. Chosen by the author over marked + DOMPurify, markdown-it and markdown-to-jsx (2026-11-04): it builds React elements and never inserts raw HTML, so user text can't run as code. remark-gfm adds task lists. Together about 95 small packages from the unified/remark project | 6 |
+| frontend | `qrcode-generator` | Draws the QR code an authenticator app scans when two-factor login is set up ([ADR-010](adr/010-two-factor-login.md)). Only the module grid comes from it; `QrCode.tsx` draws it as one SVG path, so no HTML from a package reaches the page. MIT, no dependencies of its own, no install scripts, about 9 million downloads a week | 9 |
 | frontend | `fflate` | Packs a ticket's or comment's files into one ZIP for *Download all*, in the browser, so the server needs no new endpoint. Chosen by the author over a server-side ZIP (`archiver`, about 40 packages) and separate downloads (2026-11-05). No dependencies of its own, no install scripts, MIT, widely used | 6 |
 | shared, backend | `zod` | Validation schemas and types used by both frontend and backend; the backend also validates its configuration | 2 |
 | backend | `express` | HTTP server framework | 2 |
@@ -177,7 +178,7 @@ stubbi/
 └── docs/
 ```
 
-The tree shows the target layout; folders for later features appear in the step that builds them. **Step 9** adds team queues to the existing modules: `categories` keeps each category's team, `tickets` routes a new ticket to it, filters the queue (`inQueueOf()`) and has `takeTicket()` (with `canTake()` in `tickets.policy.ts`), and `groups` counts each group's queue; the frontend adds the queue view with `TakeButton` and the list's own action `ticketsAction.ts`, `TakeTicketButton` on the ticket page, and `TeamSelect` and `EditCategoryDialog` on the categories page. It adds the satisfaction rating to the `tickets` module (`rateTicket()`, and `canRate()` in `tickets.policy.ts`) with `summarizeRatings()` in `shared/src/tickets.ts` for the reports and statistics; the frontend adds the `Stars` component and `TicketRating` on the ticket page. It also adds the `articles` module (`articles.service.ts`: who reads, writes and deletes which article, and the article search) and `lib/fulltext.ts` (turns typed words into a PostgreSQL search query); the `tickets` module adds `ticket-search.ts` (the full-text part of the ticket search); `shared/` adds `articles.ts` (the schemas and `summarize()`); the frontend adds `api/articles.ts`, `articles/` (`useArticleSearch`, a search that waits for a pause in typing, and `ArticleLinkPicker`, the article search in the comment editor), `ArticleSuggestions` on the New ticket form and the Help pages `pages/help/` (list and search, article, editor). It adds the `sla` module (`sla.service.ts`: the targets, `targetFor()` for the tickets service and `overdueWhere()`, the overdue rule as a database condition); `shared/` adds `sla.ts` (the schemas, `dueDates()` and `slaState()`, the overdue rule as a pure function both sides use); the frontend adds `api/sla.ts`, `tickets/sla.ts` (the words for a deadline's state), the `OverdueBadge` component, `SlaDeadlines` on the ticket page and the admin page `pages/admin/sla/`. **Step 8** adds the `reports` module (`reports.service.ts` with the overview, the report for a range of days and the CSV export; admins only) and `lib/csv.ts` (CSV writing with safe cells); `shared/` adds `reports.ts` and `labels.ts` (the words for statuses, priorities and close reasons, used by the screens and by the export); the frontend adds `api/reports.ts`, the components `BarList` and `LineChart`, the dashboard on the home page (`pages/home/`, with `TicketShortList`) and the Reports page (`pages/admin/reports/`). **Step 7** adds the `notifications` module (`notifications.events.ts` decides who is told and writes the notifications and emails; `notifications.service.ts` and `notifications.routes.ts` serve a person's own list and email switch; `notifications.stream.ts` keeps the open live streams and writes the events on them), `lib/events.ts` (the event bus) and `lib/mailer.ts` (nodemailer); `shared/` adds `notifications.ts` and `mentionTargets()` in `mentions.ts`; the frontend adds `api/notifications.ts`, `api/liveUpdates.ts` (reads the live stream and reconnects) with the hook `layouts/useLiveUpdates.ts` (reloads the page's data on an event), the components `NotificationBell` (the bell with its panel) and `NotificationList` (notifications as links, used by the bell and the page), the notifications page and the email switch on the profile. **After Step 6** the backend contains the `health`, `auth`, `users`, `categories`, `groups`, `stats`, `tickets` and `attachments` modules (`tickets` holds the lifecycle table `ticket-status.ts`, the permission rules `tickets.policy.ts`, both pure functions, and the comments, internal notes and uploads; `attachments` serves downloads), `lib/` (errors, logger, password, tokens, audit, params, prisma-errors, search, uploads) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). `shared/` adds the ticket and comment schemas, `attachments.ts` (file limits and the type allow-list) and `ids.ts` (the 32-bit ID limit and the repeated-query-parameter helper). The frontend contains `api/` (client, auth, health, users, categories, tickets, attachments, groups), `auth/` (context and route guards), `tickets/` (labels, date and file-size formatting, file checks, participants, the @-mention suggestions with groups, `@all` and the roles, pictures placed in a text), the components `AppIcon` (the ticket-stub icon in the header, an inline SVG in the theme's colours), `ThemeSwitch` (the sun/moon button), `UserName` (a person's name, a link to their profile for admins) with `AssigneeNames`, `StatTile` (one headline number), `ColumnChart` (a small column chart in HTML and CSS, with a table view), `Button`, `Badge`, `TicketStatusBadge`, `TicketPriorityBadge`, `PageLoader`, `TextField`, `TextArea`, `MarkdownEditor` (toolbar, Write/Preview, file drop), `Markdown` (safe display, attached pictures), `PictureViewer` (large picture with zoom and previous / next), `FileInput`, `PasswordField`, `FormError`, `FormActions`, `Table` (column headings that sort), `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, tickets (list, new, detail with the *Activity* timeline, *Files* section, comment form and assigning people and groups), groups (Support and Admin: members, requests to join), admin (users, categories), forbidden, not-found and error pages. A page's error is shown inside the layout, so the menu stays available.
+The tree shows the target layout; folders for later features appear in the step that builds them. **Step 9** adds two-factor login (ADR-010) to the `auth` module (`two-factor.service.ts`: the code step of the login, setup, recovery codes, turning it off, an admin's reset) with `lib/totp.ts` (the codes, RFC 6238, with `node:crypto`) and `lib/secret-box.ts` (AES-256-GCM for the stored secrets); `middleware/require-auth.ts` adds `requireNewPassword` for the setup routes; the frontend adds `api/twoFactor.ts`, the components `QrCode` and `RecoveryCodes`, the code step on the login page, the setup page `pages/two-factor/`, `TwoFactorSection` on the profile and `ResetTwoFactorDialog` on the users page. It adds team queues to the existing modules: `categories` keeps each category's team, `tickets` routes a new ticket to it, filters the queue (`inQueueOf()`) and has `takeTicket()` (with `canTake()` in `tickets.policy.ts`), and `groups` counts each group's queue; the frontend adds the queue view with `TakeButton` and the list's own action `ticketsAction.ts`, `TakeTicketButton` on the ticket page, and `TeamSelect` and `EditCategoryDialog` on the categories page. It adds the satisfaction rating to the `tickets` module (`rateTicket()`, and `canRate()` in `tickets.policy.ts`) with `summarizeRatings()` in `shared/src/tickets.ts` for the reports and statistics; the frontend adds the `Stars` component and `TicketRating` on the ticket page. It also adds the `articles` module (`articles.service.ts`: who reads, writes and deletes which article, and the article search) and `lib/fulltext.ts` (turns typed words into a PostgreSQL search query); the `tickets` module adds `ticket-search.ts` (the full-text part of the ticket search); `shared/` adds `articles.ts` (the schemas and `summarize()`); the frontend adds `api/articles.ts`, `articles/` (`useArticleSearch`, a search that waits for a pause in typing, and `ArticleLinkPicker`, the article search in the comment editor), `ArticleSuggestions` on the New ticket form and the Help pages `pages/help/` (list and search, article, editor). It adds the `sla` module (`sla.service.ts`: the targets, `targetFor()` for the tickets service and `overdueWhere()`, the overdue rule as a database condition); `shared/` adds `sla.ts` (the schemas, `dueDates()` and `slaState()`, the overdue rule as a pure function both sides use); the frontend adds `api/sla.ts`, `tickets/sla.ts` (the words for a deadline's state), the `OverdueBadge` component, `SlaDeadlines` on the ticket page and the admin page `pages/admin/sla/`. **Step 8** adds the `reports` module (`reports.service.ts` with the overview, the report for a range of days and the CSV export; admins only) and `lib/csv.ts` (CSV writing with safe cells); `shared/` adds `reports.ts` and `labels.ts` (the words for statuses, priorities and close reasons, used by the screens and by the export); the frontend adds `api/reports.ts`, the components `BarList` and `LineChart`, the dashboard on the home page (`pages/home/`, with `TicketShortList`) and the Reports page (`pages/admin/reports/`). **Step 7** adds the `notifications` module (`notifications.events.ts` decides who is told and writes the notifications and emails; `notifications.service.ts` and `notifications.routes.ts` serve a person's own list and email switch; `notifications.stream.ts` keeps the open live streams and writes the events on them), `lib/events.ts` (the event bus) and `lib/mailer.ts` (nodemailer); `shared/` adds `notifications.ts` and `mentionTargets()` in `mentions.ts`; the frontend adds `api/notifications.ts`, `api/liveUpdates.ts` (reads the live stream and reconnects) with the hook `layouts/useLiveUpdates.ts` (reloads the page's data on an event), the components `NotificationBell` (the bell with its panel) and `NotificationList` (notifications as links, used by the bell and the page), the notifications page and the email switch on the profile. **After Step 6** the backend contains the `health`, `auth`, `users`, `categories`, `groups`, `stats`, `tickets` and `attachments` modules (`tickets` holds the lifecycle table `ticket-status.ts`, the permission rules `tickets.policy.ts`, both pure functions, and the comments, internal notes and uploads; `attachments` serves downloads), `lib/` (errors, logger, password, tokens, audit, params, prisma-errors, search, uploads) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). `shared/` adds the ticket and comment schemas, `attachments.ts` (file limits and the type allow-list) and `ids.ts` (the 32-bit ID limit and the repeated-query-parameter helper). The frontend contains `api/` (client, auth, health, users, categories, tickets, attachments, groups), `auth/` (context and route guards), `tickets/` (labels, date and file-size formatting, file checks, participants, the @-mention suggestions with groups, `@all` and the roles, pictures placed in a text), the components `AppIcon` (the ticket-stub icon in the header, an inline SVG in the theme's colours), `ThemeSwitch` (the sun/moon button), `UserName` (a person's name, a link to their profile for admins) with `AssigneeNames`, `StatTile` (one headline number), `ColumnChart` (a small column chart in HTML and CSS, with a table view), `Button`, `Badge`, `TicketStatusBadge`, `TicketPriorityBadge`, `PageLoader`, `TextField`, `TextArea`, `MarkdownEditor` (toolbar, Write/Preview, file drop), `Markdown` (safe display, attached pictures), `PictureViewer` (large picture with zoom and previous / next), `FileInput`, `PasswordField`, `FormError`, `FormActions`, `Table` (column headings that sort), `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, tickets (list, new, detail with the *Activity* timeline, *Files* section, comment form and assigning people and groups), groups (Support and Admin: members, requests to join), admin (users, categories), forbidden, not-found and error pages. A page's error is shown inside the layout, so the menu stays available.
 
 ## 5. Backend
 
@@ -519,6 +520,8 @@ Sorted by the API today: tickets and users. Sorted on the page: categories. The 
 ```mermaid
 erDiagram
     USER ||--o{ REFRESH_TOKEN : "has"
+    USER ||--o{ RECOVERY_CODE : "has"
+    USER ||--o{ LOGIN_CHALLENGE : "is logging in with"
     USER ||--o{ TICKET : "requests"
     USER ||--o{ TICKET : "creates"
     TICKET ||--o{ TICKET_ASSIGNEE : "has"
@@ -556,8 +559,26 @@ erDiagram
         boolean isActive
         boolean mustChangePassword
         boolean emailNotifications "notification emails on or off"
+        string totpSecret "nullable, encrypted (ADR-010)"
+        datetime totpEnabledAt "nullable: two-factor login on since"
+        int totpLastStep "nullable: no code works twice"
         datetime createdAt
         datetime updatedAt
+    }
+    RECOVERY_CODE {
+        int id PK
+        int userId FK
+        string codeHash "SHA-256"
+        datetime usedAt "nullable"
+        datetime createdAt
+    }
+    LOGIN_CHALLENGE {
+        int id PK
+        string tokenHash UK "SHA-256 of the cookie value"
+        int userId FK
+        int attempts "wrong codes so far, at most 5"
+        datetime expiresAt "5 minutes"
+        datetime createdAt
     }
     REFRESH_TOKEN {
         int id PK
@@ -708,7 +729,7 @@ Tables are added step by step, so each migration stays small:
 | 6 | `Attachment` |
 | 7 | `Notification`, and the user column `emailNotifications` |
 | 8 | No new tables: indexes on `Ticket.resolvedAt` and `Ticket.closedAt` for the reports |
-| 9 | `SlaTarget`, and the ticket columns `responseDueAt`, `resolutionDueAt`, `firstRespondedAt`; `Article`, and the full-text search indexes on tickets, comments and articles (see *Full-text search*); the ticket columns `rating` (with a database check for 1 to 5), `ratingComment`, `ratedAt` and the history type `RATED`; the category column `teamId` (team queues) |
+| 9 | `SlaTarget`, and the ticket columns `responseDueAt`, `resolutionDueAt`, `firstRespondedAt`; `Article`, and the full-text search indexes on tickets, comments and articles (see *Full-text search*); the ticket columns `rating` (with a database check for 1 to 5), `ratingComment`, `ratedAt` and the history type `RATED`; the category column `teamId` (team queues); the user columns `totpSecret`, `totpEnabledAt`, `totpLastStep` and the tables `RecoveryCode` and `LoginChallenge` (two-factor login) |
 
 ## 8. Authentication & authorization
 
@@ -750,6 +771,37 @@ sequenceDiagram
 3. The service checks the specific record, e.g. a requester only sees their own tickets. These rules mirror the [permissions matrix](vision-and-features.md#8-permissions-matrix) and are covered by table-driven tests.
 
 **Forced password change.** While a user's token says `mustChangePassword`, only `me`, `password` and `logout` are allowed; everything else answers `403 PASSWORD_CHANGE_REQUIRED`.
+
+### Two-factor login (Step 9)
+
+[ADR-010](adr/010-two-factor-login.md). With two-factor login on, the password alone gives no tokens, only a short-lived challenge for the code step:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant A as API /api/auth
+    participant DB as PostgreSQL
+
+    B->>A: POST /login (email, password)
+    A->>DB: Check the password (as above)
+    alt Two-factor login is off (a requester)
+        A-->>B: Access token + refresh cookie, as above
+    else It is on
+        A->>DB: Store the hash of a new login challenge (5 minutes)
+        A-->>B: twoFactorRequired + challenge cookie (httpOnly, Path=/api/auth)
+        B->>A: POST /login/code (6-digit code, or a recovery code)
+        A->>DB: Challenge valid, fewer than 5 tries? Code right and not used before?
+        A-->>B: Access token + refresh cookie, as above
+    end
+```
+
+- **The codes** (`lib/totp.ts`): TOTP from RFC 6238, an HMAC-SHA1 of the current 30-second step with a 20-byte secret, cut to 6 digits, with `node:crypto` only. The step before and after are accepted too (±30 s of clock drift), but never a step at or before the last one used (`totpLastStep`): no code works twice. Tested against the RFC's own test values.
+- **The secret** is stored encrypted with AES-256-GCM (`lib/secret-box.ts`) under `TOTP_ENCRYPTION_KEY` (64 hex characters in `.env`, checked at startup), so a copy of the database alone can't make codes. The key belongs in the same backup as the database: without it every secret is unreadable.
+- **Claiming a code** is a conditional update (`totpLastStep` lower than the new step; a recovery code's `usedAt` still empty), so two requests at once can't use the same code. The challenge counts its tries the same way (at most 5).
+- **Forced setup.** The access token carries `mustSetUpTwoFactor` for a Support or Admin account without it. `requirePasswordChanged` (on every route but the auth ones) then answers `403 TWO_FACTOR_SETUP_REQUIRED`; the setup routes use `requireNewPassword` only. After the first code the page calls `POST /api/auth/refresh`, whose new token no longer has the flag. The frontend's guard sends such a person to `/two-factor/setup` before any other page.
+- **Recovery codes** are 10 random Base32 values (50 bits each) per person, stored as SHA-256 hashes like refresh tokens; each works once in place of the app's code.
+- **An admin's reset** deletes the secret, the recovery codes and open challenges and revokes every refresh token of that person.
 
 **Revocation.** Logout, deactivation, a role change and a password change revoke refresh tokens immediately, so the user cannot continue past their current access token, which expires within 10 minutes. A password change revokes **every** login of that user, the caller's own included, and hands the caller a brand-new refresh token, so nothing issued before the change survives it.
 
@@ -829,7 +881,7 @@ flowchart TB
 - **Unit tests** cover pure logic: which status transitions are allowed, who may do what, how due dates are calculated.
 - **Integration tests** start the Express app on a random port and call it with `fetch` against the `stubbi_test` database. They cover every endpoint's success path and its `400`/`401`/`403`/`404`/`409` cases.
 - **Component tests** render pages and components in jsdom.
-- **End-to-end tests** run the whole app in a browser for the key journeys: requester submits a ticket, support resolves it, requester confirms.
+- **End-to-end tests** run the whole app in a browser for the key journeys: requester submits a ticket, support resolves it, requester confirms. Since two-factor login, Support and Admin log in with a code: the tests make it with the backend's `lib/totp.ts`. Because a code works only once, each test uses staff accounts of its own (two-factor login set up through the API, unique names); global setup logs the demo admin in once and hands its token to the tests for creating accounts.
 - CI runs **every test layer** on every pull request and push to `main`, in two parallel GitHub Actions jobs: *checks* (format, lint, typecheck, unit/component/integration tests, build) and *e2e* (Playwright in Chromium against the dev servers and a PostgreSQL service; the HTML report is uploaded when a test fails).
 
 ## 12. Security considerations
@@ -838,7 +890,8 @@ flowchart TB
 |---|---|
 | Broken access control | Role middleware plus record-level policies in services; `404` for records a user may not see; tests for each rule |
 | Weak password storage | Argon2id via `node:crypto` with OWASP parameters |
-| Credential stuffing / brute force | Rate limiting per IP and per email; equal response time for unknown emails |
+| Credential stuffing / brute force | Rate limiting per IP and per email (the code step too); equal response time for unknown emails |
+| Stolen or guessed staff password | Two-factor login (TOTP) required for Support and Admin: a code from their phone too, 5 tries per password, no code twice; secrets encrypted in the database ([ADR-010](adr/010-two-factor-login.md)) |
 | Token theft | The refresh token is a random 256-bit value in an httpOnly cookie, stored only as a hash, rotated on every use, with family-wide revocation when a used token reappears. The access token lives 10 minutes and is never written to storage |
 | CSRF | The access token travels in a header, which browsers never attach by themselves. The refresh cookie is `SameSite=Strict` and limited to `/api/auth`, and those endpoints also check the `Origin` header. No CORS |
 | Injection | Zod validation on every input; Prisma parameterises all queries; `$queryRaw` only with tagged templates |

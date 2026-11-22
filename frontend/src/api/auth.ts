@@ -1,5 +1,11 @@
-import { authResponseSchema, publicUserSchema } from '@stubbi/shared';
-import type { AuthResponse, ChangePasswordRequest, LoginRequest, PublicUser } from '@stubbi/shared';
+import { authResponseSchema, loginResponseSchema, publicUserSchema } from '@stubbi/shared';
+import type {
+  AuthResponse,
+  ChangePasswordRequest,
+  LoginCodeRequest,
+  LoginRequest,
+  PublicUser,
+} from '@stubbi/shared';
 import { apiFetch, clearAccessToken, setAccessToken, setSessionLostHandler } from './client.ts';
 
 // The most recently known user, kept outside React in a plain module variable (like
@@ -28,12 +34,28 @@ function applyAuthResponse(response: AuthResponse): AuthResponse {
   return response;
 }
 
-/** POST /api/auth/login. On success, the server also sets the refresh cookie. */
-export async function login(credentials: LoginRequest): Promise<AuthResponse> {
-  const response = await apiFetch('/auth/login', authResponseSchema, {
+/**
+ * POST /api/auth/login. 'signed-in': the server also set the refresh cookie.
+ * 'code-needed': two-factor login is on (ADR-010); the server set a short-lived challenge
+ * cookie, and loginWithCode() finishes the login.
+ */
+export async function login(credentials: LoginRequest): Promise<'signed-in' | 'code-needed'> {
+  const response = await apiFetch('/auth/login', loginResponseSchema, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(credentials),
+  });
+  if ('twoFactorRequired' in response) return 'code-needed';
+  applyAuthResponse(response);
+  return 'signed-in';
+}
+
+/** POST /api/auth/login/code: the code from the app (or a recovery code) after the password. */
+export async function loginWithCode(data: LoginCodeRequest): Promise<AuthResponse> {
+  const response = await apiFetch('/auth/login/code', authResponseSchema, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
   });
   return applyAuthResponse(response);
 }

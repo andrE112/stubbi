@@ -18,6 +18,7 @@ import { readSort, sortForApi, useUrlSort, writeSort } from '../../../lists/sort
 import { TextField } from '../../../components/TextField/TextField.tsx';
 import { UserName } from '../../../components/UserName/UserName.tsx';
 import { ResetPasswordDialog } from './ResetPasswordDialog.tsx';
+import { ResetTwoFactorDialog } from './ResetTwoFactorDialog.tsx';
 import { UserFormDialog } from './UserFormDialog.tsx';
 import type { usersAction } from './usersAction.ts';
 import styles from './UsersPage.module.scss';
@@ -43,6 +44,7 @@ const COLUMNS: TableColumn[] = [
   { label: 'Email', sortKey: 'email' },
   { label: 'Role', sortKey: 'role' },
   { label: 'Status', sortKey: 'status' },
+  { label: 'Two-factor' },
   { label: 'Created', sortKey: 'createdAt' },
   { label: 'Actions' },
 ];
@@ -73,7 +75,12 @@ function toDraft(filters: Filters): Draft {
   return { q: filters.q, role: filters.role, isActive: filters.isActive };
 }
 
-type UsersLoaderData = { users: Page<User>; filters: Filters };
+type UsersLoaderData = {
+  users: Page<User>;
+  filters: Filters;
+  /** The admin looking at the list: their own two-factor login can't be reset here. */
+  currentUserId: number;
+};
 
 // Only admins may manage users (docs/vision-and-features.md §8). requireRole sends
 // everybody else to the "forbidden" page. The API checks the role again on every call:
@@ -91,20 +98,24 @@ export async function usersLoader({ request }: LoaderFunctionArgs): Promise<User
     ...sortForApi(readSort(params, USER_SORT), USER_SORT),
     page: filters.page,
   });
-  return { users, filters };
+  return { users, filters, currentUserId: user.id };
 }
 
 // Which dialog is open, if any. A "union type": the value is exactly one of these shapes,
 // and `kind` tells which. null means no dialog.
 type OpenDialog =
-  { kind: 'create' } | { kind: 'edit'; user: User } | { kind: 'reset-password'; user: User } | null;
+  | { kind: 'create' }
+  | { kind: 'edit'; user: User }
+  | { kind: 'reset-password'; user: User }
+  | { kind: 'reset-two-factor'; user: User }
+  | null;
 
 function formatDate(isoDate: string): string {
   return new Date(isoDate).toLocaleDateString();
 }
 
 export function UsersPage() {
-  const { users, filters } = useLoaderData<typeof usersLoader>();
+  const { users, filters, currentUserId } = useLoaderData<typeof usersLoader>();
   const [searchParams, setSearchParams] = useSearchParams();
   // The column the list is sorted by, and what a click on a heading does (lists/sorting.ts).
   const { sort, onSort } = useUrlSort(USER_SORT);
@@ -246,6 +257,7 @@ export function UsersPage() {
                 {user.isActive ? 'Active' : 'Deactivated'}
               </Badge>
             </td>
+            <td>{user.twoFactorEnabled ? 'On' : 'Off'}</td>
             <td>{formatDate(user.createdAt)}</td>
             <td>
               {/* The aria-labels add the person's name, so a screen reader user hears
@@ -265,6 +277,16 @@ export function UsersPage() {
                 >
                   Reset password
                 </Button>
+                {/* Lost phone (ADR-010): never one's own, another admin does that. */}
+                {user.twoFactorEnabled && user.id !== currentUserId && (
+                  <Button
+                    variant="secondary"
+                    aria-label={`Reset two-factor login of ${user.fullName}`}
+                    onClick={() => setOpenDialog({ kind: 'reset-two-factor', user })}
+                  >
+                    Reset two-factor
+                  </Button>
+                )}
                 <Button
                   variant="secondary"
                   aria-label={`${user.isActive ? 'Deactivate' : 'Reactivate'} ${user.fullName}`}
@@ -291,6 +313,13 @@ export function UsersPage() {
       {openDialog?.kind === 'create' && <UserFormDialog onClose={closeDialog} />}
       {openDialog?.kind === 'edit' && (
         <UserFormDialog key={openDialog.user.id} user={openDialog.user} onClose={closeDialog} />
+      )}
+      {openDialog?.kind === 'reset-two-factor' && (
+        <ResetTwoFactorDialog
+          key={openDialog.user.id}
+          user={openDialog.user}
+          onClose={closeDialog}
+        />
       )}
       {openDialog?.kind === 'reset-password' && (
         <ResetPasswordDialog

@@ -92,6 +92,8 @@ describe('apiFetch refreshing an expired access token (ADR-006)', () => {
     fullName: 'A User',
     role: 'REQUESTER',
     mustChangePassword: false,
+    twoFactorEnabled: false,
+    mustSetUpTwoFactor: false,
   };
 
   it('a 401 triggers exactly one refresh for several concurrent requests, which then succeed', async () => {
@@ -195,6 +197,8 @@ describe('a session that has ended', () => {
           fullName: 'Ada Admin',
           role: 'ADMIN',
           mustChangePassword: false,
+          twoFactorEnabled: false,
+          mustSetUpTwoFactor: false,
         },
       }),
     );

@@ -26,6 +26,7 @@ const ada: User = {
   role: 'ADMIN',
   isActive: true,
   mustChangePassword: false,
+  twoFactorEnabled: false,
   createdAt: '2026-01-15T09:00:00.000Z',
 };
 
@@ -36,6 +37,7 @@ const bob: User = {
   role: 'SUPPORT',
   isActive: false,
   mustChangePassword: false,
+  twoFactorEnabled: false,
   createdAt: '2026-02-01T09:00:00.000Z',
 };
 
@@ -58,6 +60,48 @@ function renderUsersPage(url = '/admin/users') {
 }
 
 describe('UsersPage', () => {
+  it("shows who has two-factor login, and lets an admin reset someone else's", async () => {
+    const carl: User = {
+      ...bob,
+      id: 4,
+      fullName: 'Carl Careful',
+      isActive: true,
+      twoFactorEnabled: true,
+    };
+    const me: User = { ...ada, twoFactorEnabled: true };
+    let list = [me, carl];
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/users': () => usersPage(list),
+      'DELETE /api/users/4/two-factor': () => {
+        list = [me, { ...carl, twoFactorEnabled: false }];
+        return Response.json(list[1]);
+      },
+    });
+    renderUsersPage();
+
+    const carlRow = (await screen.findByText('Carl Careful')).closest('tr')!;
+    expect(within(carlRow).getByText('On')).toBeTruthy();
+    // Never one's own (Ada is the admin looking at the list).
+    expect(
+      screen.queryByRole('button', { name: 'Reset two-factor login of Ada Admin' }),
+    ).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset two-factor login of Carl Careful' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reset two-factor login' });
+    expect(within(dialog).getByText(/must set it up again at their next login/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reset two-factor login' }));
+
+    await waitFor(() =>
+      expect(callsTo(fetchStub, 'DELETE', '/api/users/4/two-factor')).toHaveLength(1),
+    );
+    await waitFor(() =>
+      expect(within(screen.getByText('Carl Careful').closest('tr')!).getByText('Off')).toBeTruthy(),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Reset two-factor login of Carl Careful' }),
+    ).toBeNull();
+  });
+
   it('lists the users in a table', async () => {
     await stubApiAs(adminUser, { 'GET /api/users': () => usersPage([ada, bob]) });
     renderUsersPage();

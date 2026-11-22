@@ -38,7 +38,7 @@ function AppShell({ notifications }: Pick<RootLoaderData, 'notifications'>) {
   const { user, clearUser } = useAuth();
   const navigate = useNavigate();
   // Whoever can use the app gets live updates: pages and the bell refresh by themselves.
-  const canUseApp = user !== null && !user.mustChangePassword;
+  const canUseApp = user !== null && !user.mustChangePassword && !user.mustSetUpTwoFactor;
   useLiveUpdates(canUseApp ? user.id : null);
 
   async function handleLogout() {

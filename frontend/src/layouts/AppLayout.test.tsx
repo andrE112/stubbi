@@ -15,6 +15,8 @@ const admin: PublicUser = {
   fullName: 'Ada Admin',
   role: 'ADMIN',
   mustChangePassword: false,
+  twoFactorEnabled: true,
+  mustSetUpTwoFactor: false,
 };
 
 const support: PublicUser = { ...admin, id: 2, fullName: 'Sam Support', role: 'SUPPORT' };

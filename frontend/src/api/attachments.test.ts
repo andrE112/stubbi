@@ -69,6 +69,8 @@ describe('downloadAttachment', () => {
             fullName: 'Rita Requester',
             role: 'REQUESTER',
             mustChangePassword: false,
+            twoFactorEnabled: false,
+            mustSetUpTwoFactor: false,
           },
         });
       }

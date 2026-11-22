@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { ADMIN, changeStatus, createRequester, createSupport, logIn, logOut } from './helpers.ts';
+import {
+  changeStatus,
+  createAdmin,
+  createRequester,
+  createSupport,
+  logIn,
+  logOut,
+  uniqueName,
+} from './helpers.ts';
 
 // End-to-end test for the satisfaction rating (Step 9, F-23): Support solves a ticket, the
 // requester confirms it and rates it once, and Support and the admin's reports see it.
@@ -8,11 +16,12 @@ test('a solved ticket is rated once by its requester, and the team sees the rati
   page,
   request,
 }) => {
+  const admin = await createAdmin(request, uniqueName('Ada'));
   const requester = await createRequester(request, 'Rosa Rating');
   const support = await createSupport(request, 'Stan Solver');
 
   // 1. The requester reports a problem.
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
   await page.getByRole('link', { name: 'New ticket' }).click();
   await page.getByLabel('Title').fill(`E2E ticket ${Date.now()} scanner sends blank pages`);
   await page.getByLabel('Description').fill('Every scan arrives empty.');
@@ -25,14 +34,14 @@ test('a solved ticket is rated once by its requester, and the team sees the rati
   await logOut(page);
 
   // 2. Support starts work and resolves it.
-  await logIn(page, support.email, support.password);
+  await logIn(page, support);
   await page.goto(ticketUrl);
   await changeStatus(page, 'Start work');
   await changeStatus(page, 'Resolve', 'The scan profile was set to "no colour"; fixed.');
   await logOut(page);
 
   // 3. The requester confirms the solution and rates it: 5 stars and a comment.
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
   await page.goto(ticketUrl);
   await changeStatus(page, 'Confirm solved');
   const form = page.getByRole('region', { name: 'How happy are you with the solution?' });
@@ -47,7 +56,7 @@ test('a solved ticket is rated once by its requester, and the team sees the rati
   await logOut(page);
 
   // 4. Support sees the rating on the ticket and in the history.
-  await logIn(page, support.email, support.password);
+  await logIn(page, support);
   await page.goto(ticketUrl);
   await expect(page.getByRole('region', { name: 'Satisfaction' })).toContainText(
     '5 of 5 from Rosa Rating',
@@ -56,7 +65,7 @@ test('a solved ticket is rated once by its requester, and the team sees the rati
   await logOut(page);
 
   // 5. The admin's reports have a Satisfaction section with at least this rating.
-  await logIn(page, ADMIN.email, ADMIN.password);
+  await logIn(page, admin);
   await page
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Reports' })

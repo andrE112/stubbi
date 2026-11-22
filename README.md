@@ -64,9 +64,11 @@ Open http://localhost:5173 and log in. All demo accounts use the password `Stubb
 
 | Email | Role | Note |
 |---|---|---|
-| admin@stubbi.local | Admin | Ada Admin |
-| support@stubbi.local | Support | Sam Support |
+| admin@stubbi.local | Admin | Ada Admin, two-factor login |
+| support@stubbi.local | Support | Sam Support, two-factor login |
 | requester@stubbi.local | Requester | Rita Requester, must choose a new password on first login |
+
+**Two-factor login** ([ADR-010](docs/adr/010-two-factor-login.md)): after the password, Support and Admin type a code from an authenticator app. For the demo accounts, add this key to any authenticator app (Microsoft Authenticator, Google Authenticator, Aegis…) with *enter a setup key*: `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP` (time-based, 6 digits). It is for the demo only; real accounts get a random key when they set it up. `backend/.env` needs `TOTP_ENCRYPTION_KEY` from `backend/.env.example` (or your own: 64 hexadecimal characters).
 
 After logging in, the home page shows **API healthy**.
 

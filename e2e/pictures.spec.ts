@@ -13,7 +13,7 @@ const PNG = Buffer.from(
 
 test('pictures show in the text and open in the viewer', async ({ page, request }) => {
   const requester = await createRequester(request, 'Pia Picture');
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
 
   // A new ticket with one picture: it is placed into the description at the cursor.
   await page.getByRole('link', { name: 'New ticket' }).click();

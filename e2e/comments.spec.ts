@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { SUPPORT, changeStatus, createRequester, logIn, logOut } from './helpers.ts';
+import {
+  changeStatus,
+  createRequester,
+  createSupport,
+  logIn,
+  logOut,
+  uniqueName,
+} from './helpers.ts';
 
 // End-to-end test for comments, internal notes and attachments (Step 6): a support
 // conversation with files, where the requester's reply moves a waiting ticket on and
@@ -18,6 +25,7 @@ function statusOf(page: Page, title: string) {
 }
 
 test('a support conversation with files and an internal note', async ({ page, request }) => {
+  const support = await createSupport(request, uniqueName('Sam'));
   const requester = await createRequester(request, 'Rhea Requester');
   const title = `E2E ticket ${Date.now()} printer prints blank pages`;
   const question = 'Which printer model is it?';
@@ -25,7 +33,7 @@ test('a support conversation with files and an internal note', async ({ page, re
   const reply = 'It is the HP LaserJet on floor 2.';
 
   // 1. The requester opens a ticket with a screenshot.
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
   await page.getByRole('link', { name: 'New ticket' }).click();
   await page.getByLabel('Title').fill(title);
   await page.getByLabel('Description').fill('Every page comes out blank.');
@@ -42,7 +50,7 @@ test('a support conversation with files and an internal note', async ({ page, re
   await logOut(page);
 
   // 2. Support starts work, asks a question, and leaves an internal note.
-  await logIn(page, SUPPORT.email, SUPPORT.password);
+  await logIn(page, support);
   await page.goto(ticketUrl);
   await changeStatus(page, 'Start work');
   await changeStatus(page, 'Ask requester', question);
@@ -55,7 +63,7 @@ test('a support conversation with files and an internal note', async ({ page, re
   await logOut(page);
 
   // 3. The requester sees the question but not the internal note, and replies with a file.
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
   await page.goto(ticketUrl);
   await expect(page.getByText(question)).toBeVisible();
   await expect(page.getByText(internalNote)).toBeHidden();
@@ -81,7 +89,7 @@ test('a support conversation with files and an internal note', async ({ page, re
   await logOut(page);
 
   // 4. Support sees the reply with its file, and the internal note is still there for them.
-  await logIn(page, SUPPORT.email, SUPPORT.password);
+  await logIn(page, support);
   await page.goto(ticketUrl);
   await expect(page.getByText(reply)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download printer.log' })).toBeVisible();

@@ -150,6 +150,87 @@ describe('ProfilePage email switch', () => {
   });
 });
 
+describe('ProfilePage two-factor login (ADR-010)', () => {
+  const off = { enabled: false, required: false, enabledAt: null, recoveryCodesLeft: 0 };
+  const on = {
+    enabled: true,
+    required: false,
+    enabledAt: '2026-11-20T09:00:00.000Z',
+    recoveryCodesLeft: 7,
+  };
+
+  it('offers a requester to turn it on while it is off', async () => {
+    await stubApiAs(requesterUser, {
+      ...ritasEndpoints(),
+      'GET /api/auth/two-factor': () => Response.json(off),
+    });
+    renderAt('/profile');
+    const section = await screen.findByRole('region', { name: 'Two-factor login' });
+    expect(within(section).getByText(/^Off\./)).toBeTruthy();
+    expect(
+      within(section).getByRole('link', { name: 'Turn on two-factor login' }).getAttribute('href'),
+    ).toBe('/two-factor/setup');
+  });
+
+  it('makes new recovery codes with the password and a code, and shows them once', async () => {
+    const fetchStub = await stubApiAs(requesterUser, {
+      ...ritasEndpoints(),
+      'GET /api/auth/two-factor': () => Response.json(on),
+      'POST /api/auth/two-factor/recovery-codes': () =>
+        Response.json({ recoveryCodes: ['ABCDE-FGHIJ', 'KLMNO-PQRST'] }),
+    });
+    renderAt('/profile');
+    const section = await screen.findByRole('region', { name: 'Two-factor login' });
+    expect(within(section).getByText(/7 recovery codes are left/)).toBeTruthy();
+
+    fireEvent.click(within(section).getByRole('button', { name: 'New recovery codes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New recovery codes' });
+    fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'pw' } });
+    fireEvent.change(within(dialog).getByLabelText('Code from your app'), {
+      target: { value: '654321' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Make new codes' }));
+
+    const list = await within(dialog).findByRole('list', { name: 'Recovery codes' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(
+      bodyOf(callsTo(fetchStub, 'POST', '/api/auth/two-factor/recovery-codes')[0]![1]),
+    ).toEqual({ password: 'pw', code: '654321' });
+  });
+
+  it('lets a requester turn it off, but not Support or Admin', async () => {
+    const fetchStub = await stubApiAs(requesterUser, {
+      ...ritasEndpoints(),
+      'GET /api/auth/two-factor': () => Response.json(on),
+      'POST /api/auth/two-factor/disable': () => new Response(null, { status: 204 }),
+    });
+    renderAt('/profile');
+    const section = await screen.findByRole('region', { name: 'Two-factor login' });
+    fireEvent.click(within(section).getByRole('button', { name: 'Turn off' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Turn off two-factor login' });
+    fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'pw' } });
+    fireEvent.change(within(dialog).getByLabelText('Code from your app'), {
+      target: { value: '654321' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+    await waitFor(() =>
+      expect(callsTo(fetchStub, 'POST', '/api/auth/two-factor/disable')).toHaveLength(1),
+    );
+    cleanup();
+    await resetApiStub();
+
+    await stubApiAs(adminUser, {
+      'GET /api/users/1/stats': () => new Response(null, { status: 500 }),
+      'GET /api/notifications/preferences': () => Response.json({ emailNotifications: true }),
+      'GET /api/auth/two-factor': () => Response.json({ ...on, required: true }),
+    });
+    renderAt('/profile');
+    const staffSection = await screen.findByRole('region', { name: 'Two-factor login' });
+    expect(within(staffSection).getByRole('button', { name: 'New recovery codes' })).toBeTruthy();
+    expect(within(staffSection).queryByRole('button', { name: 'Turn off' })).toBeNull();
+  });
+});
+
 describe('ProfilePage when a part fails to load', () => {
   it('still shows the account and the password link, with notes instead', async () => {
     const failing = () =>
@@ -157,6 +238,7 @@ describe('ProfilePage when a part fails to load', () => {
     await stubApiAs(requesterUser, {
       'GET /api/users/2/stats': failing,
       'GET /api/notifications/preferences': failing,
+      'GET /api/auth/two-factor': failing,
     });
     renderAt('/profile');
 
@@ -165,6 +247,7 @@ describe('ProfilePage when a part fails to load', () => {
     const notes = screen.getAllByRole('status').map((note) => note.textContent);
     expect(notes).toEqual([
       expect.stringMatching(/email setting could not be loaded/),
+      expect.stringMatching(/two-factor setting could not be loaded/),
       expect.stringMatching(/statistics could not be loaded/),
     ]);
     expect(screen.queryByRole('checkbox')).toBeNull();

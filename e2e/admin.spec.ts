@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { ADMIN, SUPPORT, logIn } from './helpers.ts';
+import { createAdmin, createSupport, logIn, uniqueName } from './helpers.ts';
 
 // End-to-end tests for the admin screens (Step 4): managing accounts and categories.
 // They log in with the demo accounts but only change accounts they create themselves.
@@ -12,10 +12,12 @@ function uniqueEmail(): string {
 
 test('an admin creates an account and the new user must set their own password', async ({
   page,
+  request,
 }) => {
+  const admin = await createAdmin(request, uniqueName('Ada'));
   const email = uniqueEmail();
 
-  await logIn(page, ADMIN.email, ADMIN.password);
+  await logIn(page, admin);
   await page.getByRole('link', { name: 'Users' }).click();
   await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible();
 
@@ -35,7 +37,10 @@ test('an admin creates an account and the new user must set their own password',
     .getByRole('button', { name: /close|done/i })
     .first()
     .click();
-  await expect(page.getByText(email)).toBeVisible();
+  // Found with the search: other tests' accounts can push it off the first page.
+  await page.getByLabel('Search').fill(email);
+  await page.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page.getByRole('table').getByText(email)).toBeVisible();
 
   // The new user can log in, and has to choose their own password first.
   await page.getByRole('button', { name: /log out/i }).click();
@@ -51,8 +56,9 @@ async function logInExpectingPasswordChange(page: Page, email: string, password:
   await expect(page).toHaveURL(/\/change-password/);
 }
 
-test('support staff cannot reach the admin pages', async ({ page }) => {
-  await logIn(page, SUPPORT.email, SUPPORT.password);
+test('support staff cannot reach the admin pages', async ({ page, request }) => {
+  const support = await createSupport(request, uniqueName('Sam'));
+  await logIn(page, support);
 
   // The links are not offered...
   await expect(page.getByRole('link', { name: 'Users' })).toBeHidden();
@@ -62,10 +68,11 @@ test('support staff cannot reach the admin pages', async ({ page }) => {
   await expect(page).toHaveURL(/\/forbidden/);
 });
 
-test('an admin adds a category and deactivates it again', async ({ page }) => {
+test('an admin adds a category and deactivates it again', async ({ page, request }) => {
+  const admin = await createAdmin(request, uniqueName('Ada'));
   const name = `E2E category ${Date.now()}`;
 
-  await logIn(page, ADMIN.email, ADMIN.password);
+  await logIn(page, admin);
   await page.getByRole('link', { name: 'Categories' }).click();
 
   // Scoped to the add form: "Rename <category>" buttons also contain the word "Name".

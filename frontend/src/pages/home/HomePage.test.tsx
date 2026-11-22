@@ -26,6 +26,8 @@ const supportUser: PublicUser = {
   fullName: 'Sam Support',
   role: 'SUPPORT',
   mustChangePassword: false,
+  twoFactorEnabled: true,
+  mustSetUpTwoFactor: false,
 };
 
 const healthy = () => Response.json({ status: 'ok', database: 'ok' });
