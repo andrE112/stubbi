@@ -155,7 +155,14 @@ export const routes: RouteObject[] = [
           {
             path: 'tickets/:id',
             element: <TicketDetailPage />,
-            handle: { title: 'Ticket' },
+            // "#12 Printer jams · Stubbi": several open tickets can be told apart by their tabs.
+            handle: {
+              title: (data: unknown) => {
+                const ticket = (data as { ticket?: { id: number; title: string } } | undefined)
+                  ?.ticket;
+                return ticket ? `#${ticket.id} ${ticket.title}` : 'Ticket';
+              },
+            },
             loader: ticketLoader,
             action: ticketAction,
           },

@@ -164,6 +164,13 @@ describe('AppLayout page title', () => {
             { index: true, element: <p>Home content</p>, handle: { title: 'Dashboard' } },
             { path: 'tickets', element: <p>Ticket list</p>, handle: { title: 'Tickets' } },
             { path: 'plain', element: <p>No title</p> },
+            {
+              // A title built from the page's loader data, like a ticket's.
+              path: 'thing',
+              element: <p>One thing</p>,
+              loader: () => ({ name: 'Printer jams' }),
+              handle: { title: (data: unknown) => `#7 ${(data as { name: string }).name}` },
+            },
           ],
         },
       ],
@@ -180,6 +187,10 @@ describe('AppLayout page title', () => {
     await router.navigate('/plain');
     await screen.findByText('No title');
     expect(document.title).toBe('Stubbi');
+
+    await router.navigate('/thing');
+    await screen.findByText('One thing');
+    expect(document.title).toBe('#7 Printer jams · Stubbi');
   });
 });
 

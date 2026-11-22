@@ -30,13 +30,20 @@ export function AppLayout() {
 /**
  * Sets the browser tab's title to the current page's, e.g. "Tickets · Stubbi" (WCAG 2.4.2:
  * screen readers announce it, and it tells open tabs apart). Each route names its page in
- * `handle.title` (router.tsx). useMatches() lists the routes that match the address, from
- * the root down to the page, so the last one with a title is the page's.
+ * `handle.title` (router.tsx): a text, or a function that builds it from the page's loader
+ * data (a ticket's page shows its number and title). useMatches() lists the routes that
+ * match the address, from the root down to the page, so the last one with a title is the
+ * page's.
  */
+export type PageTitle = string | ((loaderData: unknown) => string | undefined);
+
 function usePageTitle() {
   const matches = useMatches();
   const title = matches
-    .map((match) => (match.handle as { title?: string } | undefined)?.title)
+    .map((match) => {
+      const pageTitle = (match.handle as { title?: PageTitle } | undefined)?.title;
+      return typeof pageTitle === 'function' ? pageTitle(match.loaderData) : pageTitle;
+    })
     .filter(Boolean)
     .at(-1);
 
