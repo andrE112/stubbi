@@ -23,12 +23,14 @@
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",
+    "test:coverage": "npm run test:coverage --workspaces",
     "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.63.0",
     "@types/node": "24.13.5",
+    "@vitest/coverage-v8": "5.1.0",
     "eslint": "10.10.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "prettier": "3.9.8",

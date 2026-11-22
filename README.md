@@ -80,6 +80,7 @@ After logging in, the home page shows **API healthy**.
 | `npm run format:check` | Prettier formatting check (`npm run format` fixes it) |
 | `npm run typecheck` | TypeScript type check of all workspaces |
 | `npm test` | Unit, component and integration tests (needs `npm run db:up`) |
+| `npm run test:coverage` | The same tests, plus a coverage report per workspace (`backend/coverage/index.html` etc.) |
 | `npm run test:e2e` | End-to-end tests in a real browser; run `npx playwright install chromium` once first |
 
 The end-to-end tests run against the development database and read the notification emails back from Mailpit, so `backend/.env` needs the `SMTP_HOST` lines from `backend/.env.example`. Before they start, the demo accounts are reset to the table above (password `Stubbi!Demo1`); the tests never change them, but work with accounts of their own (`e2e-…@stubbi.local`), which are deleted with their tickets and categories when the run ends.
