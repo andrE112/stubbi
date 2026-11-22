@@ -17,5 +17,6 @@ RUN npm run build --workspace @stubbi/frontend
 # ---- Stage 2: serve the built files with nginx (no Node.js in the final image) ----
 FROM nginx:1.30.5-alpine
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /app/frontend/dist /usr/share/nginx/html
 EXPOSE 80

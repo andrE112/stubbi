@@ -322,6 +322,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [ ] Playwright E2E suite covering the main scenarios for every role
 - [ ] Close gaps in test coverage
 - [ ] Full `/security-review` pass, OWASP Top 10 checklist, `npm audit`
+- [x] Content-Security-Policy and security headers for the app in the demo (nginx, `docker/security-headers.conf`), checked with the whole end-to-end suite against the demo build: no violations (2026-11-20)
 - [ ] Accessibility pass: keyboard navigation, focus, contrast, labels (WCAG 2.1 AA target)
 - [ ] Performance: indexes for list filters, check query counts, 10,000-ticket test data meets the 500 ms target
 - [ ] Realistic demo data seed for the defence

@@ -62,7 +62,7 @@ Every package in the project must appear here with its reason ([ADR-002](adr/002
 | frontend | `react-markdown`, `remark-gfm` | Shows comments and descriptions written in Markdown as formatted text. Chosen by the author over marked + DOMPurify, markdown-it and markdown-to-jsx (2026-11-04): it builds React elements and never inserts raw HTML, so user text can't run as code. remark-gfm adds task lists. Together about 95 small packages from the unified/remark project | 6 |
 | frontend | `qrcode-generator` | Draws the QR code an authenticator app scans when two-factor login is set up ([ADR-010](adr/010-two-factor-login.md)). Only the module grid comes from it; `QrCode.tsx` draws it as one SVG path, so no HTML from a package reaches the page. MIT, no dependencies of its own, no install scripts, about 9 million downloads a week | 9 |
 | frontend | `fflate` | Packs a ticket's or comment's files into one ZIP for *Download all*, in the browser, so the server needs no new endpoint. Chosen by the author over a server-side ZIP (`archiver`, about 40 packages) and separate downloads (2026-11-05). No dependencies of its own, no install scripts, MIT, widely used | 6 |
-| shared, backend | `zod` | Validation schemas and types used by both frontend and backend; the backend also validates its configuration | 2 |
+| shared, backend, frontend | `zod` | Validation schemas and types used by both frontend and backend; the backend also validates its configuration; the frontend switches off its `new Function` probe for the Content-Security-Policy (same version as shared) | 2 |
 | backend | `express` | HTTP server framework | 2 |
 | backend | `@prisma/client`, `@prisma/adapter-pg`, `pg` | Prisma 7 query client and its PostgreSQL driver | 2 |
 | backend | `helmet` | Sets secure HTTP response headers | 2 |
@@ -126,6 +126,7 @@ stubbi/
 │   ├── backend.Dockerfile    # multi-stage: install + Prisma generate → runtime
 │   ├── frontend.Dockerfile   # multi-stage: Vite build → nginx
 │   ├── nginx.conf            # serves the app, proxies /api to the backend
+│   ├── security-headers.conf # Content-Security-Policy and other headers for the app
 │   └── postgres/init/        # creates the stubbi_test database
 ├── e2e/                      # Playwright tests
 ├── shared/
@@ -895,11 +896,48 @@ flowchart TB
 | Token theft | The refresh token is a random 256-bit value in an httpOnly cookie, stored only as a hash, rotated on every use, with family-wide revocation when a used token reappears. The access token lives 10 minutes and is never written to storage |
 | CSRF | The access token travels in a header, which browsers never attach by themselves. The refresh cookie is `SameSite=Strict` and limited to `/api/auth`, and those endpoints also check the `Origin` header. No CORS |
 | Injection | Zod validation on every input; Prisma parameterises all queries; `$queryRaw` only with tagged templates |
-| XSS | React escapes output; comments are plain text (no HTML rendering); `helmet` sets a Content-Security-Policy |
+| XSS | React escapes output; Markdown is rendered by `react-markdown` without raw HTML and without images from other sites; in the demo nginx sends a strict Content-Security-Policy with the app (see *Security headers* below), and `helmet` sends one with the API's responses |
 | Malicious uploads | Size limit, MIME allow-list, random storage file names, downloads sent with `Content-Disposition: attachment` after a permission check |
-| Security misconfiguration | `helmet` headers, secrets only in `.env` (never committed), validated config, generic `500` messages |
+| Security misconfiguration | `helmet` headers on the API, nginx security headers on the app, secrets only in `.env` (never committed), validated config, generic `500` messages |
 | Vulnerable dependencies | Minimal dependency policy, `npm audit` in CI, lockfile committed |
 | Repudiation | Immutable `TicketEvent` history and `AuditLog` for admin actions |
+
+### Security headers and Content-Security-Policy
+
+A **Content-Security-Policy (CSP)** is a response header that tells the browser where a page may load scripts, styles, images and data from. If some HTML ever got into a page despite React's escaping (XSS), the browser would still refuse to run an inline `<script>`, an `onclick="…"` attribute or `eval`, and would refuse to send data to another site.
+
+Two servers send headers, each for what it serves:
+
+```mermaid
+flowchart LR
+    browser["Browser"]
+    subgraph demo["Demo (compose.prod.yaml)"]
+        nginx["nginx<br/>index.html, /assets/*<br/>+ security-headers.conf"]
+        api["backend (Express)<br/>/api/*<br/>+ helmet()"]
+    end
+    browser -->|"page, scripts, styles"| nginx
+    browser -->|"/api"| nginx
+    nginx -->|"proxy /api"| api
+```
+
+- **The app (nginx)**: `docker/security-headers.conf` is included in each `location` that serves the app, because nginx drops server-level `add_header` lines in a location that has its own (`/assets/` sets `Cache-Control`). The policy:
+
+  | Directive | Value | Why |
+  |---|---|---|
+  | `default-src`, `script-src`, `style-src`, `font-src`, `connect-src` | `'self'` | Everything comes from Stubbi itself: no CDN, no external fonts; the API and the live notifications are on the same origin |
+  | `img-src` | `'self' blob:` | Pictures in tickets are shown from `blob:` addresses after an authorised download (`api/attachments.ts`); images from other sites are never loaded anyway (`Markdown.tsx`) |
+  | `object-src` | `'none'` | No plugins |
+  | `base-uri`, `form-action` | `'self'` | A `<base>` tag or a form can't send people or data elsewhere |
+  | `frame-ancestors` | `'none'` | No other site can show Stubbi in a frame (clickjacking) |
+
+  It comes with `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`.
+- **The API (helmet)**: `helmet()` in `app.ts` adds its default headers to every `/api` response; nginx passes them through unchanged.
+
+What makes the strict policy possible: the app has no inline scripts (the theme is set by the file `/theme-init.js`, and Vite builds everything else into files), no `dangerouslySetInnerHTML` and no `eval`. React's `style={{…}}` sets styles through the DOM, which `style-src 'self'` allows. Zod would test once whether it may use `new Function`; `frontend/src/zod-config.ts` switches that test off (Zod's `jitless` setting). It runs before anything from `shared` loads, because Zod reads the setting when a schema is created; `zod-version.test.ts` makes sure the frontend and `shared` ask for the same Zod version, so the setting reaches the same copy.
+
+Two more checks keep it that way: `index.html.test.ts` fails if `index.html` gets an inline script, an event attribute or inline styles, and ESLint's `no-eval`, `no-new-func` and `no-implied-eval` rules forbid `eval` in our own code. Neither sees the libraries' code; a new library is checked with the demo build.
+
+The policy applies to the demo only. The Vite dev server adds inline scripts for hot reloading, so development runs without it. It was checked by running the whole end-to-end suite against the demo build with a temporary `report-uri`: after the Zod setting, no page reported a violation.
 
 ## 13. Architecture decisions
 

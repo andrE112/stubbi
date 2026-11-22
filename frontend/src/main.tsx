@@ -1,3 +1,5 @@
+// First, so Zod is set up before any schema runs (see zod-config.ts).
+import './zod-config.ts';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
