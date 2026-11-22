@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { createMemoryRouter, redirect, RouterProvider, useFetcher } from 'react-router';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createMemoryRouter, Outlet, redirect, RouterProvider, useFetcher } from 'react-router';
 import type { LiveEvent } from '../api/liveUpdates.ts';
 import { useLiveUpdates } from './useLiveUpdates.ts';
 
@@ -15,9 +15,14 @@ vi.mock('../api/liveUpdates.ts', () => ({
 
 afterEach(cleanup);
 
+// The hook sits in the layout, like in the app, so it keeps listening on the next page.
+function Layout() {
+  useLiveUpdates(1);
+  return <Outlet />;
+}
+
 // A page with a form like "Take it": its action answers with a redirect to another page.
 function Page() {
-  useLiveUpdates(1);
   const fetcher = useFetcher();
   return (
     <fetcher.Form method="post">
@@ -26,24 +31,30 @@ function Page() {
   );
 }
 
-it('a live update during a form submission does not swallow its redirect', async () => {
+it('a live update during a form submission does not swallow its redirect, and reloads after it', async () => {
   // The action waits until the test lets it finish.
   let finishAction: () => void = () => {};
   const actionDone = new Promise<void>((resolve) => {
     finishAction = resolve;
   });
+  const takenLoader = vi.fn(() => null);
   const router = createMemoryRouter(
     [
       {
         path: '/',
-        element: <Page />,
-        loader: () => null,
-        action: async () => {
-          await actionDone;
-          return redirect('/taken');
-        },
+        element: <Layout />,
+        children: [
+          {
+            index: true,
+            element: <Page />,
+            action: async () => {
+              await actionDone;
+              return redirect('/taken');
+            },
+          },
+          { path: 'taken', element: <h1>The ticket</h1>, loader: takenLoader },
+        ],
       },
-      { path: '/taken', element: <h1>The ticket</h1> },
     ],
     { initialEntries: ['/'] },
   );
@@ -57,4 +68,7 @@ it('a live update during a form submission does not swallow its redirect', async
   finishAction();
 
   expect(await screen.findByRole('heading', { name: 'The ticket' })).toBeTruthy();
+  expect(takenLoader).toHaveBeenCalledTimes(1);
+  // The reload that waited comes once the form is done: the new page loads again.
+  await waitFor(() => expect(takenLoader).toHaveBeenCalledTimes(2));
 });
