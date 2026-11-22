@@ -20,6 +20,8 @@ export type E2EUser = {
   email: string;
   password: string;
   fullName?: string;
+  /** The account's ID, for tickets created on their behalf (createTicket). */
+  id?: number;
   /** The two-factor secret, when the account uses two-factor login. */
   secret?: string;
   /** Unused recovery codes, for a login while no new app code is free yet. */
@@ -111,8 +113,11 @@ export async function createUserWithTemporaryPassword(
     headers: asAdmin(),
   });
   expect(created.status()).toBe(201);
-  const { temporaryPassword } = (await created.json()) as { temporaryPassword: string };
-  return { email, temporaryPassword };
+  const { user, temporaryPassword } = (await created.json()) as {
+    user: { id: number };
+    temporaryPassword: string;
+  };
+  return { id: user.id, email, temporaryPassword };
 }
 
 /**
@@ -139,7 +144,7 @@ async function createReadyUser(
   fullName: string,
   role: 'REQUESTER' | 'SUPPORT' | 'ADMIN',
 ): Promise<E2EUser> {
-  const { email, temporaryPassword } = await createUserWithTemporaryPassword(
+  const { id, email, temporaryPassword } = await createUserWithTemporaryPassword(
     request,
     fullName,
     role,
@@ -154,7 +159,7 @@ async function createReadyUser(
     headers: { Authorization: `Bearer ${user.accessToken}` },
   });
   expect(changed.ok()).toBe(true);
-  if (role === 'REQUESTER') return { email, password: NEW_PASSWORD, fullName };
+  if (role === 'REQUESTER') return { id, email, password: NEW_PASSWORD, fullName };
 
   // Support and Admin set up two-factor login before anything else, here through the API
   // as the setup page would (its own test is two-factor.spec.ts).
@@ -166,7 +171,7 @@ async function createReadyUser(
   });
   expect(setup.ok()).toBe(true);
   const { secret } = (await setup.json()) as { secret: string };
-  const ready: E2EUser = { email, password: NEW_PASSWORD, secret, fullName };
+  const ready: E2EUser = { id, email, password: NEW_PASSWORD, secret, fullName };
   const enabled = await request.post('/api/auth/two-factor/enable', {
     data: { code: await nextCode(ready) },
     headers,
@@ -174,6 +179,44 @@ async function createReadyUser(
   expect(enabled.ok()).toBe(true);
   ready.recoveryCodes = ((await enabled.json()) as { recoveryCodes: string[] }).recoveryCodes;
   return ready;
+}
+
+/** The category createTicket() uses, looked up once per test worker. */
+let ticketCategoryId: number | undefined;
+
+/**
+ * Creates a ticket for a requester through the API, as Support would on their behalf, in the
+ * first active category. Faster than the form, for tests that need tickets to work with.
+ * Returns the ticket's page address, e.g. /tickets/42.
+ */
+export async function createTicket(
+  request: APIRequestContext,
+  requester: E2EUser,
+  title: string,
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT' = 'MEDIUM',
+): Promise<string> {
+  if (ticketCategoryId === undefined) {
+    // Without ?includeInactive the list has only the active categories.
+    const categories = await request.get('/api/categories', { headers: asAdmin() });
+    expect(categories.ok()).toBe(true);
+    const [category] = (await categories.json()) as { id: number }[];
+    if (!category) throw new Error('No active category for the test ticket.');
+    ticketCategoryId = category.id;
+  }
+
+  const created = await request.post('/api/tickets', {
+    data: {
+      title,
+      description: 'Created by an end-to-end test.',
+      categoryId: ticketCategoryId,
+      priority,
+      requesterId: requester.id,
+    },
+    headers: asAdmin(),
+  });
+  expect(created.status()).toBe(201);
+  const ticket = (await created.json()) as { id: number };
+  return `/tickets/${ticket.id}`;
 }
 
 /**
