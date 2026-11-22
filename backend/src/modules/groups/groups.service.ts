@@ -22,7 +22,12 @@ import type { Prisma } from '../../generated/prisma/client.ts';
 import { isStaff } from '../tickets/ticket-status.ts';
 import { WAITING_TO_BE_TAKEN } from '../tickets/tickets.service.ts';
 import type { Actor } from '../tickets/ticket-status.ts';
-import { canAddMembers, canAnswerRequests, groupActions } from './groups.policy.ts';
+import {
+  canAddMembers,
+  canAnswerRequests,
+  canRemoveMembers,
+  groupActions,
+} from './groups.policy.ts';
 import type { GroupForRules } from './groups.policy.ts';
 
 const NAME_TAKEN = 'A group with this name already exists.';
@@ -92,6 +97,8 @@ function toGroup(group: GroupRow, actor: Actor): Group {
 }
 
 /** Loads one group with its members and requests, or answers 404. */
+const ALREADY_MEMBER = 'This person is already a member of this group.';
+
 async function loadGroupRow(id: number): Promise<GroupRow> {
   const group = await prisma.group.findUnique({ where: { id }, include: groupInclude });
   if (!group) throw new NotFoundError(GROUP_NOT_FOUND);
@@ -228,7 +235,7 @@ export async function updateGroup(
  * added directly, through an accepted request, left themselves, removed by an admin,
  * or removed because their role became Requester (users.service.ts).
  */
-export type MembershipChange = 'added' | 'request' | 'left' | 'removed' | 'roleChanged';
+type MembershipChange = 'added' | 'request' | 'left' | 'removed' | 'roleChanged';
 
 /** Writes the audit entry for one member added to or removed from a group. */
 export function recordMembershipChange(
@@ -267,7 +274,7 @@ export async function addMember(actor: Actor, groupId: number, userId: number): 
     ]);
   }
   const alreadyMember = group.members.some((member) => member.user.id === userId);
-  if (alreadyMember) throw new ConflictError('This person is already a member of this group.');
+  if (alreadyMember) throw new ConflictError(ALREADY_MEMBER);
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -277,7 +284,7 @@ export async function addMember(actor: Actor, groupId: number, userId: number): 
   } catch (err: unknown) {
     // Someone else added them a moment ago: the pair (group, user) is the table's key.
     if (isUniqueConstraintError(err)) {
-      throw new ConflictError('This person is already a member of this group.');
+      throw new ConflictError(ALREADY_MEMBER);
     }
     throw err;
   }
@@ -288,10 +295,12 @@ export async function addMember(actor: Actor, groupId: number, userId: number): 
 
 /** An admin removes any member; anyone else may only remove themselves (leave). */
 export async function removeMember(actor: Actor, groupId: number, userId: number): Promise<Group> {
-  await loadGroupRow(groupId);
+  // Only whether the group exists matters here; the full group is loaded once at the end.
+  const exists = await prisma.group.findUnique({ where: { id: groupId }, select: { id: true } });
+  if (!exists) throw new NotFoundError(GROUP_NOT_FOUND);
 
   const leaves = userId === actor.userId;
-  if (!leaves && actor.role !== 'ADMIN') {
+  if (!leaves && !canRemoveMembers(actor)) {
     throw new ForbiddenError('Only admins can remove other members.');
   }
 
@@ -371,7 +380,7 @@ export async function acceptRequest(
     });
   } catch (err: unknown) {
     if (isUniqueConstraintError(err)) {
-      throw new ConflictError('This person is already a member of this group.');
+      throw new ConflictError(ALREADY_MEMBER);
     }
     throw err;
   }

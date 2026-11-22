@@ -4,7 +4,7 @@
 import { twoFactorRequiredFor } from '@stubbi/shared';
 import type { PublicUser } from '@stubbi/shared';
 import { prisma } from '../../db.ts';
-import { ConflictError, HttpError } from '../../lib/errors.ts';
+import { ConflictError, HttpError, sessionExpired } from '../../lib/errors.ts';
 import { logger } from '../../lib/logger.ts';
 import { hashDummyPassword, hashPassword, verifyPassword } from '../../lib/password.ts';
 import {
@@ -21,10 +21,6 @@ import { finishLoginChallenge, startLoginChallenge } from './two-factor.service.
  * which email addresses have accounts. */
 function incorrectCredentials(): HttpError {
   return new HttpError(401, 'UNAUTHENTICATED', 'Email or password is incorrect.');
-}
-
-function sessionExpired(): HttpError {
-  return new HttpError(401, 'UNAUTHENTICATED', 'Your session has expired. Please log in again.');
 }
 
 /** The fields of a user that may be sent to the browser (never the password hash). */

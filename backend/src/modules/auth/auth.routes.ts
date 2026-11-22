@@ -23,7 +23,7 @@ import {
 } from '@stubbi/shared';
 import { config } from '../../config.ts';
 import { prisma } from '../../db.ts';
-import { HttpError } from '../../lib/errors.ts';
+import { HttpError, sessionExpired } from '../../lib/errors.ts';
 import {
   requireAuth,
   requireNewPassword,
@@ -174,7 +174,7 @@ authRouter.post(
 authRouter.post('/auth/refresh', async (req, res) => {
   const presentedToken = req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;
   if (!presentedToken) {
-    throw new HttpError(401, 'UNAUTHENTICATED', 'Your session has expired. Please log in again.');
+    throw sessionExpired();
   }
 
   const result = await authService.refresh(presentedToken);

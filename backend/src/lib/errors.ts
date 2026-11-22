@@ -43,3 +43,8 @@ export class ValidationError extends HttpError {
     super(400, 'VALIDATION_ERROR', message, details);
   }
 }
+
+/** The session (refresh token or login) is no longer valid: the person must log in again. */
+export function sessionExpired(): HttpError {
+  return new HttpError(401, 'UNAUTHENTICATED', 'Your session has expired. Please log in again.');
+}
