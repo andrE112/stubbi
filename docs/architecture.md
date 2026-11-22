@@ -914,15 +914,15 @@ flowchart TB
 |---|---|
 | Broken access control | Role middleware plus record-level policies in services; `404` for records a user may not see; tests for each rule |
 | Weak password storage | Argon2id via `node:crypto` with OWASP parameters |
-| Credential stuffing / brute force | Rate limiting per IP and per email (the code step too); equal response time for unknown emails |
+| Credential stuffing / brute force | Rate limiting of failed logins per IP and per email, with a separate counter for the code step; successful logins don't count. The backend trusts exactly one proxy (nginx in the demo, Vite in development) for the browser's address, so "per IP" means per visitor, not one counter for everybody. Equal response time for unknown emails |
 | Stolen or guessed staff password | Two-factor login (TOTP) required for Support and Admin: a code from their phone too, 5 tries per password, no code twice; secrets encrypted in the database ([ADR-010](adr/010-two-factor-login.md)) |
 | Token theft | The refresh token is a random 256-bit value in an httpOnly cookie, stored only as a hash, rotated on every use, with family-wide revocation when a used token reappears. The access token lives 10 minutes and is never written to storage |
 | CSRF | The access token travels in a header, which browsers never attach by themselves. The refresh cookie is `SameSite=Strict` and limited to `/api/auth`, and those endpoints also check the `Origin` header. No CORS |
 | Injection | Zod validation on every input; Prisma parameterises all queries; `$queryRaw` only with tagged templates |
 | XSS | React escapes output; Markdown is rendered by `react-markdown` without raw HTML and without images from other sites; in the demo nginx sends a strict Content-Security-Policy with the app (see *Security headers* below), and `helmet` sends one with the API's responses |
 | Malicious uploads | Size limit, MIME allow-list, random storage file names, downloads sent with `Content-Disposition: attachment` after a permission check |
-| Security misconfiguration | `helmet` headers on the API, nginx security headers on the app, secrets only in `.env` (never committed), validated config, generic `500` messages |
-| Vulnerable dependencies | Minimal dependency policy, `npm audit` in CI, lockfile committed |
+| Security misconfiguration | `helmet` headers on the API, nginx security headers on the app, validated config, generic `500` messages. Real secrets only in `.env` (never committed); the committed ones (`.env.example`, the defaults in `compose.prod.yaml`) are public, so everything that uses them is reachable from the same computer only: the backend listens on `127.0.0.1` (`HOST`), and Docker publishes the demo (`127.0.0.1:8080`) and the development database (`127.0.0.1:5432`) on the local address only. Opening it to the network (`HOST=0.0.0.0`, other port bindings) needs secrets of your own first |
+| Vulnerable dependencies | Minimal dependency policy, `npm audit --audit-level=high` in CI (the *checks* job fails on a known high or critical vulnerability), lockfile committed |
 | Repudiation | Immutable `TicketEvent` history and `AuditLog` for admin actions |
 
 ### Security headers and Content-Security-Policy

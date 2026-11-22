@@ -7,6 +7,11 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   // z.coerce.number() turns the string from process.env into a number before validating it.
   PORT: z.coerce.number().int().positive().default(3000),
+  // The network address the backend listens on. 127.0.0.1 means "this computer only":
+  // nobody else on the network can reach it, even though development uses the public
+  // example secrets from .env.example. The Docker demo sets 0.0.0.0, so the nginx
+  // container can reach it inside Docker's own network (the port isn't published).
+  HOST: z.string().min(1, 'HOST must not be empty.').default('127.0.0.1'),
   DATABASE_URL: z
     .string({ error: 'DATABASE_URL is required.' })
     .min(1, 'DATABASE_URL is required.'),
@@ -28,8 +33,9 @@ const envSchema = z.object({
   APP_ORIGIN: z
     .url('APP_ORIGIN must be a full URL, e.g. http://localhost:5173.')
     .default('http://localhost:5173'),
-  // Failed logins allowed per 15 minutes, per IP address and per email. The
-  // end-to-end tests raise it, because they sign in many times from one address.
+  // Failed logins allowed per 15 minutes, per IP address and per email (a successful
+  // login doesn't count). The end-to-end tests raise it, because they sign in many times
+  // from one address.
   LOGIN_RATE_LIMIT: z.coerce.number().int().positive().max(1000).default(10),
   ACCESS_TOKEN_MINUTES: z.coerce.number().int().positive().max(60).default(10),
   REFRESH_TOKEN_DAYS: z.coerce.number().int().positive().max(90).default(7),
@@ -63,6 +69,7 @@ function loadConfig() {
   return {
     nodeEnv: result.data.NODE_ENV,
     port: result.data.PORT,
+    host: result.data.HOST,
     databaseUrl: result.data.DATABASE_URL,
     jwtSecret: result.data.JWT_SECRET,
     totpEncryptionKey: result.data.TOTP_ENCRYPTION_KEY,
