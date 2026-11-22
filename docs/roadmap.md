@@ -324,7 +324,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [ ] Full `/security-review` pass, OWASP Top 10 checklist, `npm audit`
 - [x] Content-Security-Policy and security headers for the app in the demo (nginx, `docker/security-headers.conf`), checked with the whole end-to-end suite against the demo build: no violations (2026-11-20)
 - [ ] Accessibility pass: keyboard navigation, focus, contrast, labels (WCAG 2.1 AA target)
-- [ ] Performance: indexes for list filters, check query counts, 10,000-ticket test data meets the 500 ms target
+- [x] Performance: indexes for list filters, check query counts, 10,000-ticket test data meets the 500 ms target. Every list and detail stays under 500 ms with 10,000 tickets (list and detail 4–12 ms, the slowest search 101 ms); the search, statistics, reports and Assignees sort were made 2–5 times faster, and two indexes were added (architecture.md *Performance*, 2026-11-22)
 - [ ] Realistic demo data seed for the defence
 - [ ] `/simplify` pass on the most complex modules
 
