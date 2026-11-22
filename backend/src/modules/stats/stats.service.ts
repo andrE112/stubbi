@@ -55,48 +55,77 @@ export async function getUserStats(
 async function staffStats(user: StatsUser, now: Date): Promise<StaffStats> {
   const userId = user.id;
 
-  // Four queries that don't depend on each other, so they run at the same time
-  // (Promise.all waits for all of them):
-  const [active, resolved, closed, written] = await Promise.all([
-    // Open tickets they are on now: the same rule as "Assigned to me" in the ticket list.
+  // The tickets they are or were on, as conditions for the database rather than lists of
+  // ticket ids. A busy person was on thousands of tickets, and a query with
+  // `id IN (<thousands of ids>)` is slow to send (docs/architecture.md "Performance"); a
+  // condition like "has an outcome record of this person" becomes a small sub-query instead.
+  //   - activeNow: open tickets they are on now, the same rule as "Assigned to me";
+  //   - resolvedBy / closedBy: resolved or closed while they were on the ticket (recorded
+  //     at that moment in TicketOutcomeMember).
+  const activeNow: Prisma.TicketWhereInput = {
+    AND: [assignedTo(userId), { status: { in: ['NEW', 'IN_PROGRESS', 'WAITING_ON_REQUESTER'] } }],
+  };
+  const resolvedBy: Prisma.TicketWhereInput = {
+    outcomeMembers: { some: { userId, outcome: 'RESOLVED' } },
+  };
+  const closedBy: Prisma.TicketWhereInput = {
+    outcomeMembers: { some: { userId, outcome: 'CLOSED' } },
+  };
+
+  // Questions that don't depend on each other, so they run at the same time
+  // (Promise.all waits for all of them). Each is a plain query on one table; the records and
+  // their tickets are matched up below by ticket id.
+  const [
+    active,
+    resolvedRecords,
+    resolvedTickets,
+    closedRecords,
+    closedTickets,
+    written,
+    reopenings,
+    firstReplies,
+  ] = await Promise.all([
     prisma.ticket.findMany({
-      where: {
-        AND: [
-          assignedTo(userId),
-          { status: { in: ['NEW', 'IN_PROGRESS', 'WAITING_ON_REQUESTER'] } },
-        ],
-      },
+      where: activeNow,
       select: { id: true, status: true, createdAt: true },
     }),
-    // Resolved and closed while they were on the ticket (recorded at that moment).
     prisma.ticketOutcomeMember.findMany({
       where: { userId, outcome: 'RESOLVED' },
-      select: {
-        ticketId: true,
-        recordedAt: true,
-        ticket: { select: { createdAt: true, rating: true } },
-      },
+      select: { ticketId: true, recordedAt: true },
+    }),
+    prisma.ticket.findMany({
+      where: resolvedBy,
+      select: { id: true, createdAt: true, rating: true },
     }),
     prisma.ticketOutcomeMember.findMany({
       where: { userId, outcome: 'CLOSED' },
-      select: { recordedAt: true, ticket: { select: { id: true, closeReason: true } } },
+      select: { recordedAt: true },
     }),
+    prisma.ticket.findMany({ where: closedBy, select: { id: true, closeReason: true } }),
     // What they wrote themselves: public replies (status notes included) and internal notes.
     prisma.comment.groupBy({
       by: ['isInternal'],
       where: { authorId: userId },
       _count: { _all: true },
     }),
+    // The requesters' reopenings of the tickets they resolved.
+    prisma.ticketEvent.findMany({
+      where: { ...REOPENED, ticket: resolvedBy },
+      select: { ticketId: true, createdAt: true },
+    }),
+    firstReplyTimes([activeNow, resolvedBy, closedBy]),
   ]);
   const writtenCount = (isInternal: boolean) =>
     written.find((row) => row.isInternal === isInternal)?._count._all ?? 0;
+  const resolvedTicketById = new Map(resolvedTickets.map((ticket) => [ticket.id, ticket]));
 
-  // Every ticket they are or were on, for the first-reply average.
-  const theirTicketIds = new Set([
-    ...active.map((ticket) => ticket.id),
-    ...resolved.map((row) => row.ticketId),
-    ...closed.map((row) => row.ticket.id),
-  ]);
+  // A resolved ticket counts as reopened when the requester sent it back to In progress
+  // later than the moment recorded for the person.
+  const reopened = resolvedRecords.filter((record) =>
+    reopenings.some(
+      (event) => event.ticketId === record.ticketId && event.createdAt > record.recordedAt,
+    ),
+  ).length;
 
   return {
     kind: 'staff',
@@ -109,26 +138,28 @@ async function staffStats(user: StatsUser, now: Date): Promise<StaffStats> {
         .length,
       oldestCreatedAt: oldest(active.map((ticket) => ticket.createdAt))?.toISOString() ?? null,
     },
-    resolved: {
-      total: resolved.length,
-      reopened: await countReopenedAfter(resolved),
-    },
-    closed: await closeBreakdown(closed.map((row) => row.ticket)),
+    resolved: { total: resolvedRecords.length, reopened },
+    closed: await closeBreakdown(closedTickets, {
+      ticket: { AND: [closedBy, { closeReason: null }] },
+    }),
     speed: {
-      firstReplyHours: await averageFirstReplyHours([...theirTicketIds]),
+      firstReplyHours: averageReplyHours(firstReplies),
       // The record keeps the first time a ticket was resolved, so this is creation to that.
       resolutionHours: averageHours(
-        resolved.map((row) => row.recordedAt.getTime() - row.ticket.createdAt.getTime()),
+        resolvedRecords.flatMap((record) => {
+          const ticket = resolvedTicketById.get(record.ticketId);
+          return ticket ? [record.recordedAt.getTime() - ticket.createdAt.getTime()] : [];
+        }),
       ),
     },
     satisfaction: summarizeRatings(
-      resolved.flatMap((row) => (row.ticket.rating === null ? [] : [row.ticket.rating])),
+      resolvedTickets.flatMap((ticket) => (ticket.rating === null ? [] : [ticket.rating])),
     ),
     activity: {
       publicReplies: writtenCount(false),
       internalNotes: writtenCount(true),
       closedPerWeek: countPerWeek(
-        closed.map((row) => row.recordedAt),
+        closedRecords.map((record) => record.recordedAt),
         now,
       ),
     },
@@ -136,66 +167,58 @@ async function staffStats(user: StatsUser, now: Date): Promise<StaffStats> {
 }
 
 /**
- * How many of these resolved tickets the requester reopened afterwards: a status change
- * from Resolved back to In progress later than the moment recorded for the person.
- */
-async function countReopenedAfter(
-  resolved: { ticketId: number; recordedAt: Date }[],
-): Promise<number> {
-  if (resolved.length === 0) return 0;
-  const reopenings = await prisma.ticketEvent.findMany({
-    where: { ticketId: { in: resolved.map((row) => row.ticketId) }, ...REOPENED },
-    select: { ticketId: true, createdAt: true },
-  });
-  return resolved.filter((row) =>
-    reopenings.some((event) => event.ticketId === row.ticketId && event.createdAt > row.recordedAt),
-  ).length;
-}
-
-/**
- * When each of these tickets got its first public reply by Support or Admin, by ticket id.
- * A reply by the requester themselves doesn't count, even when they are Support (someone
- * asking for help as a requester). Tickets nobody has replied to yet are not in the
- * result. The role is the author's role today. The reports use this too (F-17).
+ * When each ticket matching ANY of these conditions got its first public reply by Support or
+ * Admin, by ticket id. A reply by the requester themselves doesn't count, even when they are
+ * Support (someone asking for help as a requester). Tickets nobody has replied to yet are not
+ * in the result. The role is the author's role today. The reports use this too (F-17).
+ *
+ * The tickets are given as conditions, not as a list of ids, for the reason explained in
+ * staffStats. And one query per condition instead of one with `OR`: PostgreSQL plans an OR
+ * of such sub-queries badly here (over 200 ms for a busy person, ~17 ms for each one alone).
  */
 export async function firstReplyTimes(
-  ticketIds: number[],
+  conditions: Prisma.TicketWhereInput[],
 ): Promise<Map<number, { createdAt: Date; repliedAt: Date }>> {
+  const [replyLists, ticketLists] = await Promise.all([
+    Promise.all(
+      conditions.map((where) =>
+        prisma.comment.findMany({
+          where: {
+            ticket: where,
+            isInternal: false,
+            author: { role: { in: ['SUPPORT', 'ADMIN'] } },
+          },
+          select: { ticketId: true, authorId: true, createdAt: true },
+        }),
+      ),
+    ),
+    Promise.all(
+      conditions.map((where) =>
+        prisma.ticket.findMany({ where, select: { id: true, createdAt: true, requesterId: true } }),
+      ),
+    ),
+  ]);
+  const ticketById = new Map(ticketLists.flat().map((ticket) => [ticket.id, ticket]));
+  // Oldest first, so the first reply seen for a ticket is its first reply. A ticket matching
+  // two conditions brings its replies twice; the `has` check below skips the copies.
+  const replies = replyLists.flat().sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+
   const firstReply = new Map<number, { createdAt: Date; repliedAt: Date }>();
-  if (ticketIds.length === 0) return firstReply;
-
-  const replies = await prisma.comment.findMany({
-    where: {
-      ticketId: { in: ticketIds },
-      isInternal: false,
-      author: { role: { in: ['SUPPORT', 'ADMIN'] } },
-    },
-    orderBy: { createdAt: 'asc' },
-    select: {
-      ticketId: true,
-      authorId: true,
-      createdAt: true,
-      ticket: { select: { createdAt: true, requesterId: true } },
-    },
-  });
-
-  // Oldest first, so the first reply seen for a ticket is its first reply.
   for (const reply of replies) {
-    if (reply.authorId === reply.ticket.requesterId || firstReply.has(reply.ticketId)) continue;
-    firstReply.set(reply.ticketId, {
-      createdAt: reply.ticket.createdAt,
-      repliedAt: reply.createdAt,
-    });
+    // The lists are read at the same time, so a ticket changed in between may be missing.
+    const ticket = ticketById.get(reply.ticketId);
+    if (!ticket || reply.authorId === ticket.requesterId || firstReply.has(reply.ticketId)) {
+      continue;
+    }
+    firstReply.set(reply.ticketId, { createdAt: ticket.createdAt, repliedAt: reply.createdAt });
   }
   return firstReply;
 }
 
-/**
- * The average time from a ticket's creation to its first reply (see firstReplyTimes), over
- * these tickets, in hours. Null when none of them has been replied to.
- */
-export async function averageFirstReplyHours(ticketIds: number[]): Promise<number | null> {
-  const replies = await firstReplyTimes(ticketIds);
+/** The average time from creation to the first reply (see firstReplyTimes), in hours. */
+export function averageReplyHours(
+  replies: Map<number, { createdAt: Date; repliedAt: Date }>,
+): number | null {
   return averageHours(
     [...replies.values()].map((reply) => reply.repliedAt.getTime() - reply.createdAt.getTime()),
   );
@@ -211,6 +234,7 @@ async function requesterStats(user: StatsUser): Promise<RequesterStats> {
     select: { id: true, status: true, closeReason: true },
   });
   const open = tickets.filter((ticket) => ticket.status !== 'CLOSED');
+  const closed = tickets.filter((ticket) => ticket.status === 'CLOSED');
   const countOpen = (status: string) => open.filter((ticket) => ticket.status === status).length;
 
   // How many times they sent a resolved ticket of theirs back to Support.
@@ -230,7 +254,12 @@ async function requesterStats(user: StatsUser): Promise<RequesterStats> {
     },
     outcomes: {
       raised: tickets.length,
-      closed: await closeBreakdown(tickets.filter((ticket) => ticket.status === 'CLOSED')),
+      // A requester's own tickets are few, so here their ids are the quickest condition.
+      closed: await closeBreakdown(closed, {
+        ticketId: {
+          in: closed.filter((ticket) => ticket.closeReason === null).map((ticket) => ticket.id),
+        },
+      }),
       reopened,
     },
   };
@@ -253,18 +282,20 @@ const REOPENED: Prisma.TicketEventWhereInput = {
 /**
  * How closed tickets ended. A ticket closed without a reason had been resolved: either the
  * requester confirmed it, or the system closed it after 7 days. The system's close is the
- * one without a person in the history (actor null).
+ * one without a person in the history (actor null). `solvedTickets` says whose history to
+ * search: the tickets closed without a reason among these, by id or as a condition.
  */
 async function closeBreakdown(
-  tickets: { id: number; closeReason: CloseReason | null }[],
+  tickets: { closeReason: CloseReason | null }[],
+  solvedTickets: Prisma.TicketEventWhereInput,
 ): Promise<CloseBreakdown> {
-  const solvedIds = tickets.filter((ticket) => ticket.closeReason === null).map((t) => t.id);
+  const solved = tickets.filter((ticket) => ticket.closeReason === null).length;
   const automatically =
-    solvedIds.length === 0
+    solved === 0
       ? 0
       : await prisma.ticketEvent.count({
           where: {
-            ticketId: { in: solvedIds },
+            ...solvedTickets,
             type: 'STATUS_CHANGED',
             actorId: null,
             details: { path: ['to'], equals: 'CLOSED' },
@@ -275,7 +306,7 @@ async function closeBreakdown(
 
   return {
     total: tickets.length,
-    solvedConfirmed: solvedIds.length - automatically,
+    solvedConfirmed: solved - automatically,
     solvedAutomatically: automatically,
     duplicate: withReason('DUPLICATE'),
     invalid: withReason('INVALID'),
