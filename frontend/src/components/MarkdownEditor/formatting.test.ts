@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFormat } from './formatting.ts';
+import { applyFormat, changedRange } from './formatting.ts';
 import type { Format, TextState } from './formatting.ts';
 
 /** Text with the selection marked by [ and ] (or just | for a cursor). */
@@ -56,5 +56,26 @@ describe('toolbar formatting', () => {
     expect(format('first\nsec[ond\nthi]rd\nlast', 'bulletList')).toBe(
       'first\n- second\n- third|\nlast',
     );
+  });
+});
+
+describe('changedRange', () => {
+  it('finds the one part that differs', () => {
+    expect(changedRange('hello world', 'hello **world**')).toEqual({
+      from: 6,
+      to: 11,
+      insert: '**world**',
+    });
+    expect(changedRange('**bold** text', 'bold text')).toEqual({ from: 0, to: 8, insert: 'bold' });
+  });
+
+  it('handles repeated letters at the seam without counting them twice', () => {
+    // "aa" -> "aaa": one "a" added, not a range that overlaps itself.
+    expect(changedRange('aa', 'aaa')).toEqual({ from: 2, to: 2, insert: 'a' });
+    expect(changedRange('aaa', 'aa')).toEqual({ from: 2, to: 3, insert: '' });
+  });
+
+  it('is empty for an unchanged text', () => {
+    expect(changedRange('same', 'same')).toEqual({ from: 4, to: 4, insert: '' });
   });
 });
