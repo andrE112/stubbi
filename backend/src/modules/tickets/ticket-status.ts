@@ -45,7 +45,8 @@ export const TRANSITIONS: readonly TransitionRule[] = [
     comment: 'required',
     closeReason: 'not-allowed',
   },
-  // Support picks it up again. (In Step 6 a requester's reply will do this automatically.)
+  // Support picks it up again. (A requester's public reply does this by itself: see
+  // replyResumesWork below.)
   {
     from: ['WAITING_ON_REQUESTER'],
     to: 'IN_PROGRESS',
@@ -92,6 +93,22 @@ function mayUse(rule: TransitionRule, ticket: TicketForRules, actor: Actor): boo
 }
 
 /** The rule for this change, or undefined when this person may not make it. */
+/**
+ * A requester's public reply to a ticket that waits on them puts it back to In progress by
+ * itself (§5: "Requester (automatically, by commenting)"). "The requester" is the person the
+ * ticket is for, whatever their role: a Support user who asked for help themselves answers
+ * as the requester too. An internal note never counts: the requester can't write one.
+ */
+export function replyResumesWork(
+  ticket: TicketForRules,
+  actor: Actor,
+  isInternal: boolean,
+): boolean {
+  return (
+    !isInternal && actor.userId === ticket.requesterId && ticket.status === 'WAITING_ON_REQUESTER'
+  );
+}
+
 export function findTransition(
   ticket: TicketForRules,
   actor: Actor,

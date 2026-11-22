@@ -32,7 +32,9 @@ import type {
   TicketEvent,
   TicketListItem,
   TicketListQuery,
+  TicketPriority,
   TicketSortField,
+  TicketStatus,
   UpdateTicketRequest,
 } from '@stubbi/shared';
 import { prisma } from '../../db.ts';
@@ -45,7 +47,12 @@ import { escapeLikePattern } from '../../lib/search.ts';
 import { deleteStoredFiles, storeFiles } from '../../lib/uploads.ts';
 import type { CheckedFile, StoredFile } from '../../lib/uploads.ts';
 import type { Prisma } from '../../generated/prisma/client.ts';
-import { findTransition, isStaff, transitionInputProblems } from './ticket-status.ts';
+import {
+  findTransition,
+  isStaff,
+  replyResumesWork,
+  transitionInputProblems,
+} from './ticket-status.ts';
 import type { Actor } from './ticket-status.ts';
 import {
   canAddInternalNote,
@@ -287,6 +294,32 @@ function addEvent(
 
 const CHANGED_MEANWHILE =
   'Someone else changed this ticket at the same moment. Reload it and try again.';
+
+/**
+ * Locks the ticket's row for the rest of the transaction, if its status is still the one
+ * the rules were checked against. The conditional update (status unchanged) refuses when
+ * someone started, resolved or closed the ticket in the meantime; while the transaction
+ * runs, nobody else can change the ticket, so the checks that follow stay true.
+ */
+async function lockTicket(db: Prisma.TransactionClient, id: number, status: TicketStatus) {
+  const { count } = await db.ticket.updateMany({
+    where: { id, status },
+    data: { updatedAt: new Date() },
+  });
+  if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
+}
+
+/** Assigns the acting person to the ticket, with the matching history entry. */
+async function assignActor(db: Prisma.TransactionClient, ticketId: number, actorId: number) {
+  await db.ticketAssignee.create({ data: { ticketId, userId: actorId } });
+  const me = await db.user.findUniqueOrThrow({ where: { id: actorId }, ...personFields });
+  await addEvent(db, ticketId, actorId, 'ASSIGNEES_CHANGED', {
+    added: [me],
+    removed: [],
+    addedGroups: [],
+    removedGroups: [],
+  });
+}
 const TICKET_CLOSED = 'A closed ticket cannot be changed.';
 
 // ---------------------------------------------------------------------------
@@ -656,7 +689,7 @@ export async function updateTicket(
     editedFields.push('description');
   }
 
-  let priorityChange: { from: string; to: string } | undefined;
+  let priorityChange: { from: TicketPriority; to: TicketPriority } | undefined;
   if (input.priority !== undefined && input.priority !== ticket.priority) {
     priorityChange = { from: ticket.priority, to: input.priority };
     data.priority = input.priority;
@@ -687,8 +720,8 @@ export async function updateTicket(
     // the ticket was resolved, in time for the deadline it had then. This happens after the
     // update above, which locked the ticket's row: a reply saved at the same moment either
     // came before (and its firstRespondedAt is seen here) or waits until this is done.
-    if (input.priority !== undefined && priorityChange) {
-      const deadlines = dueDates(ticket.createdAt, await targetFor(tx, input.priority));
+    if (priorityChange) {
+      const deadlines = dueDates(ticket.createdAt, await targetFor(tx, priorityChange.to));
       await tx.ticket.updateMany({
         where: { id, firstRespondedAt: null },
         data: { responseDueAt: deadlines.responseDueAt },
@@ -716,29 +749,29 @@ export async function updateTicket(
   return loadDetail(id, actor);
 }
 
-/**
- * The tickets someone works on: assigned to them personally, or to a group they are a
- * member of now. The ticket list's "Assigned to me" and the profile statistics both use it,
- * so the two always count the same tickets.
- */
-/**
- * A person's teams' queue (F-24): the active tickets assigned to a group they are in that
- * no person has taken yet. Taking one (or starting work on it) assigns someone personally,
- * and it leaves the queue.
- */
-export function inQueueOf(userId: number): Prisma.TicketWhereInput {
-  return {
-    ...WAITING_TO_BE_TAKEN,
-    groups: { some: { group: { members: { some: { userId } } } } },
-  };
-}
-
 /** Active, and no person assigned: what makes a ticket of a group wait in its queue. */
 export const WAITING_TO_BE_TAKEN = {
   status: { in: [...ACTIVE_STATUSES] },
   assignees: { none: {} },
 } satisfies Prisma.TicketWhereInput;
 
+/**
+ * A person's teams' queue (F-24): the active tickets assigned to a group they are in that
+ * no person has taken yet. Taking one (or starting work on it) assigns someone personally,
+ * and it leaves the queue.
+ */
+function inQueueOf(userId: number): Prisma.TicketWhereInput {
+  return {
+    ...WAITING_TO_BE_TAKEN,
+    groups: { some: { group: { members: { some: { userId } } } } },
+  };
+}
+
+/**
+ * The tickets someone works on: assigned to them personally, or to a group they are a
+ * member of now. The ticket list's "Assigned to me" and the profile statistics both use it,
+ * so the two always count the same tickets.
+ */
 export function assignedTo(userId: number): Prisma.TicketWhereInput {
   return {
     OR: [
@@ -870,19 +903,7 @@ export async function changeStatus(
     // lock it the same way, so nobody can be added or removed between the count and the start.
     if (ticket.status === 'NEW' && input.status === 'IN_PROGRESS') {
       const people = await tx.ticketAssignee.count({ where: { ticketId: id } });
-      if (people === 0) {
-        await tx.ticketAssignee.create({ data: { ticketId: id, userId: actor.userId } });
-        const me = await tx.user.findUniqueOrThrow({
-          where: { id: actor.userId },
-          ...personFields,
-        });
-        await addEvent(tx, id, actor.userId, 'ASSIGNEES_CHANGED', {
-          added: [me],
-          removed: [],
-          addedGroups: [],
-          removedGroups: [],
-        });
-      }
+      if (people === 0) await assignActor(tx, id, actor.userId);
     }
     return comment?.id ?? null;
   });
@@ -1037,14 +1058,9 @@ export async function setAssignees(
   if (changes === 0) return loadDetail(id, actor);
 
   await prisma.$transaction(async (tx) => {
-    // The conditional update, as in changeStatus: it refuses if the ticket was started or
-    // closed in the meantime. It also locks the ticket's row until this transaction ends,
-    // so nobody else can change the assignees while this one does.
-    const { count } = await tx.ticket.updateMany({
-      where: { id, status: ticket.status },
-      data: { updatedAt: new Date() },
-    });
-    if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
+    // Refuses if the ticket was started or closed in the meantime, and keeps anybody else
+    // from changing the assignees while this transaction runs.
+    await lockTicket(tx, id, ticket.status);
 
     // Did someone change the people or groups just before the lock? Then the differences
     // were worked out from old lists, so refuse rather than save a wrong history entry.
@@ -1113,13 +1129,9 @@ export async function takeTicket(actor: Actor, id: number): Promise<TicketDetail
   if (!canAssign(ticket, actor)) throw new ConflictError(TICKET_CLOSED);
 
   await prisma.$transaction(async (tx) => {
-    // Locks the ticket's row, as in setAssignees, so two people taking it at the same
-    // moment are handled one after the other: the second one sees the first.
-    const { count } = await tx.ticket.updateMany({
-      where: { id, status: ticket.status },
-      data: { updatedAt: new Date() },
-    });
-    if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
+    // Two people taking it at the same moment are handled one after the other: the
+    // second one sees the first.
+    await lockTicket(tx, id, ticket.status);
 
     const people = await tx.ticketAssignee.findMany({
       where: { ticketId: id },
@@ -1129,14 +1141,7 @@ export async function takeTicket(actor: Actor, id: number): Promise<TicketDetail
       const names = people.map((row) => row.user.fullName).join(', ');
       throw new ConflictError(`This ticket has been taken already: ${names}.`);
     }
-    await tx.ticketAssignee.create({ data: { ticketId: id, userId: actor.userId } });
-    const me = await tx.user.findUniqueOrThrow({ where: { id: actor.userId }, ...personFields });
-    await addEvent(tx, id, actor.userId, 'ASSIGNEES_CHANGED', {
-      added: [me],
-      removed: [],
-      addedGroups: [],
-      removedGroups: [],
-    });
+    await assignActor(tx, id, actor.userId);
   });
 
   // Nobody is told: the only person added is the one who did it.
@@ -1178,12 +1183,7 @@ export async function addComment(
     );
   }
 
-  // "The requester" is the person the ticket is for, whatever their role: a Support user
-  // who asked for help themselves answers as the requester too (as in ticket-status.ts).
-  const reopensForSupport =
-    !input.isInternal &&
-    actor.userId === ticket.requesterId &&
-    ticket.status === 'WAITING_ON_REQUESTER';
+  const reopensForSupport = replyResumesWork(ticket, actor, input.isInternal);
 
   const comment = await storeFiles(files, (stored) =>
     prisma.$transaction(async (tx) => {
@@ -1243,11 +1243,7 @@ export async function addTicketAttachments(
   await storeFiles(files, (stored) =>
     prisma.$transaction(async (tx) => {
       // Same check as for a comment: the status must still be the one the rules saw.
-      const { count } = await tx.ticket.updateMany({
-        where: { id, status: ticket.status },
-        data: { updatedAt: new Date() },
-      });
-      if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
+      await lockTicket(tx, id, ticket.status);
 
       await tx.attachment.createMany({ data: attachmentRows(stored, id, actor.userId) });
     }),
