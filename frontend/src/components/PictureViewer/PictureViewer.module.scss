@@ -17,6 +17,11 @@
   box-shadow: var(--shadow-md);
   color: var(--color-neutral-0);
   background: var(--color-neutral-900);
+  // The focus ring (mixins.focus-ring) is drawn in --color-primary. The light theme's
+  // dark blue is too dark to see on this dark background (2.9:1), so inside the viewer
+  // the ring is white (18:1). Setting a custom property here changes it only for the
+  // viewer and what is inside it.
+  --color-primary: var(--color-neutral-0);
 
   &[open] {
     display: flex;
@@ -105,11 +110,12 @@
   text-align: center;
 }
 
+// The theme's own error colours: white on the dark theme's light red was unreadable.
 .message {
   margin: 0;
   padding: var(--space-2) var(--space-4);
-  color: var(--color-neutral-0);
-  background: var(--color-danger);
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
 }
 
 // The area under the toolbar: the picture, with the arrows on top at both sides.
