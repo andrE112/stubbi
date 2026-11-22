@@ -320,7 +320,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 **Goal:** confidence that the system is correct, secure, accessible and fast enough.
 
 - [ ] Playwright E2E suite covering the main scenarios for every role
-- [ ] Close gaps in test coverage
+- [x] Close gaps in test coverage (2026-11-22): `npm run test:coverage` with `@vitest/coverage-v8`; backend 96 % of lines, frontend 94 %, shared 90 %. New tests for the SLA rules, article previews and rating summaries in `shared`, the recovery codes (which now save their file the same way as attachments), the password field, and the change-password page's server error and success
 - [ ] Full `/security-review` pass, OWASP Top 10 checklist, `npm audit`
 - [x] Content-Security-Policy and security headers for the app in the demo (nginx, `docker/security-headers.conf`), checked with the whole end-to-end suite against the demo build: no violations (2026-11-20)
 - [ ] Accessibility pass: keyboard navigation, focus, contrast, labels (WCAG 2.1 AA target)

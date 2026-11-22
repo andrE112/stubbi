@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { PublicUser } from '@stubbi/shared';
 import { login, logout } from '../../api/auth.ts';
+import { apiError } from '../../test/stubApi.ts';
 import {
   ChangePasswordPage,
   changePasswordAction,
@@ -28,11 +29,14 @@ const testUser: PublicUser = {
 // One fetch stub handles every /api/auth/* call this page's tests can make:
 // logging the test user in first (so the page's loader sees someone logged in),
 // a possible /auth/refresh from the loader's one-time startup check, and the
-// change-password submission itself.
-function stubFetch() {
+// change-password submission itself (answered by `passwordAnswer`).
+function stubFetch(passwordAnswer?: () => Response) {
   const fetchMock = vi.fn((url: string) => {
     if (url.includes('/auth/login') || url.includes('/auth/refresh')) {
       return Promise.resolve(Response.json({ accessToken: 'token-abc', user: testUser }));
+    }
+    if (url.includes('/auth/password') && passwordAnswer) {
+      return Promise.resolve(passwordAnswer());
     }
     throw new Error(`Unexpected fetch to ${url}`);
   });
@@ -40,8 +44,8 @@ function stubFetch() {
   return fetchMock;
 }
 
-async function renderChangePasswordPage() {
-  stubFetch();
+async function renderChangePasswordPage(passwordAnswer?: () => Response) {
+  stubFetch(passwordAnswer);
   // Logs the test user in first, so changePasswordLoader's requireUser() check
   // (frontend/src/auth/guards.ts) finds someone logged in instead of redirecting to
   // /login.
@@ -55,6 +59,7 @@ async function renderChangePasswordPage() {
         loader: changePasswordLoader,
         action: changePasswordAction,
       },
+      { path: '/', element: <p>Home page</p> },
     ],
     { initialEntries: ['/change-password'] },
   );
@@ -87,5 +92,28 @@ describe('ChangePasswordPage', () => {
     await fillAndSubmit('current-password', 'Valid1234!@', 'Different1234!@');
 
     expect(await screen.findByText('Passwords do not match.')).toBeTruthy();
+  });
+
+  it("shows the server's answer when the current password is wrong", async () => {
+    await renderChangePasswordPage(() =>
+      apiError(401, 'UNAUTHENTICATED', 'Your current password is incorrect.'),
+    );
+
+    await fillAndSubmit('wrong-password', 'Valid1234!@', 'Valid1234!@');
+
+    expect(await screen.findByText('Your current password is incorrect.')).toBeTruthy();
+  });
+
+  it('goes on to the app once the new password is saved', async () => {
+    await renderChangePasswordPage(() =>
+      Response.json({
+        accessToken: 'token-new',
+        user: { ...testUser, mustChangePassword: false },
+      }),
+    );
+
+    await fillAndSubmit('temporary-password', 'Valid1234!@', 'Valid1234!@');
+
+    expect(await screen.findByText('Home page')).toBeTruthy();
   });
 });
