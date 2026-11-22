@@ -120,12 +120,17 @@ async function staffStats(user: StatsUser, now: Date): Promise<StaffStats> {
   const resolvedTicketById = new Map(resolvedTickets.map((ticket) => [ticket.id, ticket]));
 
   // A resolved ticket counts as reopened when the requester sent it back to In progress
-  // later than the moment recorded for the person.
-  const reopened = resolvedRecords.filter((record) =>
-    reopenings.some(
-      (event) => event.ticketId === record.ticketId && event.createdAt > record.recordedAt,
-    ),
-  ).length;
+  // later than the moment recorded for the person. Only each ticket's latest reopening
+  // matters for that, so it is looked up in a Map instead of searching the whole list.
+  const lastReopening = new Map<number, Date>();
+  for (const event of reopenings) {
+    const last = lastReopening.get(event.ticketId);
+    if (!last || event.createdAt > last) lastReopening.set(event.ticketId, event.createdAt);
+  }
+  const reopened = resolvedRecords.filter((record) => {
+    const last = lastReopening.get(record.ticketId);
+    return last !== undefined && last > record.recordedAt;
+  }).length;
 
   return {
     kind: 'staff',
@@ -152,6 +157,8 @@ async function staffStats(user: StatsUser, now: Date): Promise<StaffStats> {
         }),
       ),
     },
+    // Each ticket they resolved counts its rating once, also when they resolved it twice
+    // (reopened, then resolved again). Before Step 10 such a ticket counted twice.
     satisfaction: summarizeRatings(
       resolvedTickets.flatMap((ticket) => (ticket.rating === null ? [] : [ticket.rating])),
     ),
