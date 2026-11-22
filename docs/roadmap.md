@@ -326,7 +326,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [x] Accessibility pass: keyboard navigation, focus, contrast, labels (WCAG 2.1 AA target). Reviewed against the code and fixed (2026-11-22): stronger field borders, a title per page, focus moves to the first field with an error, always-present live regions, and a few names and heading levels.
 - [x] Performance: indexes for list filters, check query counts, 10,000-ticket test data meets the 500 ms target. Every list and detail stays under 500 ms with 10,000 tickets (list and detail 4–12 ms, the slowest search 101 ms); the search, statistics, reports and Assignees sort were made 2–5 times faster, and two indexes were added (architecture.md *Performance*, 2026-11-22)
 - [ ] Realistic demo data seed for the defence
-- [ ] `/simplify` pass on the most complex modules
+- [x] `/simplify` pass on the most complex modules (2026-11-22): the six largest (`tickets.service.ts`, `notifications.events.ts`, `groups.service.ts`, `two-factor.service.ts`, the ticket list page and the Markdown editor) were reviewed for reuse, simplification, efficiency and rules in the wrong place. Repeated steps became small helpers, notifications use the tickets policy's visibility rules, the rule that a requester's reply ends *Waiting on requester* moved into `ticket-status.ts`, the filter form resets itself with a `key`, and mentioned groups are read in one query. No behaviour changed
 
 **Agents & skills:** security, accessibility and performance reviews run as parallel subagents, because they are independent.
 
