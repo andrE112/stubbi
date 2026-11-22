@@ -1,6 +1,7 @@
 // Business rules for authentication (ADR-006, ADR-007). Routes only translate HTTP
 // in and out; every decision about whether a login, refresh or password change is
 // allowed lives here, so it can be tested without going through HTTP.
+import { twoFactorRequiredFor } from '@stubbi/shared';
 import type { PublicUser } from '@stubbi/shared';
 import { prisma } from '../../db.ts';
 import { ConflictError, HttpError } from '../../lib/errors.ts';
@@ -14,6 +15,7 @@ import {
   rotateRefreshToken,
 } from '../../lib/tokens.ts';
 import type { User } from '../../generated/prisma/client.ts';
+import { finishLoginChallenge, startLoginChallenge } from './two-factor.service.ts';
 
 /** Never says which part was wrong, so a login attempt can't be used to find out
  * which email addresses have accounts. */
@@ -33,6 +35,8 @@ export function toPublicUser(user: User): PublicUser {
     fullName: user.fullName,
     role: user.role,
     mustChangePassword: user.mustChangePassword,
+    twoFactorEnabled: user.totpEnabledAt !== null,
+    mustSetUpTwoFactor: twoFactorRequiredFor(user.role) && user.totpEnabledAt === null,
   };
 }
 
@@ -43,12 +47,36 @@ export type AuthResult = {
   user: PublicUser;
 };
 
+/** A new login for this user: an access token and a new refresh-token family. */
+async function signIn(user: User): Promise<AuthResult> {
+  const [accessToken, refreshToken] = await Promise.all([
+    createAccessToken(user),
+    issueRefreshToken(user.id),
+  ]);
+  return {
+    accessToken,
+    refreshToken: refreshToken.token,
+    refreshTokenExpiresAt: refreshToken.expiresAt,
+    user: toPublicUser(user),
+  };
+}
+
 /**
- * Checks email and password and starts a new login (a new refresh-token family).
- * Every failure throws the same error, with roughly the same timing, so a caller
- * can't tell an unknown email from a wrong password (docs/architecture.md §12).
+ * What a correct password leads to: signed in, or, with two-factor login on (ADR-010),
+ * a challenge for the code step. The challenge is a random value for a cookie; nothing
+ * else about the account is given away before the code.
  */
-export async function login(email: string, password: string): Promise<AuthResult> {
+export type LoginOutcome =
+  | ({ kind: 'signed-in' } & AuthResult)
+  | { kind: 'code-needed'; challengeToken: string; challengeExpiresAt: Date };
+
+/**
+ * Checks email and password and starts a new login (a new refresh-token family), or the
+ * code step when the account uses two-factor login. Every failure throws the same error,
+ * with roughly the same timing, so a caller can't tell an unknown email from a wrong
+ * password (docs/architecture.md §12).
+ */
+export async function login(email: string, password: string): Promise<LoginOutcome> {
   const user = await prisma.user.findUnique({ where: { email } });
 
   if (!user || !user.isActive) {
@@ -61,17 +89,28 @@ export async function login(email: string, password: string): Promise<AuthResult
     throw incorrectCredentials();
   }
 
-  const [accessToken, refreshToken] = await Promise.all([
-    createAccessToken(user),
-    issueRefreshToken(user.id),
-  ]);
+  if (user.totpEnabledAt !== null) {
+    const challenge = await startLoginChallenge(user.id);
+    return {
+      kind: 'code-needed',
+      challengeToken: challenge.token,
+      challengeExpiresAt: challenge.expiresAt,
+    };
+  }
 
-  return {
-    accessToken,
-    refreshToken: refreshToken.token,
-    refreshTokenExpiresAt: refreshToken.expiresAt,
-    user: toPublicUser(user),
-  };
+  return { kind: 'signed-in', ...(await signIn(user)) };
+}
+
+/**
+ * The second step (ADR-010): the challenge from the cookie and a code from the app (or a
+ * recovery code). Only then does the person get their tokens, as after any login.
+ */
+export async function loginWithCode(
+  challengeToken: string | undefined,
+  code: string,
+): Promise<AuthResult> {
+  const user = await finishLoginChallenge(challengeToken, code);
+  return signIn(user);
 }
 
 /**

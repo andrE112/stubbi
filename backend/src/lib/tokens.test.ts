@@ -42,7 +42,12 @@ function hashRefreshToken(token: string): string {
 }
 
 describe('access tokens', () => {
-  const user = { id: 1, role: 'SUPPORT' as const, mustChangePassword: false };
+  const user = {
+    id: 1,
+    role: 'SUPPORT' as const,
+    mustChangePassword: false,
+    totpEnabledAt: new Date(),
+  };
 
   it('verifies a freshly created token and returns its claims', async () => {
     const token = await createAccessToken(user);
@@ -52,6 +57,7 @@ describe('access tokens', () => {
       userId: user.id,
       role: user.role,
       mustChangePassword: user.mustChangePassword,
+      mustSetUpTwoFactor: false,
       expiresAt: expect.any(Date),
     });
     // It runs out after the configured time (10 minutes unless set otherwise); the live
@@ -59,6 +65,18 @@ describe('access tokens', () => {
     const minutesLeft = (claims!.expiresAt.getTime() - Date.now()) / 60_000;
     expect(minutesLeft).toBeGreaterThan(config.accessTokenMinutes - 0.1);
     expect(minutesLeft).toBeLessThanOrEqual(config.accessTokenMinutes);
+  });
+
+  it('says when a Support or Admin account must still set up two-factor login', async () => {
+    const without = await verifyAccessToken(
+      await createAccessToken({ ...user, totpEnabledAt: null }),
+    );
+    expect(without?.mustSetUpTwoFactor).toBe(true);
+    // A requester may do without it.
+    const requester = { ...user, role: 'REQUESTER' as const, totpEnabledAt: null };
+    expect((await verifyAccessToken(await createAccessToken(requester)))?.mustSetUpTwoFactor).toBe(
+      false,
+    );
   });
 
   it('rejects a token whose claims were edited after signing', async () => {

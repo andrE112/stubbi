@@ -63,7 +63,8 @@ flowchart LR
 2. On first login the user **must choose a new password** before doing anything else.
 3. Users can change their own password in their profile. Every new password must be **at least 8 characters** and contain an upper-case letter, a lower-case letter, a digit and a special character. The same rules apply to the temporary password an admin sets.
 4. If a user forgets their password, an admin sets a new temporary password (step 2 applies again).
-5. Admins **deactivate** accounts instead of deleting them, so ticket history stays intact. Deactivated users can't log in.
+5. **Two-factor login** ([ADR-010](adr/010-two-factor-login.md)): Support and Admin must also set up a code from an authenticator app, right after their first password change and before anything else. Requesters may turn it on on their profile. If someone loses their phone and their recovery codes, an admin resets it and they set it up again.
+6. Admins **deactivate** accounts instead of deleting them, so ticket history stays intact. Deactivated users can't log in.
 
 ## 4. Core concepts (glossary)
 
@@ -84,6 +85,8 @@ flowchart LR
 | **Notification** | In-app or email message about a relevant change |
 | **SLA target** | Time allowed for the first response and for resolution, per priority (see §6) |
 | **First response** | The first public comment by Support or Admin on a ticket |
+| **Two-factor login** | Logging in with the password and a 6-digit code from an authenticator app on the phone (ADR-010). Required for Support and Admin |
+| **Recovery code** | One of 10 one-time codes shown when two-factor login is set up: logs in once without the phone |
 | **Team** | A group that a category sends its new tickets to (F-24). The groups are the teams; there is no separate kind of team |
 | **Queue** | A team's active tickets that no person has taken yet. Taking one (or starting work on it) assigns a person; the team stays on the ticket |
 | **Rating** | The requester's 1 to 5 stars (and an optional comment) for a ticket's solution, given once |
@@ -178,6 +181,7 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 | F-22 | Profile statistics | Numbers on the profile page: for Support and Admin their active tickets, the tickets resolved and closed while they were on them (closed split by how they ended), average time to the first reply and to the solution, replies and notes written, and a weekly chart of closed tickets; for requesters their open tickets (with what waits for them) and how their tickets ended. Everyone sees their own; an admin sees anyone's by clicking their name anywhere in the app | Should | 6 | Done |
 | F-23 | Satisfaction rating | The requester rates a solved ticket once with 1 to 5 stars and an optional comment. Support and Admin see it on the ticket; the *Reports* page shows the average and how many per star; the profile statistics show each Support person's average | Could | 9 | Done |
 | F-24 | Team queues | A category can have a team (one of the groups): its new tickets are assigned to that team automatically. *My teams' queue* in the ticket list shows the active tickets of my teams that no person has taken yet, the most urgent first, with *Take it*. Queue sizes on the *Groups* page and the dashboard | Could | 9 | Done |
+| F-25 | Two-factor login | Login with the password and a code from an authenticator app ([ADR-010](adr/010-two-factor-login.md)). Required for Support and Admin, who set it up before anything else; optional for requesters. QR code or key to set it up, 10 one-time recovery codes, admin reset for a lost phone | Could | 9 | Done |
 
 ## 8. Permissions matrix
 
@@ -204,6 +208,9 @@ The UI hides what a user can't do, but **the API is the source of truth** and ch
 | Delete ticket | ❌ | ❌ | ✅ |
 | See deactivated categories (to filter older tickets) | ❌ | ✅ | ✅ |
 | Manage accounts, categories, SLA targets | ❌ | ❌ | ✅ |
+| Two-factor login | Optional: turn it on and off | Required (can't turn it off) | Required (can't turn it off) |
+| New recovery codes for oneself | When two-factor login is on | ✅ | ✅ |
+| Reset someone's two-factor login (lost phone) | ❌ | ❌ | ✅, never their own |
 | See SLA deadlines, the Overdue badge and filter | ❌ | ✅ | ✅ |
 | See profile statistics | Own | Own | Own and everyone's (click a name) |
 | Read notifications, mark them as read, switch emails on or off | Own | Own | Own |
@@ -276,6 +283,14 @@ Follow-up decisions (2026-11-04):
     - The time line counts per day for up to 31 days, per week (from Monday) up to half a year, per month beyond. The first and the last week or month can cover fewer days than the others; the page says so. Days are calendar days in UTC, like the ticket list's date filter.
   - **CSV export:** one row per ticket created in the range, oldest first: number, title, status, priority, category, requester, assignees, groups, and when it was created, first replied to, resolved and closed (UTC), with the close reason. The file opens in Excel and other spreadsheets. Text a spreadsheet would run as a formula (a title starting with `=`, `+`, `-` or `@`) gets a single quote in front, so opening the file can't do anything.
   - **Charts** are our own: bars with every number printed next to them, and a line chart with a legend, a tooltip that follows the pointer (or the arrow keys) and the same numbers as a table. No chart library.
+- **Two-factor login** (F-25, [ADR-010](adr/010-two-factor-login.md), accepted 2026-11-20):
+  - **Codes from an authenticator app** (Microsoft Authenticator, Google Authenticator, Aegis, a password manager…): a 6-digit code that changes every 30 seconds (TOTP). Set up by scanning a QR code, or by typing the key shown under it.
+  - **Who:** required for Support and Admin, because they can read every ticket and internal note. After the first password change they go straight to the setup page, and nothing else opens until it is done. Requesters may turn it on (and off) on their profile page.
+  - **Logging in:** email and password, then the code. The code step has 5 minutes and 5 tries; after that, the password again. A code works only once.
+  - **Recovery codes:** 10 one-time codes, shown once when it is switched on (they can be saved as a text file). Each logs in once in place of the app's code. New ones can be made on the profile page (with the password and a current code); the old ones then stop working. The profile shows how many are left.
+  - **Lost phone:** with a recovery code the person gets in. Without one, an admin resets their two-factor login on the *Users* page (never their own); they are logged out everywhere and set it up again at the next login.
+  - **Demo:** the demo Support and Admin accounts use the documented key `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP` (README), so the laptop demo and the end-to-end tests can make their codes.
+  - Turning it on and off, a reset and every used recovery code are written to the audit log.
 - **Team queues** (F-24, 2026-11-15):
   - **The groups are the teams.** No new kind of team: members, requests to join and @-mentions stay as they are, and the menu keeps calling them *Groups*.
   - **Routing by category.** An admin can give each category a team (*Categories* page). A new ticket in that category is assigned to that team at once; the history shows it as done by the system. A category without a team, or whose team was deactivated or has no members, leaves new tickets unassigned as before (a team nobody is in would hide them: they would be in nobody's queue, and no longer *Unassigned*). Routing happens only when a ticket is created: changing a ticket's category later, or a category's team, doesn't move existing tickets.
@@ -330,7 +345,7 @@ Follow-up decisions (2026-11-04):
 
 | Area | Requirement |
 |---|---|
-| Security | OWASP Top 10 aware; strong password hashing (Argon2id); short-lived access tokens with rotating refresh tokens in httpOnly cookies; every permission checked in the API; login rate limiting; audit trail for ticket and admin changes |
+| Security | OWASP Top 10 aware; strong password hashing (Argon2id); short-lived access tokens with rotating refresh tokens in httpOnly cookies; two-factor login (TOTP) required for Support and Admin; every permission checked in the API; login rate limiting; audit trail for ticket and admin changes |
 | Usability | English UI; clear empty, loading and error states; usable from 360 px phone width up to desktop, optimised for desktop |
 | Accessibility | Target WCAG 2.1 AA: keyboard navigation, visible focus, labelled form fields, sufficient contrast |
 | Browsers | Current versions of Chrome, Edge and Firefox |

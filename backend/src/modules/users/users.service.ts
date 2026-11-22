@@ -34,6 +34,7 @@ export function toUser(user: DbUser): User {
     role: user.role,
     isActive: user.isActive,
     mustChangePassword: user.mustChangePassword,
+    twoFactorEnabled: user.totpEnabledAt !== null,
     // Dates travel as ISO 8601 strings (docs/api-conventions.md §1).
     createdAt: user.createdAt.toISOString(),
   };

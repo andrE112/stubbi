@@ -9,6 +9,8 @@ declare global {
         userId: number;
         role: Role;
         mustChangePassword: boolean;
+        /** A Support or Admin account that must set up two-factor login first (ADR-010). */
+        mustSetUpTwoFactor: boolean;
         /** When the access token of this request expires. */
         tokenExpiresAt: Date;
       };

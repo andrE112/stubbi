@@ -204,7 +204,11 @@ describe('GET /api/notifications/stream', () => {
 
   it('ends the stream when the access token expires', async () => {
     // A token like the app signs them (lib/tokens.ts), but valid for two more seconds only.
-    const shortLived = await new SignJWT({ role: 'REQUESTER', mustChangePassword: false })
+    const shortLived = await new SignJWT({
+      role: 'REQUESTER',
+      mustChangePassword: false,
+      mustSetUpTwoFactor: false,
+    })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(String(rita.id))
       .setIssuedAt()

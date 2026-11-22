@@ -15,7 +15,7 @@ test('an article is written, found, suggested and linked in a reply', async ({ p
   const internalTitle = `E2E article ${word} keyboard driver rollback`;
 
   // 1. Support writes a public and an internal article.
-  await logIn(page, support.email, support.password);
+  await logIn(page, support);
   for (const [title, internal] of [
     [publicTitle, false],
     [internalTitle, true],
@@ -36,7 +36,7 @@ test('an article is written, found, suggested and linked in a reply', async ({ p
   await logOut(page);
 
   // 2. The requester finds the public article, and only that one.
-  await logIn(page, requester.email, requester.password);
+  await logIn(page, requester);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Help' }).click();
   await page.getByLabel('Search the articles').fill(`${word} keyboards`);
   await page.getByRole('button', { name: 'Search' }).click();
@@ -61,7 +61,7 @@ test('an article is written, found, suggested and linked in a reply', async ({ p
   await logOut(page);
 
   // 4. Support answers with a link to the article, picked from the editor's book button.
-  await logIn(page, support.email, support.password);
+  await logIn(page, support);
   await page.goto(ticketUrl);
   await page.getByRole('button', { name: 'Link a help article' }).click();
   await page.getByRole('searchbox').fill(word);

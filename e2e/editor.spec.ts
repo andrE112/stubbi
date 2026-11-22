@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { SUPPORT, logIn } from './helpers.ts';
+import { createSupport, logIn, uniqueName } from './helpers.ts';
 
 // End-to-end test for the Markdown editor's keyboard shortcuts. Undo and redo are the
 // browser's own, so only a real browser can show that formatting keeps them working.
-test('formatting shortcuts can be undone and redone', async ({ page }) => {
-  await logIn(page, SUPPORT.email, SUPPORT.password);
+test('formatting shortcuts can be undone and redone', async ({ page, request }) => {
+  const support = await createSupport(request, uniqueName('Sam'));
+  await logIn(page, support);
   await page.goto('/tickets/new');
 
   const description = page.getByLabel('Description');

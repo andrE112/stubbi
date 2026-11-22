@@ -274,7 +274,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - Ticket tags; linking related tickets
 - ~~Full-text search (PostgreSQL `tsvector`)~~: done with the knowledge base (2026-11-15)
 - ~~Satisfaction rating after resolution~~: done (2026-11-15), see below
-- Two-factor authentication (TOTP): [ADR-010](adr/010-two-factor-login.md) proposed (2026-11-15); built only after the author accepts it
+- ~~Two-factor authentication (TOTP)~~: done (2026-11-20), [ADR-010](adr/010-two-factor-login.md), see below
 - ~~Support teams / queues~~: done (2026-11-15), see below
 
 **Chosen: knowledge base and full-text search (F-19)**
@@ -286,6 +286,15 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [x] *Link a help article* in the comment editor (public replies: public articles only)
 
 **How it went** (2026-11-15): the author chose the six open points: Support and Admin both write, articles can be public or internal, English language rules, suggestions on the New ticket form plus a link in replies, articles grouped by the ticket categories, and the ticket search covering title, description and comments. No new package: PostgreSQL's own full-text search with hand-written GIN expression indexes (checked that Prisma's migrations leave them alone). Built on top of the SLA branch. 821 unit, component and integration tests and 26 end-to-end tests. The end-to-end test showed that suggestions found nothing for a real title, because every word had to be in the article; suggestions now need only some of the words. `/code-review` found 4 issues, all fixed: a search could never be sorted by *Created*, the ticket search did the work for every ticket and returned an unbounded list of IDs (now limited to the requester's own tickets and the 1,000 best matches; words under 3 letters match whole), a link could land in the wrong place if the text changed while the article search was open, and the test clean-up would have deleted real articles a test account had edited. `/security-review` found nothing.
+
+**Chosen: two-factor login (F-25)**
+
+- [x] [ADR-010](adr/010-two-factor-login.md) proposed, the four open points answered and the ADR accepted by the author (2026-11-20)
+- [x] TOTP with `node:crypto`, encrypted secrets, recovery codes, the two-step login and the forced setup for Support and Admin
+- [x] Setup page with QR code and key, the code step on the login page, the profile section, the admin reset on the *Users* page
+- [x] Demo staff accounts with the documented key; end-to-end tests with codes
+
+**How it went** (2026-11-20): the author answered the four open points (Support and Admin must use it, requesters may; QR code plus key; recovery codes and an admin reset both) and accepted the ADR. TOTP is written with Node's own `crypto` and checked against the RFC 6238 test values; the secrets are encrypted with AES-256-GCM under a new setting, `TOTP_ENCRYPTION_KEY`. One new package, `qrcode-generator` (MIT, no dependencies), loaded only on the setup page. 879 unit, component and integration tests and 31 end-to-end tests. The end-to-end tests had to change the most: a code works only once, so every test now makes staff accounts of its own, and only the global setup logs the demo admin in. They also found a bug: after switching two-factor login on, the setup page reloaded itself and sent the person to the profile before they saw their recovery codes. `/code-review` found 4 issues, all fixed: the page the person wanted was lost through the forced setup, a challenge that was over kept its cookie, the QR library was in every page load, and a test mock was untyped. One more point is for the merge: existing `backend/.env` files need the new key. `/security-review` found nothing.
 
 **Chosen: team queues (F-24)**
 

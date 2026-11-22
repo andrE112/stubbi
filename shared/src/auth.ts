@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { roleSchema } from './enums.ts';
+import type { Role } from './enums.ts';
 
 // Request and response shapes for /api/auth (ADR-006, docs/api-conventions.md §5).
 // The backend validates incoming requests with these, and the frontend uses the same
@@ -49,6 +50,10 @@ export const publicUserSchema = z.object({
   fullName: z.string(),
   role: roleSchema,
   mustChangePassword: z.boolean(),
+  /** Two-factor login is on for this account (ADR-010). */
+  twoFactorEnabled: z.boolean(),
+  /** A Support or Admin account without two-factor login: it must be set up first. */
+  mustSetUpTwoFactor: z.boolean(),
 });
 export type PublicUser = z.infer<typeof publicUserSchema>;
 
@@ -59,3 +64,83 @@ export const authResponseSchema = z.object({
   user: publicUserSchema,
 });
 export type AuthResponse = z.infer<typeof authResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Two-factor login (ADR-010)
+// ---------------------------------------------------------------------------
+
+/** Support and Admin can read every ticket and internal note: for them it is required. */
+export function twoFactorRequiredFor(role: Role): boolean {
+  return role === 'SUPPORT' || role === 'ADMIN';
+}
+
+/** How many recovery codes a person gets at a time. */
+export const RECOVERY_CODE_COUNT = 10;
+
+/**
+ * POST /api/auth/login when the account uses two-factor login: no tokens yet, only a
+ * challenge cookie for the code step (POST /api/auth/login/code).
+ */
+export const twoFactorChallengeSchema = z.object({ twoFactorRequired: z.literal(true) });
+
+/** What POST /api/auth/login answers: signed in, or "now the code". */
+export const loginResponseSchema = z.union([authResponseSchema, twoFactorChallengeSchema]);
+export type LoginResponse = z.infer<typeof loginResponseSchema>;
+
+/**
+ * A code as typed: the 6 digits from the app, or a recovery code ("ABCDE-FGHIJ").
+ * Spaces and dashes are dropped and letters made upper case before it is checked.
+ */
+export const twoFactorCodeSchema = z
+  .string()
+  .transform((code) => code.replace(/[\s-]/g, '').toUpperCase())
+  .pipe(
+    z
+      .string()
+      .min(1, 'Enter the code.')
+      .regex(
+        /^(\d{6}|[A-Z2-7]{10})$/,
+        'Enter the 6-digit code from your app, or one of your recovery codes.',
+      ),
+  );
+
+export const loginCodeRequestSchema = z.object({ code: twoFactorCodeSchema });
+export type LoginCodeRequest = z.infer<typeof loginCodeRequestSchema>;
+
+/** POST /api/auth/two-factor/setup: the password again, before a new secret is made. */
+export const twoFactorSetupRequestSchema = z.object({
+  password: z.string().min(1, 'Enter your password.'),
+});
+export type TwoFactorSetupRequest = z.infer<typeof twoFactorSetupRequestSchema>;
+
+/** The new secret: as text to type into the app, and as the link the QR code holds. */
+export const twoFactorSetupSchema = z.object({
+  secret: z.string(),
+  otpauthUri: z.string(),
+});
+export type TwoFactorSetup = z.infer<typeof twoFactorSetupSchema>;
+
+/** POST /api/auth/two-factor/enable: the first code from the app proves the setup works. */
+export const enableTwoFactorRequestSchema = z.object({ code: twoFactorCodeSchema });
+export type EnableTwoFactorRequest = z.infer<typeof enableTwoFactorRequestSchema>;
+
+/** The recovery codes, shown once (after enabling, or when new ones are made). */
+export const recoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string()) });
+export type RecoveryCodes = z.infer<typeof recoveryCodesSchema>;
+
+/** Turning it off, or new recovery codes: the password and a current code. */
+export const passwordAndCodeRequestSchema = z.object({
+  password: z.string().min(1, 'Enter your password.'),
+  code: twoFactorCodeSchema,
+});
+export type PasswordAndCodeRequest = z.infer<typeof passwordAndCodeRequestSchema>;
+
+/** GET /api/auth/two-factor: the profile page's view of it. */
+export const twoFactorStatusSchema = z.object({
+  enabled: z.boolean(),
+  /** Support and Admin can't turn it off. */
+  required: z.boolean(),
+  enabledAt: z.string().nullable(),
+  recoveryCodesLeft: z.number().int().nonnegative(),
+});
+export type TwoFactorStatus = z.infer<typeof twoFactorStatusSchema>;

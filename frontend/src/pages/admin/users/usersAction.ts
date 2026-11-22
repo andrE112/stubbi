@@ -1,6 +1,11 @@
 import type { ActionFunctionArgs } from 'react-router';
 import { createUserRequestSchema, updateUserRequestSchema } from '@stubbi/shared';
-import { createUser, resetUserPassword, updateUser } from '../../../api/users.ts';
+import {
+  createUser,
+  resetUserPassword,
+  resetUserTwoFactor,
+  updateUser,
+} from '../../../api/users.ts';
 import { ApiRequestError } from '../../../api/client.ts';
 import { toFieldErrors, zodIssuesToDetails } from '../../../api/formErrors.ts';
 import type { FieldErrors } from '../../../api/formErrors.ts';
@@ -36,8 +41,8 @@ function text(formData: FormData, name: string): string {
 
 /**
  * The action of the users page. Every button and form on that page posts here, and a
- * hidden `intent` field says which one: 'create', 'update', 'set-active' or
- * 'reset-password'. (React Router allows only one action per route, hence the switch.)
+ * hidden `intent` field says which one: 'create', 'update', 'set-active',
+ * 'reset-password' or 'reset-two-factor'. (React Router allows only one action per route, hence the switch.)
  */
 export async function usersAction({ request }: ActionFunctionArgs): Promise<UsersActionResult> {
   const formData = await request.formData();
@@ -80,6 +85,12 @@ export async function usersAction({ request }: ActionFunctionArgs): Promise<User
       case 'set-active': {
         // Deactivating keeps the account and its ticket history; the person just can't log in.
         await updateUser(id, { isActive: text(formData, 'isActive') === 'true' });
+        return success();
+      }
+
+      case 'reset-two-factor': {
+        // Lost phone (ADR-010): their two-factor login is switched off.
+        await resetUserTwoFactor(id);
         return success();
       }
 

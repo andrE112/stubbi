@@ -32,6 +32,9 @@ services:
       # Signs the access tokens. The default is only for the local demo: set your own
       # JWT_SECRET (at least 32 characters) in the environment for anything else.
       JWT_SECRET: ${JWT_SECRET:-demo-only-secret-please-change-me-32-chars}
+      # Encrypts the two-factor secrets (ADR-010). The default is only for the local demo:
+      # set your own TOTP_ENCRYPTION_KEY (64 hexadecimal characters) for anything else.
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:-15fae568f1ced5718366f3c202e11c182e5a4ad54f92f7904f90c5bfa2218211}
       # The address the browser opens; /api/auth requests must come from it.
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
       # Uploaded files are kept in the `uploads` volume, so they survive a rebuild.

@@ -11,6 +11,8 @@ export const adminUser: PublicUser = {
   fullName: 'Ada Admin',
   role: 'ADMIN',
   mustChangePassword: false,
+  twoFactorEnabled: true,
+  mustSetUpTwoFactor: false,
 };
 
 export const requesterUser: PublicUser = {
@@ -19,6 +21,8 @@ export const requesterUser: PublicUser = {
   fullName: 'Rita Requester',
   role: 'REQUESTER',
   mustChangePassword: false,
+  twoFactorEnabled: false,
+  mustSetUpTwoFactor: false,
 };
 
 /** What an endpoint handler gets to look at: the address (with its query) and the request. */

@@ -717,7 +717,8 @@ describe('last-admin guard', () => {
 describe('POST /api/users/:id/password-reset', () => {
   it('sets a new temporary password, forces a change and ends all sessions', async () => {
     const admin = await createAdmin();
-    const target = await createTestUser({ role: 'SUPPORT' });
+    // Without two-factor login, so the logins below sign in straight away.
+    const target = await createTestUser({ role: 'SUPPORT', twoFactor: false });
     const { refreshToken } = await app.login(target.email, target.password);
 
     const response = await app.request('POST', `/api/users/${target.id}/password-reset`, {
