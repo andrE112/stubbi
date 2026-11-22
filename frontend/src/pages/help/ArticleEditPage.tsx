@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Link, redirect, useActionData, useLoaderData, useNavigation, Form } from 'react-router';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import { createArticleRequestSchema } from '@stubbi/shared';
@@ -8,6 +9,7 @@ import { ApiRequestError } from '../../api/client.ts';
 import { toFieldErrors, zodIssuesToDetails } from '../../api/formErrors.ts';
 import type { FieldErrors } from '../../api/formErrors.ts';
 import { requireRole, requireUser } from '../../auth/guards.ts';
+import { useFocusFirstError } from '../../forms/useFocusFirstError.ts';
 import { Button } from '../../components/Button/Button.tsx';
 import { FormActions } from '../../components/FormActions/FormActions.tsx';
 import { FormError } from '../../components/FormError/FormError.tsx';
@@ -89,12 +91,14 @@ export function ArticleEditPage() {
   const result = useActionData<typeof articleEditAction>();
   const saving = useNavigation().state !== 'idle';
   const errors = result?.fieldErrors ?? {};
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstError(formRef, result?.fieldErrors);
 
   return (
     <div className={styles.page}>
       <h1>{article ? 'Edit article' : 'Write an article'}</h1>
 
-      <Form method="post" noValidate className={styles.form}>
+      <Form method="post" ref={formRef} noValidate className={styles.form}>
         {result?.generalError && <FormError>{result.generalError}</FormError>}
 
         <TextField

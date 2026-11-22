@@ -31,22 +31,26 @@ export function ArticleSuggestions({ title, categoryId }: ArticleSuggestionsProp
   );
   const articles = useArticleSearch(title, filters);
 
-  if (articles.length === 0) return null;
   return (
     // role="status" lets a screen reader say that suggestions appeared, without moving
-    // the focus away from the title.
-    <section className={styles.box} aria-label="Help articles" role="status">
-      <p className={styles.heading}>Maybe this helps:</p>
-      <ul className={styles.list}>
-        {articles.map((article) => (
-          <li key={article.id}>
-            <a href={articlePath(article.id)} target="_blank" rel="noopener noreferrer">
-              {article.title}
-            </a>
-            <span className={styles.summary}>{article.summary}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
+    // the focus away from the title. This "live region" stays on the page while it is
+    // empty: one that appears together with its text is often not read out.
+    <div aria-label="Help articles" role="status">
+      {articles.length > 0 && (
+        <div className={styles.box}>
+          <p className={styles.heading}>Maybe this helps:</p>
+          <ul className={styles.list}>
+            {articles.map((article) => (
+              <li key={article.id}>
+                <a href={articlePath(article.id)} target="_blank" rel="noopener noreferrer">
+                  {article.title}
+                </a>
+                <span className={styles.summary}>{article.summary}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }

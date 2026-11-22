@@ -23,6 +23,11 @@
   @include mixins.line-icon;
 }
 
+// The live region that announces new notifications: read by screen readers, not shown.
+.srOnly {
+  @include mixins.visually-hidden;
+}
+
 // The unread number, sitting on the bell's top right corner.
 .count {
   position: absolute;

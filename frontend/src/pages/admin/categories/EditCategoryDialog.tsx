@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFetcher } from 'react-router';
+import { useFocusFirstError } from '../../../forms/useFocusFirstError.ts';
 import type { Category, GroupOption } from '@stubbi/shared';
 import { Button } from '../../../components/Button/Button.tsx';
 import { Dialog } from '../../../components/Dialog/Dialog.tsx';
@@ -21,6 +22,8 @@ export function EditCategoryDialog({ category, teams, onClose }: EditCategoryDia
   // See UserFormDialog.tsx for how a fetcher lets a form in a dialog use the page's action.
   const fetcher = useFetcher<typeof categoriesAction>();
   const result = fetcher.data;
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstError(formRef, result?.fieldErrors);
   const saving = fetcher.state !== 'idle';
 
   // Once the changes are saved there is nothing left to show: close the dialog.
@@ -32,7 +35,7 @@ export function EditCategoryDialog({ category, teams, onClose }: EditCategoryDia
 
   return (
     <Dialog open onClose={onClose} title="Edit category">
-      <fetcher.Form method="post" noValidate>
+      <fetcher.Form method="post" ref={formRef} noValidate>
         <input type="hidden" name="intent" value="edit" />
         <input type="hidden" name="id" value={category.id} />
 

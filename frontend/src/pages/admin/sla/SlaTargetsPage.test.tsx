@@ -70,9 +70,11 @@ describe('SlaTargetsPage', () => {
     fireEvent.change(await screen.findByLabelText('Urgent: first response, hours'), {
       target: { value: '0.5' },
     });
+    // The live region is there, empty, before saving, so the message is read out.
+    expect(screen.getByRole('status').textContent).toBe('');
     fireEvent.click(screen.getByRole('button', { name: 'Save targets' }));
 
-    expect((await screen.findByRole('status')).textContent).toMatch(/were saved/);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/were saved/));
     const [, init] = callsTo(fetchStub, 'PUT', '/api/sla-targets')[0]!;
     const { targets } = bodyOf(init) as { targets: typeof defaults };
     expect(targets.find((target) => target.priority === 'URGENT')).toEqual({

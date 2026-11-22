@@ -62,9 +62,13 @@
   --color-surface-subtle: var(--color-neutral-100);
   // A hover on a subtle area.
   --color-surface-strong: var(--color-neutral-200);
+  // A quiet line between parts of the page: cards, table rows, sections.
   --color-border: var(--color-neutral-200);
-  // A border that should stand out, e.g. on hover.
-  --color-border-strong: var(--color-neutral-400);
+  // A border that must be seen: the edge of a form field (a text box, a select), which
+  // needs at least 3:1 contrast against what is around it (WCAG 1.4.11), and borders that
+  // stand out on hover. A step darker than neutral-400, which reached only 2.9:1 on the
+  // page background: 3.6:1 on white, 3.4:1 on --color-surface-muted.
+  --color-border-strong: #80878f;
   // Something that should stand out strongly, e.g. a closed ticket's badge.
   --color-emphasis: var(--color-neutral-700);
   --color-on-emphasis: var(--color-neutral-0);
@@ -149,6 +153,7 @@
   --color-surface-subtle: #2f343b;
   --color-surface-strong: #454b54;
   --color-border: #3d434b;
+  // Form fields' edges: 5.2:1 on the dark surface (WCAG 1.4.11 asks for 3:1).
   --color-border-strong: var(--color-neutral-400);
   --color-emphasis: var(--color-neutral-300);
   --color-on-emphasis: var(--color-neutral-900);

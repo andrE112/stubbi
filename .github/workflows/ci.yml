@@ -47,6 +47,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Fails on a known high or critical vulnerability in a package (docs/architecture.md §12).
+      - name: Check packages for known vulnerabilities
+        run: npm audit --audit-level=high
+
       - name: Check formatting
         run: npm run format:check
 

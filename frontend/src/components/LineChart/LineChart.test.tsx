@@ -56,18 +56,18 @@ describe('LineChart', () => {
     const plot = renderChart();
     // jsdom has no layout: tell it how wide the plot is.
     plot.getBoundingClientRect = () => ({ left: 100, width: 200 }) as DOMRect;
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
 
     // A little right of the middle: the nearest step is the second one.
     fireEvent.pointerMove(plot, { clientX: 215 });
-    expect(screen.getByRole('status').textContent).toBe('2 Nov 20265 Created3 Resolved');
+    expect(screen.getByRole('status').textContent).toBe('2 Nov 2026: 5 Created, 3 Resolved');
 
     // Far beyond the right edge: the last step, never one that doesn't exist.
     fireEvent.pointerMove(plot, { clientX: 500 });
-    expect(screen.getByRole('status').textContent).toBe('3 Nov 20261 Created4 Resolved');
+    expect(screen.getByRole('status').textContent).toBe('3 Nov 2026: 1 Created, 4 Resolved');
 
     fireEvent.pointerLeave(plot, { pointerType: 'mouse' });
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
   });
 
   it('on a touch screen a tap picks the step under the finger, and it stays when lifted', () => {
@@ -81,7 +81,7 @@ describe('LineChart', () => {
 
     // A mouse that leaves takes the numbers with it.
     fireEvent.pointerLeave(plot, { pointerType: 'mouse' });
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
   });
 
   it('can be read with the keyboard: focus shows the newest step, the arrows move', () => {
@@ -101,7 +101,7 @@ describe('LineChart', () => {
     expect(screen.getByRole('status').textContent).toMatch(/^3 Nov 2026/);
 
     fireEvent.blur(plot);
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
   });
 
   it('draws nothing for no steps at all', () => {

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useFetcher, useLoaderData } from 'react-router';
+import { useFocusFirstError } from '../../forms/useFocusFirstError.ts';
 import type { LoaderFunctionArgs } from 'react-router';
 import type { Group, UserOption } from '@stubbi/shared';
 import { listGroups } from '../../api/groups.ts';
@@ -69,6 +70,7 @@ function NewGroupForm() {
 
   // Empties the text box once the group has been created.
   const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstError(formRef, result?.fieldErrors);
   useEffect(() => {
     if (result?.ok) formRef.current?.reset();
   }, [result]);

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Form, redirect, useActionData, useLoaderData, useNavigation } from 'react-router';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import { changePasswordRequestSchema } from '@stubbi/shared';
@@ -7,6 +8,7 @@ import { ApiRequestError } from '../../api/client.ts';
 import { toFieldErrors, zodIssuesToDetails } from '../../api/formErrors.ts';
 import type { FieldErrors } from '../../api/formErrors.ts';
 import { requireUser } from '../../auth/guards.ts';
+import { useFocusFirstError } from '../../forms/useFocusFirstError.ts';
 import { Button } from '../../components/Button/Button.tsx';
 import { FormError } from '../../components/FormError/FormError.tsx';
 import { PasswordField } from '../../components/PasswordField/PasswordField.tsx';
@@ -68,6 +70,8 @@ export function ChangePasswordPage() {
   const actionData = useActionData<typeof changePasswordAction>();
   const navigation = useNavigation();
   const submitting = navigation.state === 'submitting';
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstError(formRef, actionData?.fieldErrors);
 
   return (
     <div className={styles.page}>
@@ -80,7 +84,7 @@ export function ChangePasswordPage() {
       )}
       <p className={styles.rules}>{PASSWORD_RULES_TEXT}</p>
 
-      <Form method="post" className={styles.form} noValidate>
+      <Form method="post" ref={formRef} className={styles.form} noValidate>
         {actionData?.generalError && <FormError>{actionData.generalError}</FormError>}
 
         <PasswordField

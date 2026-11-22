@@ -8,8 +8,8 @@ import { deleteExpiredRefreshTokens } from './lib/tokens.ts';
 import { closeAllStreams } from './modules/notifications/notifications.stream.ts';
 import { closeStaleResolvedTickets } from './modules/tickets/tickets.service.ts';
 
-const server = createApp().listen(config.port, () => {
-  logger.info(`Server listening on http://localhost:${config.port}`);
+const server = createApp().listen(config.port, config.host, () => {
+  logger.info(`Server listening on http://${config.host}:${config.port}`);
 });
 
 // Housekeeping (ADR-006 "Cleanup"): expired and revoked refresh tokens are of no use
