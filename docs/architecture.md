@@ -99,7 +99,8 @@ Charts are own components (§6 *Charts*): no chart library was needed for the da
 - **The problem:** the Prisma 7.10 CLI (`prisma`) depends on versions of two libraries that have high-severity advisories: `mysql2` 3.15 (a MySQL driver Stubbi never uses) and `deepmerge-ts` 7 (merges Prisma's own config). npm's only suggested fix, `npm audit fix --force`, would downgrade to Prisma 6, so **don't run it**.
 - **The fix:** the root `package.json` has an `overrides` section that makes npm install patched versions instead: `mysql2` 3.24.4 and `deepmerge-ts` 8.0.2. Prisma only calls `deepmerge()` on plain objects, which version 8's breaking changes don't affect. Prisma validate, generate, migrate and the Docker demo were checked with the overrides.
 - **Result:** `npm audit` reports 0 vulnerabilities.
-- **When to remove them:** once a Prisma release ships fixed versions itself. Check with `npm ls deepmerge-ts mysql2` after upgrading Prisma.
+- **`effect` override (2026-11-20):** the Prisma CLI's config loader (`@prisma/config` 7.10) pins `effect` 3.20.0, which has a high-severity advisory (a slow regular expression in `Schema.TemplateLiteral`, fixed after 3.22.0). The override installs 3.22.4, a patch release of the same 3.x line. Prisma validate, generate and migrate were checked with it.
+- **When to remove them:** once a Prisma release ships fixed versions itself. Check with `npm ls deepmerge-ts mysql2 effect` after upgrading Prisma.
 
 **Dependency update of 2026-11-03:** 19 new advisories had been published since the last clean audit (4 high, 15 moderate).
 - **Plain patch updates** fixed the four high-severity ones: `vite` 8.3.0 → 8.3.5, `zod` 4.6.5 → 4.6.7, `vitest` 5.0.1 → 5.1.0, plus `npm audit fix` for the transitive `body-parser`, `qs`, `fast-uri` and `undici`.
