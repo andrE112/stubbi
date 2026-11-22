@@ -325,7 +325,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [x] Content-Security-Policy and security headers for the app in the demo (nginx, `docker/security-headers.conf`), checked with the whole end-to-end suite against the demo build: no violations (2026-11-20)
 - [ ] Accessibility pass: keyboard navigation, focus, contrast, labels (WCAG 2.1 AA target)
 - [ ] Performance: indexes for list filters, check query counts, 10,000-ticket test data meets the 500 ms target
-- [ ] Realistic demo data seed for the defence
+- [x] Realistic demo data seed for the defence: `npm run db:seed:demo -w @stubbi/backend` loads a made-up company (25 people, 3 teams, 120 tickets from the last 90 days in every status, 15 articles) with dates counted back from today, and refuses to replace existing data without `--reset` (2026-11-22)
 - [ ] `/simplify` pass on the most complex modules
 
 **Agents & skills:** security, accessibility and performance reviews run as parallel subagents, because they are independent.
