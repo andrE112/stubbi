@@ -43,7 +43,7 @@ test('targets and deadlines, seen by Support but not by the requester', async ({
   await expect(urgentResponse).toHaveValue('1');
   await urgentResponse.fill('0.25');
   await page.getByRole('button', { name: 'Save targets' }).click();
-  await expect(page.getByRole('status')).toContainText('The targets were saved');
+  await expect(page.getByRole('main').getByRole('status')).toContainText('The targets were saved');
   await logOut(page);
 
   // 2. The requester reports an urgent problem, and sees no deadlines on it.

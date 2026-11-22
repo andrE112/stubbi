@@ -56,11 +56,11 @@
   }
 }
 
-// The arrow of a column the list isn't sorted by is faint, so the sorted one stands out.
+// The arrow of a column the list isn't sorted by is grey, so the sorted one (in the
+// primary colour) stands out. Not fainter than the muted text: it has to stay readable.
 .arrow {
   font-size: 0.75em;
   color: var(--color-text-muted);
-  opacity: 0.6;
 }
 
 .active {
@@ -68,7 +68,6 @@
 
   .arrow {
     color: inherit;
-    opacity: 1;
   }
 }
 

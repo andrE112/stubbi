@@ -476,6 +476,32 @@ describe('GET /api/reports/tickets.csv', () => {
     expect(lines[3]).toMatch(/^\d+,Report march C,New,Medium,.*,2001-03-31 23:59,,,,,,,,$/);
   });
 
+  it('lists several people and groups in the order they were assigned', async () => {
+    // May 2001 has only this ticket. Sam was assigned before Ida, the group "Zulu" before
+    // the earlier-made group: the order of assignment wins over names and ids.
+    const ticket = await insertTicket({ title: 'Report may', createdAt: '2001-05-10T08:00:00Z' });
+    const zulu = await createTestGroup({ name: `Zulu ${randomUUID()}` });
+    await prisma.ticketAssignee.createMany({
+      data: [
+        { ticketId: ticket.id, userId: idle.id, assignedAt: new Date('2001-05-10T10:00:00Z') },
+        { ticketId: ticket.id, userId: sam.id, assignedAt: new Date('2001-05-10T09:00:00Z') },
+      ],
+    });
+    await prisma.ticketGroup.createMany({
+      data: [
+        { ticketId: ticket.id, groupId, assignedAt: new Date('2001-05-10T10:00:00Z') },
+        { ticketId: ticket.id, groupId: zulu.id, assignedAt: new Date('2001-05-10T09:00:00Z') },
+      ],
+    });
+    const network = await prisma.group.findUniqueOrThrow({ where: { id: groupId } });
+
+    const response = await get(ada, '/api/reports/tickets.csv?from=2001-05-01&to=2001-05-31');
+    expect(response.status).toBe(200);
+    const lines = new TextDecoder().decode((response.body as Uint8Array).slice(3)).split('\r\n');
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toContain(`,Sam Support; Ida Idle,${zulu.name}; ${network.name},`);
+  });
+
   it('refuses a range that makes no sense', async () => {
     expectApiError(
       await get(ada, '/api/reports/tickets.csv?from=2001-03-31&to=2001-03-01'),

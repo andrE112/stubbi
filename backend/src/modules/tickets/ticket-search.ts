@@ -28,9 +28,17 @@ export const MAX_SEARCH_MATCHES = 1000;
  * In two steps, so the search indexes do the heavy lifting:
  *   1. candidates: tickets whose own text, or one of whose comments, contains ANY of the
  *      words. These conditions use exactly the expressions of the migration's indexes.
- *   2. of those, the ones whose whole text (ticket and comments together) contains ALL
- *      the words. Words in the ticket itself weigh more than words in its comments ('A'
- *      against 'C'), which ts_rank takes into account.
+ *   2. of those, the ones whose whole text contains ALL the words. Words in the ticket
+ *      itself weigh more than words in its comments ('A' against 'C'), which ts_rank takes
+ *      into account.
+ *
+ * Two details keep step 2 fast (Step 10, docs/architecture.md "Performance"): turning text
+ * into word stems (to_tsvector) is the expensive part, so
+ *   - only the comments that contain at least one of the words go into a ticket's text: a
+ *     comment without any of them can't change whether all the words appear;
+ *   - `documents` is `MATERIALIZED`: PostgreSQL works it out once and keeps the result.
+ *     Without that word it copies the expression into both places that use it (the WHERE
+ *     and the rank), and every ticket's text was turned into word stems twice.
  */
 export async function searchTickets(
   text: string,
@@ -41,24 +49,26 @@ export async function searchTickets(
   if (allWords === null || anyWord === null) return null;
 
   const rows = await prisma.$queryRaw<{ id: number; rank: number }[]>(Prisma.sql`
-    WITH candidates AS (
+    WITH matching_comments AS (
+      SELECT c."ticketId", c."body" FROM "Comment" c
+      WHERE to_tsvector('english', c."body") @@ to_tsquery('english', ${anyWord})
+        AND (c."isInternal" = false OR ${withInternalNotes})
+    ),
+    candidates AS (
       SELECT t."id" FROM "Ticket" t
       WHERE to_tsvector('english', t."title" || ' ' || t."description")
             @@ to_tsquery('english', ${anyWord})
       UNION
-      SELECT c."ticketId" FROM "Comment" c
-      WHERE to_tsvector('english', c."body") @@ to_tsquery('english', ${anyWord})
-        AND (c."isInternal" = false OR ${withInternalNotes})
+      SELECT "ticketId" FROM matching_comments
     ),
-    documents AS (
+    documents AS MATERIALIZED (
       SELECT t."id",
              setweight(to_tsvector('english', t."title" || ' ' || t."description"), 'A')
-             || setweight(to_tsvector('english', COALESCE(string_agg(c."body", ' '), '')), 'C')
+             || setweight(to_tsvector('english', COALESCE(string_agg(mc."body", ' '), '')), 'C')
              AS document
       FROM "Ticket" t
       JOIN candidates ON candidates."id" = t."id"
-      LEFT JOIN "Comment" c
-        ON c."ticketId" = t."id" AND (c."isInternal" = false OR ${withInternalNotes})
+      LEFT JOIN matching_comments mc ON mc."ticketId" = t."id"
       ${requesterId === undefined ? Prisma.empty : Prisma.sql`WHERE t."requesterId" = ${requesterId}`}
       GROUP BY t."id"
     )

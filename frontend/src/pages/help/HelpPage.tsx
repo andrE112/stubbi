@@ -80,7 +80,10 @@ export function HelpPage() {
         )}
       </Form>
 
-      <div className={loading ? `${styles.results} ${styles.loading}` : styles.results}>
+      <div
+        className={loading ? `${styles.results} ${styles.loading}` : styles.results}
+        aria-busy={loading}
+      >
         {articles.total === 0 ? (
           <p className={styles.empty}>
             {q ? `No article matches "${q}".` : 'There are no articles yet.'}

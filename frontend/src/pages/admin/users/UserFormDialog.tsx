@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFetcher } from 'react-router';
+import { useFocusFirstError } from '../../../forms/useFocusFirstError.ts';
 import { ROLES } from '@stubbi/shared';
 import type { User } from '@stubbi/shared';
 import { ROLE_LABELS } from '../../../auth/roles.ts';
@@ -31,6 +32,8 @@ export function UserFormDialog({ user, onClose }: UserFormDialogProps) {
   // the page stays where it is, and the dialog can show the errors.
   const fetcher = useFetcher<typeof usersAction>();
   const result = fetcher.data;
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstError(formRef, result?.fieldErrors);
   const saving = fetcher.state !== 'idle';
   const isEdit = user !== undefined;
 
@@ -52,7 +55,7 @@ export function UserFormDialog({ user, onClose }: UserFormDialogProps) {
 
   return (
     <Dialog open onClose={onClose} title={isEdit ? 'Edit user' : 'New user'}>
-      <fetcher.Form method="post" noValidate>
+      <fetcher.Form method="post" ref={formRef} noValidate>
         {/* Hidden fields tell the action what to do and to whom. */}
         <input type="hidden" name="intent" value={isEdit ? 'update' : 'create'} />
         {isEdit && <input type="hidden" name="id" value={user.id} />}

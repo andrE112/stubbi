@@ -51,6 +51,14 @@ describe('Markdown', () => {
     ]);
   });
 
+  it('starts the headings of a help article at h2, right under the page title', () => {
+    render(<Markdown text={'# Steps\n\n## First\n\n### Detail'} isArticle />);
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Steps');
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('First');
+    expect(screen.getByRole('heading', { level: 4 }).textContent).toBe('Detail');
+  });
+
   it('keeps single line breaks as written', () => {
     const page = renderMarkdown('Line one\nLine two');
     // The text keeps its line break; CSS (white-space: pre-line) shows it.

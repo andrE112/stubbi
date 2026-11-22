@@ -225,7 +225,7 @@ flowchart TB
     auth & users & categories & groups & stats & tickets & attachments & sla & notifications & reports & articles --> prisma
 ```
 
-Comments and uploads live in the `tickets` module, because every rule about them depends on the ticket (who may see it, its status); `lib/uploads.ts` holds the file handling they share. Only the download has its own `attachments` module. `stats` (profile statistics, F-22) only reads: it counts tickets, history entries and comments with plain queries and sums them up in TypeScript; when a ticket is resolved or closed, the tickets service records who was on it then in `TicketOutcomeMember`, which `stats` reads (the dotted arrow means "reads the data of", not a call). `groups` holds the group rules (`groups.policy.ts`, pure functions like the ticket rules); the tickets module reads a ticket's groups and their members straight from the database, and `users` calls `groups` to write the audit entries when someone whose role becomes Requester leaves their groups. Solid arrows are service calls. The dotted "events" arrow is the **event bus** (`lib/events.ts`), built on Node's own `EventEmitter`: `tickets` announces `ticket.created`, `ticket.assigned`, `ticket.commented` and `ticket.statusChanged` (and `ticket.changed` for anything at all, for the live stream), `notifications` reacts. That way `tickets` doesn't need to know that notifications exist.
+Comments and uploads live in the `tickets` module, because every rule about them depends on the ticket (who may see it, its status); `lib/uploads.ts` holds the file handling they share. Only the download has its own `attachments` module. `stats` (profile statistics, F-22) only reads: it counts tickets, history entries and comments with plain queries and sums them up in TypeScript (the tickets a person was on are passed to the queries as conditions, never as long lists of IDs, see *Performance*); when a ticket is resolved or closed, the tickets service records who was on it then in `TicketOutcomeMember`, which `stats` reads (the dotted arrow means "reads the data of", not a call). `groups` holds the group rules (`groups.policy.ts`, pure functions like the ticket rules); the tickets module reads a ticket's groups and their members straight from the database, and `users` calls `groups` to write the audit entries when someone whose role becomes Requester leaves their groups. Solid arrows are service calls. The dotted "events" arrow is the **event bus** (`lib/events.ts`), built on Node's own `EventEmitter`: `tickets` announces `ticket.created`, `ticket.assigned`, `ticket.commented` and `ticket.statusChanged` (and `ticket.changed` for anything at all, for the live stream), `notifications` reacts. That way `tickets` doesn't need to know that notifications exist.
 
 **How a notification comes about** (F-14, F-15):
 
@@ -328,8 +328,29 @@ flowchart LR
 ```
 
 - **The search finds IDs, Prisma does the rest.** The raw SQL (`prisma.$queryRaw`, which sends the typed words as a parameter, never as part of the SQL) only returns matching IDs and their rank. The usual Prisma queries then apply who may see what and the other filters, so the permission rules stay in one place.
-- **A ticket matches as a whole.** The words may be spread over the title, the description and several comments. `ticket-search.ts` first takes the tickets where any word appears (fast, through the indexes), then joins each one's text and visible comments into one document and keeps those with every word. Internal notes join the document only for Support and Admin. A requester's search only looks at their own tickets, and at most the 1,000 best matches come back, so the work and the list of IDs handed to Prisma stay small. The ticket's own text gets weight A and comments weight C, so `ts_rank` puts tickets that are *about* the words first. Searching for a part of the title (`ILIKE`) and for a number still work as before, combined with OR.
+- **A ticket matches as a whole.** The words may be spread over the title, the description and several comments. `ticket-search.ts` first takes the tickets where any word appears (fast, through the indexes), then joins each one's text and its visible comments that contain at least one of the words into one document and keeps those with every word (a comment with none of the words can't change that). Internal notes join the document only for Support and Admin. The document step is a `MATERIALIZED` CTE, so PostgreSQL builds each document once instead of once for the check and again for the rank (see *Performance*). A requester's search only looks at their own tickets, and at most the 1,000 best matches come back, so the work and the list of IDs handed to Prisma stay small. The ticket's own text gets weight A and comments weight C, so `ts_rank` puts tickets that are *about* the words first. Searching for a part of the title (`ILIKE`) and for a number still work as before, combined with OR.
 - **Indexes Prisma can't describe.** The GIN indexes are on expressions (`to_tsvector('english', "title" || ' ' || "description")`), which `schema.prisma` can't express, so they are written by hand in the migration. Prisma's migration check leaves expression indexes alone (tested: a new migration doesn't try to drop them). The queries repeat the exact expression and the literal `'english'`, otherwise PostgreSQL wouldn't use the index.
+
+### Performance (Step 10)
+
+The requirement is ticket list and detail responses under 500 ms with 10,000 tickets on the demo laptop, and every list paginated (docs/vision-and-features.md §10). It was measured with generated data: 10,000 tickets over two years, 342 users, 6 groups, 73,000 comments, 67,000 history entries, 109,000 notifications and 200 articles. Each endpoint was called 20 times after a warm-up, as a requester with 250 tickets, a Support user on about 2,400 tickets and an admin. The scripts (data generator and measurement) are kept outside the repository, in the author's local `.claude/perf/` folder.
+
+| Endpoint (median, ms) | Before | After |
+|---|---|---|
+| Ticket list: default, every filter, tab and sort by a column, page 500, detail with 150 comments | 4–12 | 4–12 |
+| Search as Support ("printer", two words, a frequent word) | 205–343 | 40–101 |
+| Sort by the Assignees column | 114–145 | 76–93 |
+| Profile statistics of a busy Support user | 273 | 57 |
+| Reports: summary for 1 year / 2 years | 214 / 267 | 109 / 140 |
+| CSV export of 1 year (1.5 MB) | 291 | 175 |
+
+Every list endpoint takes `page` and `pageSize` with at most 100 per page (`shared/src/pagination.ts`); a bigger `pageSize` is refused with 400. The ticket search returns at most 1,000 matches. Short lists of choices (groups, categories, the people for a dropdown) are not paginated. A ticket list request makes 10 queries (Prisma loads each included relation with its own query), a ticket detail 19, however many tickets there are: no "N+1" queries.
+
+What made the difference:
+
+- **No long lists of IDs in a query.** A query such as `WHERE "id" IN ($1, …, $2000)`, which Prisma writes for `{ id: { in: ids } }` and for loading a relation of many rows (`include`/`select` of a relation), grows with the data. In the development setup every query message of 16 KB or more also waited about 44 ms (measured with plain `pg`, independent of the SQL: most likely Docker Desktop's port forwarding on Windows). The statistics, the reports, the CSV export and the Assignees sort now pass *conditions* instead: Prisma turns `{ ticket: { createdAt: range } }` or `{ outcomeMembers: { some: { userId } } }` into a small sub-query, and the rows of related tables are read with flat queries and matched up by ticket ID in TypeScript. One `OR` of such conditions on comments made PostgreSQL choose a slow plan, so `firstReplyTimes()` runs one query per condition.
+- **The search builds each document once**, and only from the matching comments (see *Full-text search*). Turning text into word stems is what costs the time.
+- **Indexes** on `Comment(authorId, isInternal)` (what a person wrote) and `TicketEvent(actorId)` (a requester's reopenings). The other list filters and sorts already had theirs; at 10,000 tickets sorting by title, category or requester reads the whole table in under 10 ms, which needs no index.
 
 ### File uploads (Step 6)
 
@@ -442,6 +463,12 @@ Rules:
 - **Component styles** go in a `*.module.scss` next to the component. Vite turns class names into unique ones, so styles never leak between components.
 - **Colours, spacing, font sizes and radii are CSS custom properties** (`var(--color-primary)`), defined in `_tokens.scss`. They work at runtime (they are what switches the theme, see *Dark mode* below) and show up in browser dev tools. SCSS variables are only for build-time values, such as breakpoints in media queries.
 - **Use the named colours** (`--color-text`, `--color-surface`, `--color-surface-subtle`, `--color-border`, …), not the grey scale `--color-neutral-*`: only the named ones change with the theme. The grey scale is for something meant to look the same in both themes (the picture viewer).
+- **Contrast (WCAG 2.1 AA), in both themes:** text at least 4.5:1 on whatever it sits on; the edges of form fields, focus rings and other marks that must be seen at least 3:1. Pick the token by its job:
+  - `--color-border` is a quiet line between parts of the page (cards, table rows). It is too faint for a field's edge.
+  - `--color-border-strong` is the edge of a text box, select, text area, file picker or the Markdown editor's box: 3.6:1 on white and 3.4:1 on the page background in the light theme, 5.2:1 and 5.8:1 in the dark one.
+  - `--color-text-muted` is the faintest colour for text, and also for placeholder text (`::placeholder` in `global.scss`; browsers' own grey is too light). Don't dim text further with `opacity`.
+  - Inside the picture viewer, which is dark in both themes, the focus ring is white (the viewer sets `--color-primary` to `--color-neutral-0` for itself).
+  - A new colour pair is checked by computing its ratio, not by eye.
 - **Use the Sass module system:** `@use` and `@forward`, never `@import`. `@import` is deprecated and will be removed from Sass.
 - **Keep nesting to at most three levels**, so selectors stay readable.
 - **No inline styles** in components, except for values computed at runtime (e.g. a chart bar's width).
@@ -516,6 +543,23 @@ flowchart LR
    - **sorted on the page** (short lists the API sends whole): `sortRows(rows, sort, { name: (row) => row.name, … })`, and `shouldRevalidate: skipReloadOnSort` on the route, so a new sort doesn't load the list again.
 
 Sorted by the API today: tickets and users. Sorted on the page: categories. The ticket list's *Assignees* column is the one sort the database can't do (it sorts by the first of several related names), so the tickets service sorts the matching ids itself and then loads only the requested page (`listByAssignees`).
+
+### Accessibility
+
+The target is WCAG 2.1 AA ([vision §10](vision-and-features.md#10-non-functional-requirements)), in both themes and from 360 px wide. Contrast rules are under *Styling* above. A few patterns are shared, so new pages get them by following them:
+
+| Pattern | Where | Rule |
+|---|---|---|
+| Page title | `handle: { title }` on each route in `router.tsx`; `usePageTitle()` in `AppLayout.tsx` | Every page has its own browser-tab title, "Tickets · Stubbi". A new route gets a `handle.title` |
+| Skip link | `AppLayout.tsx` | *Skip to main content* is the first stop for Tab; `<main tabIndex={-1}>` takes the focus |
+| Labelled fields with errors | `TextField`, `Select`, `TextArea`, `PasswordField`, `FileInput`, `MarkdownEditor` | A `<label>` for every field. An error sets `aria-invalid` and is linked with `aria-describedby`. A form-wide error is a `FormError` (`role="alert"`) |
+| Focus on the first error | `forms/useFocusFirstError.ts` | A form whose action can return `fieldErrors` calls `useFocusFirstError(formRef, result?.fieldErrors)`. After a send with errors, the focus moves to the first field with `aria-invalid="true"` |
+| Live regions | `NotificationBell` (new notifications), `LineChart` (the picked step), the SLA page ("saved"), `ArticleSuggestions` | A `role="status"` element is **always on the page**, empty while there is nothing to say. Screen readers often miss a region that appears together with its text |
+| Icon-only buttons | Header, Markdown toolbar, picture viewer | `aria-label`, and an icon marked `aria-hidden`. When a button has visible text, its name starts with that text (*Take it: #12 …*), so voice control works |
+| Toggle buttons | Markdown editor's *Write* / *Preview* | Buttons with `aria-pressed`, not ARIA tabs (which would also need arrow keys and tab panels) |
+| Headings | Pages: one `<h1>`, then `<h2>` sections. Markdown | Headings written in a comment become `<h4>`–`<h6>`. In a help article (`<Markdown isArticle>`) they start at `<h2>` |
+| Charts | `BarList`, `ColumnChart`, `LineChart` | Every number is also text: printed, or in *Show as a table* |
+| Wide content | `Table` | Scrolls sideways inside its own focusable region; the page itself never does at 360 px |
 
 ## 7. Domain model
 
@@ -732,6 +776,7 @@ Tables are added step by step, so each migration stays small:
 | 7 | `Notification`, and the user column `emailNotifications` |
 | 8 | No new tables: indexes on `Ticket.resolvedAt` and `Ticket.closedAt` for the reports |
 | 9 | `SlaTarget`, and the ticket columns `responseDueAt`, `resolutionDueAt`, `firstRespondedAt`; `Article`, and the full-text search indexes on tickets, comments and articles (see *Full-text search*); the ticket columns `rating` (with a database check for 1 to 5), `ratingComment`, `ratedAt` and the history type `RATED`; the category column `teamId` (team queues); the user columns `totpSecret`, `totpEnabledAt`, `totpLastStep` and the tables `RecoveryCode` and `LoginChallenge` (two-factor login) |
+| 10 | No new tables: indexes on `Comment(authorId, isInternal)` and `TicketEvent(actorId)` for the profile statistics (see *Performance*) |
 
 ## 8. Authentication & authorization
 
@@ -893,15 +938,15 @@ flowchart TB
 |---|---|
 | Broken access control | Role middleware plus record-level policies in services; `404` for records a user may not see; tests for each rule |
 | Weak password storage | Argon2id via `node:crypto` with OWASP parameters |
-| Credential stuffing / brute force | Rate limiting per IP and per email (the code step too); equal response time for unknown emails |
+| Credential stuffing / brute force | Rate limiting of failed logins per IP and per email, with a separate counter for the code step; successful logins don't count. The backend trusts exactly one proxy (nginx in the demo, Vite in development) for the browser's address, so "per IP" means per visitor, not one counter for everybody. Equal response time for unknown emails |
 | Stolen or guessed staff password | Two-factor login (TOTP) required for Support and Admin: a code from their phone too, 5 tries per password, no code twice; secrets encrypted in the database ([ADR-010](adr/010-two-factor-login.md)) |
 | Token theft | The refresh token is a random 256-bit value in an httpOnly cookie, stored only as a hash, rotated on every use, with family-wide revocation when a used token reappears. The access token lives 10 minutes and is never written to storage |
 | CSRF | The access token travels in a header, which browsers never attach by themselves. The refresh cookie is `SameSite=Strict` and limited to `/api/auth`, and those endpoints also check the `Origin` header. No CORS |
 | Injection | Zod validation on every input; Prisma parameterises all queries; `$queryRaw` only with tagged templates |
 | XSS | React escapes output; Markdown is rendered by `react-markdown` without raw HTML and without images from other sites; in the demo nginx sends a strict Content-Security-Policy with the app (see *Security headers* below), and `helmet` sends one with the API's responses |
 | Malicious uploads | Size limit, MIME allow-list, random storage file names, downloads sent with `Content-Disposition: attachment` after a permission check |
-| Security misconfiguration | `helmet` headers on the API, nginx security headers on the app, secrets only in `.env` (never committed), validated config, generic `500` messages |
-| Vulnerable dependencies | Minimal dependency policy, `npm audit` in CI, lockfile committed |
+| Security misconfiguration | `helmet` headers on the API, nginx security headers on the app, validated config, generic `500` messages. Real secrets only in `.env` (never committed); the committed ones (`.env.example`, the defaults in `compose.prod.yaml`) are public, so everything that uses them is reachable from the same computer only: the backend listens on `127.0.0.1` (`HOST`), and Docker publishes the demo (`127.0.0.1:8080`) and the development database (`127.0.0.1:5432`) on the local address only. Opening it to the network (`HOST=0.0.0.0`, other port bindings) needs secrets of your own first |
+| Vulnerable dependencies | Minimal dependency policy, `npm audit --audit-level=high` in CI (the *checks* job fails on a known high or critical vulnerability), lockfile committed |
 | Repudiation | Immutable `TicketEvent` history and `AuditLog` for admin actions |
 
 ### Security headers and Content-Security-Policy

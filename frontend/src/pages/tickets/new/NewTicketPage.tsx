@@ -14,6 +14,7 @@ import { FormActions } from '../../../components/FormActions/FormActions.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
 import { Select } from '../../../components/Select/Select.tsx';
 import { TextField } from '../../../components/TextField/TextField.tsx';
+import { useFocusFirstError } from '../../../forms/useFocusFirstError.ts';
 import { PRIORITY_LABELS } from '../../../tickets/labels.ts';
 import { ArticleSuggestions } from './ArticleSuggestions.tsx';
 import type { newTicketAction } from './newTicketAction.ts';
@@ -54,6 +55,8 @@ export function NewTicketPage() {
   // The file picker's <input>, so the editor's paperclip button can open its dialog.
   const fileInputRef = useRef<HTMLInputElement>(null);
   const submit = useSubmit();
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstError(formRef, result?.fieldErrors);
 
   // The files live in React state (see FileInput), so the form is sent from here with
   // the files added, as multipart/form-data: the format that can carry files.
@@ -71,7 +74,7 @@ export function NewTicketPage() {
       {/* `noValidate` turns off the browser's own pop-up messages: the shared schema
           checks the form (the same rules as the API) and the messages show under the
           fields. submit() sends it to this route's action without reloading the page. */}
-      <form method="post" noValidate onSubmit={handleSubmit} className={styles.form}>
+      <form ref={formRef} method="post" noValidate onSubmit={handleSubmit} className={styles.form}>
         {result?.generalError && <FormError>{result.generalError}</FormError>}
 
         {requesters && (

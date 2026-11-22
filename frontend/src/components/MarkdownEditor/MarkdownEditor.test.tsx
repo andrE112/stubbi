@@ -130,7 +130,7 @@ describe('MarkdownEditor', () => {
 
   it('offers all formatting buttons', () => {
     render(<MarkdownEditor id="body" name="body" label="Comment" />);
-    const toolbar = within(screen.getByRole('toolbar', { name: 'Formatting' }));
+    const toolbar = within(screen.getByRole('group', { name: 'Formatting' }));
     expect(
       toolbar.getAllByRole('button').map((button) => button.getAttribute('aria-label')),
     ).toEqual([
@@ -153,23 +153,35 @@ describe('MarkdownEditor', () => {
       </form>,
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
 
     const preview = screen.getByRole('region', { name: 'Preview' });
     // The field's label still points at the text box alone.
     expect(screen.getAllByLabelText('Comment')).toHaveLength(1);
     expect(preview.querySelector('strong')?.textContent).toBe('Done');
-    expect(screen.queryByRole('toolbar')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Formatting' })).toBeNull();
     // The hidden text box still belongs to the form.
     expect(new FormData(container.querySelector('form')!).get('body')).toBe('**Done**');
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Write' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Write' }));
     expect(textBox().hidden).toBe(false);
+  });
+
+  it('marks the open view on its toggle button (aria-pressed)', () => {
+    render(<MarkdownEditor id="body" name="body" label="Comment" />);
+    const write = screen.getByRole('button', { name: 'Write' });
+    const preview = screen.getByRole('button', { name: 'Preview' });
+    expect(write.getAttribute('aria-pressed')).toBe('true');
+    expect(preview.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(preview);
+    expect(write.getAttribute('aria-pressed')).toBe('false');
+    expect(preview.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('says so when there is nothing to preview', () => {
     render(<MarkdownEditor id="body" name="body" label="Comment" />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
     expect(screen.getByText('Nothing to preview.')).toBeTruthy();
   });
 
@@ -483,14 +495,14 @@ describe('MarkdownEditor', () => {
         const { rerender } = render(<Editor files={[]} />);
         rerender(<Editor files={[picture]} />);
 
-        fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
         const preview = screen.getByRole('region', { name: 'Preview' });
         expect(within(preview).getByAltText('first.png').getAttribute('src')).toBe(
           'blob:first.png',
         );
 
         // Back to writing: the picture's temporary address is freed.
-        fireEvent.click(screen.getByRole('tab', { name: 'Write' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Write' }));
         expect(revoked).toEqual(['blob:first.png']);
         expect(created).toEqual(['first.png']);
       } finally {

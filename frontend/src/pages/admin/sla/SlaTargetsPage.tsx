@@ -136,13 +136,13 @@ export function SlaTargetsPage() {
         </table>
 
         {result?.ok === false && result.error && <FormError>{result.error}</FormError>}
-        {result?.ok && (
-          <p role="status" className={styles.saved}>
-            The targets were saved. New tickets get them from now on.
-          </p>
-        )}
-
         <div>
+          {/* A live region: a screen reader reads its text when it changes. It stays on the
+              page while empty, because a region that appears together with its text is
+              often not read out. */}
+          <p role="status" className={styles.saved}>
+            {result?.ok ? 'The targets were saved. New tickets get them from now on.' : ''}
+          </p>
           <Button type="submit" disabled={saving}>
             {saving ? 'Saving…' : 'Save targets'}
           </Button>

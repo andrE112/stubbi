@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useFetcher } from 'react-router';
+import { useFocusFirstError } from '../../../forms/useFocusFirstError.ts';
 import type { Attachment } from '@stubbi/shared';
 import { Button } from '../../../components/Button/Button.tsx';
 import { FileInput } from '../../../components/FileInput/FileInput.tsx';
@@ -24,6 +25,7 @@ export function TicketFiles({ ticketId, attachments, canAttach }: TicketFilesPro
   const result = fetcher.data;
   const saving = fetcher.state !== 'idle';
   const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstError(formRef, result?.fieldErrors);
   const [files, setFiles] = useState<File[]>([]);
 
   // After an upload the picker is emptied: the files now show in the list above it.

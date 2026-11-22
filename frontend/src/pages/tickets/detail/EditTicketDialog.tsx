@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { FormEvent } from 'react';
 import { useFetcher } from 'react-router';
+import { useFocusFirstError } from '../../../forms/useFocusFirstError.ts';
 import { TICKET_PRIORITIES } from '@stubbi/shared';
 import type { Category, TicketDetail } from '@stubbi/shared';
 import { Button } from '../../../components/Button/Button.tsx';
@@ -27,6 +28,8 @@ type EditTicketDialogProps = {
 export function EditTicketDialog({ ticket, categories, onClose }: EditTicketDialogProps) {
   const fetcher = useFetcher<typeof ticketAction>();
   const result = fetcher.data;
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstError(formRef, result?.fieldErrors);
   const saving = fetcher.state !== 'idle';
   const { canEditText, canEditPriorityAndCategory } = ticket.actions;
 
@@ -62,7 +65,7 @@ export function EditTicketDialog({ ticket, categories, onClose }: EditTicketDial
 
   return (
     <Dialog open onClose={onClose} title="Edit ticket">
-      <fetcher.Form method="post" noValidate onSubmit={handleSubmit}>
+      <fetcher.Form method="post" ref={formRef} noValidate onSubmit={handleSubmit}>
         <input type="hidden" name="intent" value="edit" />
 
         {result?.generalError && <FormError>{result.generalError}</FormError>}

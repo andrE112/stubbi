@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useFetcher } from 'react-router';
+import { useFocusFirstError } from '../../../forms/useFocusFirstError.ts';
 import { Button } from '../../../components/Button/Button.tsx';
 import { FileInput, addFiles } from '../../../components/FileInput/FileInput.tsx';
 import { FormActions } from '../../../components/FormActions/FormActions.tsx';
@@ -37,6 +38,8 @@ export function CommentForm({
 }: CommentFormProps) {
   const fetcher = useFetcher<typeof ticketAction>();
   const result = fetcher.data;
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstError(formRef, result?.fieldErrors);
   const saving = fetcher.state !== 'idle';
   // The file picker's <input>, so the editor's paperclip button can open its dialog.
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -80,6 +83,7 @@ export function CommentForm({
     <section aria-labelledby="comment-heading">
       <h2 id="comment-heading">{heading}</h2>
       <form
+        ref={formRef}
         method="post"
         noValidate
         onSubmit={handleSubmit}

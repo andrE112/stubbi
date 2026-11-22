@@ -229,3 +229,8 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+// The live region that reads the picked step's numbers to a screen reader; not shown.
+.srOnly {
+  @include mixins.visually-hidden;
+}

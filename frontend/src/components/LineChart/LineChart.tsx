@@ -171,13 +171,13 @@ export function LineChart({ title, series, points, labelHeading }: LineChartProp
                 aria-hidden="true"
                 style={{ '--x': `${xOf(active)}%` } as CSSProperties}
               />
-              {/* role="status" lets a screen reader say the numbers as the arrow keys move. */}
+              {/* For the eye only: the live region below says the same to a screen reader. */}
               <div
                 // In the right half the box opens to the left, so it never leaves the chart.
                 className={
                   xOf(active) > 50 ? `${styles.tooltip} ${styles.tooltipLeft}` : styles.tooltip
                 }
-                role="status"
+                aria-hidden="true"
                 style={{ '--x': `${xOf(active)}%` } as CSSProperties}
               >
                 <span className={styles.tooltipLabel}>{activePoint.fullLabel}</span>
@@ -208,6 +208,17 @@ export function LineChart({ title, series, points, labelHeading }: LineChartProp
           ))}
         </div>
       </div>
+
+      {/* A live region (role="status") lets a screen reader say the numbers as the arrow
+          keys move. It is always on the page, empty while no step is picked: a region that
+          appears together with its text is often not read out. */}
+      <p role="status" className={styles.srOnly}>
+        {activePoint
+          ? `${activePoint.fullLabel}: ${series
+              .map((name, index) => `${activePoint.values[index]} ${name}`)
+              .join(', ')}`
+          : ''}
+      </p>
 
       <details className={styles.tableView}>
         <summary>Show as a table</summary>

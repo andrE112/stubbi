@@ -272,6 +272,54 @@ describe('staff statistics', () => {
     expect(stats.activity).toMatchObject({ publicReplies: 2, internalNotes: 1 });
   });
 
+  it('averages first replies over the tickets they are on now, resolved and closed, each once', async () => {
+    const support = await createTestUser({ role: 'SUPPORT' });
+    const colleague = await createTestUser({ role: 'SUPPORT' });
+    const requester = await createTestUser({ role: 'REQUESTER' });
+    const hoursAgo = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1000);
+    const createdHoursAgo = (id: number, hours: number) =>
+      prisma.ticket.update({ where: { id }, data: { createdAt: hoursAgo(hours) } });
+
+    // On it now: replied 2 hours after it was created.
+    const active = await createTicket(requester);
+    await assign(active.id, [support.id]);
+    await setStatus(support, active.id, 'IN_PROGRESS');
+    await createdHoursAgo(active.id, 2);
+    expect((await comment(support, active.id, 'Looking at it.', false)).status).toBe(201);
+
+    // Resolved by them, reopened, and so on it now as well: must count once (8 hours).
+    const reopened = await createTicket(requester);
+    await assign(reopened.id, [support.id]);
+    await setStatus(support, reopened.id, 'IN_PROGRESS');
+    await createdHoursAgo(reopened.id, 8);
+    expect((await comment(support, reopened.id, 'Try a restart.', false)).status).toBe(201);
+    await resolve(support, reopened.id);
+    await setStatus(requester, reopened.id, 'IN_PROGRESS', { comment: 'Still broken.' });
+
+    // Closed as a duplicate while they were on it (6 hours).
+    const closed = await createTicket(requester);
+    await assign(closed.id, [support.id]);
+    await createdHoursAgo(closed.id, 6);
+    expect((await comment(support, closed.id, 'Same as the other one.', false)).status).toBe(201);
+    await setStatus(admin, closed.id, 'CLOSED', {
+      closeReason: 'DUPLICATE',
+      comment: 'Duplicate.',
+    });
+
+    // Someone else's ticket doesn't count (20 hours).
+    const others = await createTicket(requester);
+    await assign(others.id, [colleague.id]);
+    await createdHoursAgo(others.id, 20);
+    expect((await comment(colleague, others.id, 'Mine.', false)).status).toBe(201);
+
+    const stats = staffStatsSchema.parse(await statsOf(support, support));
+    expect(stats.active.total).toBe(2);
+    expect(stats.resolved).toEqual({ total: 1, reopened: 1 });
+    expect(stats.closed.duplicate).toBe(1);
+    // (2 + 8 + 6) / 3; the reopened ticket counted twice would give 6.
+    expect(stats.speed.firstReplyHours).toBeCloseTo(5.3, 1);
+  });
+
   it('has nothing to average for someone new', async () => {
     const support = await createTestUser({ role: 'SUPPORT' });
     const stats = staffStatsSchema.parse(await statsOf(support, support));

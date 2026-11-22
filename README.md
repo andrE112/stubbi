@@ -103,7 +103,7 @@ The demo has its own database, separate from development. Create the demo accoun
 docker compose -f compose.prod.yaml exec backend npm run db:seed
 ```
 
-Open http://localhost:8080 and log in with the accounts above. The emails the demo sends show up in its own Mailpit at http://localhost:8026. Stop it with `docker compose -f compose.prod.yaml down`. Its database and uploaded files are kept in Docker volumes until you remove them with `down -v`.
+Open http://localhost:8080 and log in with the accounts above. The demo is reachable from this computer only (`127.0.0.1`), because it uses the example secrets from `compose.prod.yaml`; the same goes for the development database and the backend (`HOST=127.0.0.1`). The emails the demo sends show up in its own Mailpit at http://localhost:8026. Stop it with `docker compose -f compose.prod.yaml down`. Its database and uploaded files are kept in Docker volumes until you remove them with `down -v`.
 
 ### Repository layout
 

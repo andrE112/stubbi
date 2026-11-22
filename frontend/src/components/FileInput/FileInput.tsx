@@ -148,7 +148,10 @@ export function FileInput({ id, label, files, onChange, error, inputRef }: FileI
         </ul>
       )}
       {message && (
-        <p id={errorId} className={styles.error}>
+        // role="alert": the message shows up right after choosing a file that breaks a rule
+        // (too big, too many), while the focus stays on the picker, so a screen reader
+        // has to be told about it.
+        <p id={errorId} className={styles.error} role="alert">
           {message}
         </p>
       )}
