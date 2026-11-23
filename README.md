@@ -91,29 +91,27 @@ GitHub Actions runs **everything** on every pull request and every push to `main
 
 ### Laptop demo (production-like)
 
-Build and start the whole app (database, backend and nginx serving the built frontend) in Docker:
+One command builds and starts the whole app (database, backend and nginx serving the built frontend) in Docker:
 
 ```bash
 docker compose -f compose.prod.yaml up --build -d
 ```
 
-The demo has its own database, separate from development. Create the demo accounts in it once (safe to repeat; it resets them):
+On every start the backend applies the database migrations. On the first start, while its database is still empty, it also loads the demo company below; later starts keep whatever is there. The demo has its own database, separate from development.
 
-```bash
-docker compose -f compose.prod.yaml exec backend npm run db:seed
-```
+Open http://localhost:8080 and log in with the accounts above or the demo company's. The demo is reachable from this computer only (`127.0.0.1`), because it uses the example secrets from `compose.prod.yaml`; the same goes for the development database and the backend (`HOST=127.0.0.1`). The emails the demo sends show up in its own Mailpit at http://localhost:8026. Stop it with `docker compose -f compose.prod.yaml down`. Its database and uploaded files are kept in Docker volumes until you remove them with `down -v`.
 
-Open http://localhost:8080 and log in with the accounts above. The demo is reachable from this computer only (`127.0.0.1`), because it uses the example secrets from `compose.prod.yaml`; the same goes for the development database and the backend (`HOST=127.0.0.1`). The emails the demo sends show up in its own Mailpit at http://localhost:8026. Stop it with `docker compose -f compose.prod.yaml down`. Its database and uploaded files are kept in Docker volumes until you remove them with `down -v`.
+**Without internet:** the images have to be built once, with internet, on the computer that shows the demo (`docker compose -f compose.prod.yaml build`, or the start command above). After that the demo needs no internet: start it with `docker compose -f compose.prod.yaml up -d` (without `--build`, which may look up the base images online). The page loads nothing from other sites, and the backend asks nothing from the internet. To check this before a demo, start it on a network without a way out (`docker compose -f compose.prod.yaml -f docker/offline-check.yaml up -d`): only nginx can be reached from the computer, the database, backend and Mailpit can't reach the internet. Checked on 2026-11-23: from empty volumes it starts, loads the demo data, and the app works, with every request in the browser going to `localhost:8080`.
 
 #### Demo data: a small company
 
-For the defence (or any demo), load a realistic data set instead of empty lists: *Brightwater Logistics*, a made-up logistics company with 25 people, three teams (Service Desk, Network & Infrastructure, Business Applications), 120 tickets from the last 90 days in every status (a few of them overdue, some in the teams' queues, rated solutions, a reopened ticket, internal notes with @-mentions), notifications and 15 knowledge base articles. The dates are counted back from the moment it runs, so load it shortly before the demo. Every run produces the same tickets.
+The demo loads a realistic data set on its first start, instead of empty lists: *Brightwater Logistics*, a made-up logistics company with 25 people, three teams (Service Desk, Network & Infrastructure, Business Applications), 120 tickets from the last 90 days in every status (a few of them overdue, some in the teams' queues, rated solutions, a reopened ticket, internal notes with @-mentions), notifications and 15 knowledge base articles. The dates are counted back from the moment it is loaded, so load it again shortly before the defence (this replaces everything in the demo database). Every run produces the same tickets.
 
 ```bash
-docker compose -f compose.prod.yaml exec backend npm run db:seed:demo
+docker compose -f compose.prod.yaml exec backend npm run db:seed:demo -- --reset
 ```
 
-In development: `npm run db:seed:demo -w @stubbi/backend`. The demo data **replaces all data** in the database, so it refuses to run when there are tickets or accounts other than the three demo accounts. Add `--reset` to replace them anyway (`npm run db:seed:demo -w @stubbi/backend -- --reset`, or `... exec backend npm run db:seed:demo -- --reset` in Docker): it deletes all accounts, tickets, comments, history, uploaded files, notifications, groups, categories, articles and the audit log, and sets the SLA targets back to their defaults. It can't be undone.
+In development: `npm run db:seed:demo -w @stubbi/backend`. The demo data **replaces all data** in the database, so it refuses to run when there are tickets or accounts other than the three demo accounts. Add `--reset` to replace them anyway (`npm run db:seed:demo -w @stubbi/backend -- --reset`); `--if-empty` (what the Docker demo runs on every start) loads it only into an empty database and otherwise does nothing. `--reset` deletes all accounts, tickets, comments, history, uploaded files, notifications, groups, categories, articles and the audit log, and sets the SLA targets back to their defaults. It can't be undone.
 
 The three accounts in the table above exist in the demo data too. Everyone else also has the password `Stubbi!Demo1`, and the staff the same two-factor key:
 
