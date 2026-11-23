@@ -124,6 +124,22 @@ The three accounts in the table above exist in the demo data too. Everyone else 
 | lena.hofer@brightwater.example, marco.bianchi@…, priya.nair@…, tom.fischer@…, jonas.berg@… | Support | the rest of the IT team |
 | anna.keller@brightwater.example and 14 more | Requester | the other employees |
 
+#### Backup and restore
+
+While the demo runs, back up its database and uploaded files:
+
+```bash
+npm run demo:backup
+```
+
+This writes a new folder `backups/stubbi-<date>-<time>/` (the time in UTC) with `database.dump` (made by PostgreSQL's `pg_dump`) and `uploads.tar`. The `backups/` folder is ignored by git: a backup holds real data. Restore one with:
+
+```bash
+npm run demo:restore -- backups/stubbi-2026-11-23-091542
+```
+
+The restore **replaces all data of the demo** (accounts, tickets, uploaded files), so it asks first; add `--yes` to skip the question. It stops the backend, empties the database and loads the dump, replaces the uploaded files, and starts the backend again, which applies any migrations newer than the backup. The scripts are plain Node.js and call `docker compose`, so they work the same in PowerShell, macOS and Linux. They work on the demo (`compose.prod.yaml`) only, not on the development database.
+
 ### Repository layout
 
 ```text
@@ -132,5 +148,6 @@ backend/    Express API (Prisma, PostgreSQL)
 shared/     Zod schemas and types used by both
 docker/     Dockerfiles, nginx config, database init script
 e2e/        Playwright end-to-end tests
+scripts/    Backup and restore of the demo (npm run demo:backup / demo:restore)
 docs/       Documentation and architecture decisions
 ```

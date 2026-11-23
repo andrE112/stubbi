@@ -122,6 +122,8 @@ stubbi/
 ├── compose.yaml              # development: PostgreSQL and Mailpit (catches emails)
 ├── compose.prod.yaml         # laptop demo: whole app on http://localhost:8080
 ├── playwright.config.ts      # end-to-end test setup
+├── scripts/                  # backup.ts, restore.ts (+ compose.ts): back up and restore the demo
+├── backups/                  # the demo's backups (ignored by git and Docker)
 ├── .github/                  # CI workflow, PR template
 ├── docker/
 │   ├── backend.Dockerfile    # multi-stage: install + Prisma generate → runtime
@@ -911,6 +913,27 @@ flowchart LR
 ```
 
 **Emails (Step 7)** are handed to Mailpit, which shows them in a web page instead of delivering them: http://localhost:8025 in development, http://localhost:8026 in the demo (so both can run side by side). The page has no login, so its ports are only opened on the computer itself (`127.0.0.1`), not to the network. The backend finds it through `SMTP_HOST` and `SMTP_PORT`; `MAIL_FROM` is the sender shown. A real mail server would additionally need a login and encryption in `lib/mailer.ts`.
+
+**Backup and restore (Step 11):** `npm run demo:backup` and `npm run demo:restore -- <folder>` (`scripts/`) run `docker compose` from Node.js, so they work the same on every system.
+
+```mermaid
+flowchart LR
+    subgraph backup["npm run demo:backup"]
+        dump["db: pg_dump -Fc"] --> dbfile["backups/stubbi-…/database.dump"]
+        pack["backend image: tar of the uploads volume"] --> tarfile["backups/stubbi-…/uploads.tar"]
+    end
+    subgraph restore["npm run demo:restore -- folder"]
+        direction TB
+        stop["stop backend"] --> drop["db: drop and recreate the public schema"]
+        drop --> load["db: pg_restore, one transaction"]
+        load --> files["empty the uploads volume, unpack uploads.tar"]
+        files --> start["start backend: migrations newer than the backup"]
+    end
+```
+
+- The database dump comes from `pg_dump` in the `db` container, in its compact custom format. The uploads are packed by a short-lived container of the backend image that mounts the same `uploads` volume, so this works whether or not the backend is running.
+- A restore stops the backend first, so nobody writes meanwhile. It empties the whole `public` schema instead of only the tables in the dump: a table that a newer migration added would otherwise survive, and the migrations would fail to create it again. If a step fails, the backend stays stopped: started on an empty database, it would load the demo data (`--if-empty`) and hide the failure.
+- A backup taken while people work is consistent within the database; a file uploaded in the same moment may be in one part and not in the other. For the demo this is fine.
 
 In development, only `db` and `mailpit` run in Docker (`compose.yaml`). The backend runs with `node --watch`, and the frontend with the Vite dev server, which proxies `/api` to the backend.
 
