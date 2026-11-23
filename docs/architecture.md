@@ -83,6 +83,7 @@ Charts are own components (§6 *Charts*): no chart library was needed for the da
 | `sass` | Compiles SCSS to CSS during development and build (official Dart Sass; the browser only receives CSS) |
 | `prisma` | CLI for migrations, client generation and Prisma Studio |
 | `vitest` | Test runner for all three workspaces |
+| `@vitest/coverage-v8` | The coverage report (`npm run test:coverage`): which lines of the source the tests run, measured with the coverage built into Node.js (V8). Made by the Vitest team in the same version as `vitest`, MIT, 8 small packages, no install scripts. Added in Step 10 to find the gaps in the tests |
 | `@testing-library/react`, `@testing-library/dom`, `jsdom` | Rendering React components in tests (`@testing-library/dom` is a required peer of the React package) |
 | `@playwright/test` | End-to-end browser tests |
 | `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `prettier` | Linting and formatting (`@eslint/js` holds ESLint's own recommended rules) |
@@ -928,6 +929,7 @@ flowchart TB
 - **Integration tests** start the Express app on a random port and call it with `fetch` against the `stubbi_test` database. They cover every endpoint's success path and its `400`/`401`/`403`/`404`/`409` cases.
 - **Component tests** render pages and components in jsdom.
 - **End-to-end tests** run the whole app in a browser for the key journeys: requester submits a ticket, support resolves it, requester confirms. Since two-factor login, Support and Admin log in with a code: the tests make it with the backend's `lib/totp.ts`. Because a code works only once, each test uses staff accounts of its own (two-factor login set up through the API, unique names); global setup logs the demo admin in once and hands its token to the tests for creating accounts.
+- **Coverage** (`npm run test:coverage`, Step 10): a summary per workspace, and a web page in each workspace's `coverage/index.html` that marks every line no test runs. The tests, their helpers and generated code don't count. On 2026-11-22: backend 96 % of lines (89 % of branches), frontend 94 % (88 %), shared 90 % (84 %); shared's schemas are mostly checked by the backend's and frontend's tests, which this per-workspace number doesn't see. Not covered on purpose: start-up code (`server.ts`, `main.tsx`) and logging when something unexpected fails. CI doesn't enforce a minimum: a number to reach invites tests that only touch lines.
 - CI runs **every test layer** on every pull request and push to `main`, in two parallel GitHub Actions jobs: *checks* (format, lint, typecheck, unit/component/integration tests, build) and *e2e* (Playwright in Chromium against the dev servers and a PostgreSQL service; the HTML report is uploaded when a test fails).
 
 ## 12. Security considerations
