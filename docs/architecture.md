@@ -143,7 +143,9 @@ stubbi/
 │   ├── prisma/
 │   │   ├── schema.prisma     # database models
 │   │   ├── migrations/       # generated SQL, committed
-│   │   └── seed.ts           # demo data
+│   │   ├── seed.ts           # demo accounts and starter categories (db:seed)
+│   │   ├── demo-seed.ts      # realistic demo company for the defence (db:seed:demo)
+│   │   └── demo-data.ts      # its people, teams, articles and ticket stories
 │   └── src/
 │       ├── server.ts         # starts the HTTP server
 │       ├── app.ts            # creates the Express app: middleware + routes

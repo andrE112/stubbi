@@ -16,6 +16,7 @@
     "db:studio": "prisma studio",
     "db:clean-test-data": "node --env-file-if-exists=.env prisma/clean-test-data.ts",
     "db:seed": "node --env-file-if-exists=.env prisma/seed.ts",
+    "db:seed:demo": "node --env-file-if-exists=.env prisma/demo-seed.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {
