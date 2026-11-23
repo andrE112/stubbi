@@ -80,6 +80,7 @@ After logging in, the home page shows **API healthy**.
 | `npm run format:check` | Prettier formatting check (`npm run format` fixes it) |
 | `npm run typecheck` | TypeScript type check of all workspaces |
 | `npm test` | Unit, component and integration tests (needs `npm run db:up`) |
+| `npm run test:coverage` | The same tests, plus a coverage report per workspace (`backend/coverage/index.html` etc.) |
 | `npm run test:e2e` | End-to-end tests in a real browser; run `npx playwright install chromium` once first |
 
 The end-to-end tests run against the development database and read the notification emails back from Mailpit, so `backend/.env` needs the `SMTP_HOST` lines from `backend/.env.example`. Before they start, the demo accounts are reset to the table above (password `Stubbi!Demo1`); the tests never change them, but work with accounts of their own (`e2e-…@stubbi.local`), which are deleted with their tickets and categories when the run ends.
@@ -103,6 +104,25 @@ docker compose -f compose.prod.yaml exec backend npm run db:seed
 ```
 
 Open http://localhost:8080 and log in with the accounts above. The demo is reachable from this computer only (`127.0.0.1`), because it uses the example secrets from `compose.prod.yaml`; the same goes for the development database and the backend (`HOST=127.0.0.1`). The emails the demo sends show up in its own Mailpit at http://localhost:8026. Stop it with `docker compose -f compose.prod.yaml down`. Its database and uploaded files are kept in Docker volumes until you remove them with `down -v`.
+
+#### Demo data: a small company
+
+For the defence (or any demo), load a realistic data set instead of empty lists: *Brightwater Logistics*, a made-up logistics company with 25 people, three teams (Service Desk, Network & Infrastructure, Business Applications), 120 tickets from the last 90 days in every status (a few of them overdue, some in the teams' queues, rated solutions, a reopened ticket, internal notes with @-mentions), notifications and 15 knowledge base articles. The dates are counted back from the moment it runs, so load it shortly before the demo. Every run produces the same tickets.
+
+```bash
+docker compose -f compose.prod.yaml exec backend npm run db:seed:demo
+```
+
+In development: `npm run db:seed:demo -w @stubbi/backend`. The demo data **replaces all data** in the database, so it refuses to run when there are tickets or accounts other than the three demo accounts. Add `--reset` to replace them anyway (`npm run db:seed:demo -w @stubbi/backend -- --reset`, or `... exec backend npm run db:seed:demo -- --reset` in Docker): it deletes all accounts, tickets, comments, history, uploaded files, notifications, groups, categories, articles and the audit log, and sets the SLA targets back to their defaults. It can't be undone.
+
+The three accounts in the table above exist in the demo data too. Everyone else also has the password `Stubbi!Demo1`, and the staff the same two-factor key:
+
+| Email | Role | Note |
+|---|---|---|
+| employee@stubbi.local | Requester | Emil Employee, logs in without changing the password; has a question to answer, a solution to confirm and one to rate |
+| clara.weiss@brightwater.example | Admin | Clara Weiss, Business Applications |
+| lena.hofer@brightwater.example, marco.bianchi@…, priya.nair@…, tom.fischer@…, jonas.berg@… | Support | the rest of the IT team |
+| anna.keller@brightwater.example and 14 more | Requester | the other employees |
 
 ### Repository layout
 

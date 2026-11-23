@@ -24,5 +24,14 @@ export default defineConfig({
       // that (Express's sendFile refuses dot folders unless it is given the folder as root).
       UPLOAD_DIR: path.join(os.tmpdir(), '.stubbi-test', 'uploads'),
     },
+    // `npm run test:coverage`: which lines of the source the tests run (docs/architecture.md
+    // §11). Only the app's own code counts, not the tests, their helpers or the generated Prisma client; the report is printed as a summary and
+    // written as a web page to coverage/index.html.
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.test.ts', 'src/test-helpers.ts', 'src/generated/**'],
+      reporter: ['text-summary', 'html'],
+    },
   },
 });

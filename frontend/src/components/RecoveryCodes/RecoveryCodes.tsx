@@ -1,3 +1,4 @@
+import { saveFile } from '../../api/attachments.ts';
 import { Button } from '../Button/Button.tsx';
 import styles from './RecoveryCodes.module.scss';
 
@@ -16,13 +17,8 @@ export function RecoveryCodes({ codes }: RecoveryCodesProps) {
       ...codes,
       '',
     ].join('\r\n');
-    // A file made in the browser: a link to it is clicked once, then let go again.
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'stubbi-recovery-codes.txt';
-    link.click();
-    URL.revokeObjectURL(url);
+    // The same way an attachment is saved (api/attachments.ts): a file made in the browser.
+    saveFile(new Blob([text], { type: 'text/plain' }), 'stubbi-recovery-codes.txt');
   }
 
   return (

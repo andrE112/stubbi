@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { useLocation, useRevalidator } from 'react-router';
+import { useContext, useEffect, useRef } from 'react';
+import { UNSAFE_DataRouterContext, useLocation, useRevalidator } from 'react-router';
 import { listenForUpdates } from '../api/liveUpdates.ts';
 import type { LiveEvent } from '../api/liveUpdates.ts';
 
@@ -49,6 +49,20 @@ export function useLiveUpdates(userId: number | null): void {
     pathnameRef.current = pathname;
   }, [pathname]);
 
+  // Is a form being sent or a page being opened right now? Then the reload has to wait.
+  // React Router drops the redirect of a form (like "Take it", which opens the ticket)
+  // when a reload starts while the form is still on its way: the person would click and
+  // nothing would open. After a form, React Router loads the page's data again anyway,
+  // so the waiting reload only has to come after it. A long upload postpones live updates
+  // the same way: they show right after it.
+  //
+  // The router's own state is read at the moment of the reload. React's copy of it
+  // (useNavigation, useFetchers) is updated only after the next render, which can be a
+  // moment too late. React Router hands out its router only through this context, named
+  // UNSAFE_ because it is not part of its stable API; useLiveUpdates.router.test.tsx
+  // fails if an update of React Router changes it.
+  const router = useContext(UNSAFE_DataRouterContext)?.router;
+
   useEffect(() => {
     if (userId === null) return;
 
@@ -59,10 +73,27 @@ export function useLiveUpdates(userId: number | null): void {
     function reloadSoon() {
       // A reload is already on its way: it will show this change too.
       if (timer !== undefined) return;
-      timer = setTimeout(() => {
-        timer = undefined;
-        void revalidate();
-      }, RELOAD_DELAY_MS);
+      timer = setTimeout(reloadWhenIdle, RELOAD_DELAY_MS);
+    }
+
+    // Is a form being sent or a page being opened (see above)?
+    function busy(): boolean {
+      if (!router) return false;
+      const { navigation, fetchers } = router.state;
+      return (
+        navigation.state !== 'idle' ||
+        [...fetchers.values()].some((fetcher) => fetcher.state !== 'idle')
+      );
+    }
+
+    function reloadWhenIdle() {
+      // Still busy: look again a little later.
+      if (busy()) {
+        timer = setTimeout(reloadWhenIdle, RELOAD_DELAY_MS);
+        return;
+      }
+      timer = undefined;
+      void revalidate();
     }
 
     function listen() {
@@ -103,5 +134,5 @@ export function useLiveUpdates(userId: number | null): void {
       hangUp();
       clearTimeout(timer);
     };
-  }, [userId, revalidate]);
+  }, [userId, revalidate, router]);
 }

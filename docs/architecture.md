@@ -83,6 +83,7 @@ Charts are own components (§6 *Charts*): no chart library was needed for the da
 | `sass` | Compiles SCSS to CSS during development and build (official Dart Sass; the browser only receives CSS) |
 | `prisma` | CLI for migrations, client generation and Prisma Studio |
 | `vitest` | Test runner for all three workspaces |
+| `@vitest/coverage-v8` | The coverage report (`npm run test:coverage`): which lines of the source the tests run, measured with the coverage built into Node.js (V8). Made by the Vitest team in the same version as `vitest`, MIT, 8 small packages, no install scripts. Added in Step 10 to find the gaps in the tests |
 | `@testing-library/react`, `@testing-library/dom`, `jsdom` | Rendering React components in tests (`@testing-library/dom` is a required peer of the React package) |
 | `@playwright/test` | End-to-end browser tests |
 | `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `prettier` | Linting and formatting (`@eslint/js` holds ESLint's own recommended rules) |
@@ -142,7 +143,9 @@ stubbi/
 │   ├── prisma/
 │   │   ├── schema.prisma     # database models
 │   │   ├── migrations/       # generated SQL, committed
-│   │   └── seed.ts           # demo data
+│   │   ├── seed.ts           # demo accounts and starter categories (db:seed)
+│   │   ├── demo-seed.ts      # realistic demo company for the defence (db:seed:demo)
+│   │   └── demo-data.ts      # its people, teams, articles and ticket stories
 │   └── src/
 │       ├── server.ts         # starts the HTTP server
 │       ├── app.ts            # creates the Express app: middleware + routes
@@ -876,7 +879,7 @@ sequenceDiagram
 
 - Events only carry IDs. Data is always fetched through the normal endpoints, which check permissions.
 - **Server:** `notifications.stream.ts` keeps the open responses in memory, with the person and role each belongs to. `ticket.changed` goes to everyone who may see the ticket (Support, Admin, its requester); `notification` to the person notified. A comment line every 25 seconds keeps idle connections alive.
-- **Browser:** `api/liveUpdates.ts` opens the stream through the normal API client (so the token is sent, and refreshed when needed), splits the text into events and connects again whenever the stream ends, waiting longer each time while the server can't be reached. It stops when the login is over. `useLiveUpdates` in the layout turns events into `revalidate()`, but only events that concern the page shown: a notification always (the bell), a changed ticket only on the ticket list and on that ticket's page. Otherwise every change would make every Support user's browser reload whatever page it shows.
+- **Browser:** `api/liveUpdates.ts` opens the stream through the normal API client (so the token is sent, and refreshed when needed), splits the text into events and connects again whenever the stream ends, waiting longer each time while the server can't be reached. It stops when the login is over. `useLiveUpdates` in the layout turns events into `revalidate()`, but only events that concern the page shown: a notification always (the bell), a changed ticket only on the ticket list and on that ticket's page. Otherwise every change would make every Support user's browser reload whatever page it shows. While a form is being sent or a page is opening, the reload waits until that is done: React Router drops the redirect of a form ("Take it" opens the ticket) when a reload starts while the form is on its way, and it reloads the page's data after a form anyway.
 - **Only the visible tab listens.** Browsers allow about six connections to one site over HTTP/1.1, and every stream holds one for as long as it is open; streams in background tabs would leave none for the tab in front. A tab hangs up when it is hidden and, when it is shown again, connects and loads its data once to catch up.
 - **Why the stream ends with the token:** a deactivated account or a changed role then loses or changes its stream within the same 10 minutes as the rest of the API ([ADR-006](adr/006-authentication.md)).
 - On shutdown the server ends all streams first; otherwise it would wait for them forever.
@@ -928,6 +931,7 @@ flowchart TB
 - **Integration tests** start the Express app on a random port and call it with `fetch` against the `stubbi_test` database. They cover every endpoint's success path and its `400`/`401`/`403`/`404`/`409` cases.
 - **Component tests** render pages and components in jsdom.
 - **End-to-end tests** run the whole app in a browser for the key journeys: requester submits a ticket, support resolves it, requester confirms. Since two-factor login, Support and Admin log in with a code: the tests make it with the backend's `lib/totp.ts`. Because a code works only once, each test uses staff accounts of its own (two-factor login set up through the API, unique names); global setup logs the demo admin in once and hands its token to the tests for creating accounts.
+- **Coverage** (`npm run test:coverage`, Step 10): a summary per workspace, and a web page in each workspace's `coverage/index.html` that marks every line no test runs. The tests, their helpers and generated code don't count. On 2026-11-22: backend 96 % of lines (89 % of branches), frontend 94 % (88 %), shared 90 % (84 %); shared's schemas are mostly checked by the backend's and frontend's tests, which this per-workspace number doesn't see. Not covered on purpose: start-up code (`server.ts`, `main.tsx`) and logging when something unexpected fails. CI doesn't enforce a minimum: a number to reach invites tests that only touch lines.
 - CI runs **every test layer** on every pull request and push to `main`, in two parallel GitHub Actions jobs: *checks* (format, lint, typecheck, unit/component/integration tests, build) and *e2e* (Playwright in Chromium against the dev servers and a PostgreSQL service; the HTML report is uploaded when a test fails).
 
 ## 12. Security considerations
