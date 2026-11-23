@@ -2,7 +2,12 @@
 // Each row says: for a ticket in this status, which changes may this person make?
 import { describe, expect, it } from 'vitest';
 import type { TicketStatus } from '@stubbi/shared';
-import { allowedTransitions, findTransition, transitionInputProblems } from './ticket-status.ts';
+import {
+  allowedTransitions,
+  findTransition,
+  replyResumesWork,
+  transitionInputProblems,
+} from './ticket-status.ts';
 import type { Actor } from './ticket-status.ts';
 
 const REQUESTER_ID = 10;
@@ -114,5 +119,21 @@ describe('checking the input of a change', () => {
 
   it('refuses a close reason everywhere else', () => {
     expect(transitionInputProblems(confirm, { closeReason: 'INVALID' })).toHaveLength(1);
+  });
+});
+
+describe('a reply that resumes the work', () => {
+  it("puts a waiting ticket back to In progress only with the requester's public reply", () => {
+    expect(replyResumesWork(ticket('WAITING_ON_REQUESTER'), owner, false)).toBe(true);
+    // An internal note, someone else, or a ticket that isn't waiting: nothing changes.
+    expect(replyResumesWork(ticket('WAITING_ON_REQUESTER'), owner, true)).toBe(false);
+    expect(replyResumesWork(ticket('WAITING_ON_REQUESTER'), support, false)).toBe(false);
+    expect(replyResumesWork(ticket('WAITING_ON_REQUESTER'), otherRequester, false)).toBe(false);
+    expect(replyResumesWork(ticket('IN_PROGRESS'), owner, false)).toBe(false);
+  });
+
+  it('counts a Support user who asked for help themselves as the requester', () => {
+    const ownTicket = { status: 'WAITING_ON_REQUESTER' as const, requesterId: support.userId };
+    expect(replyResumesWork(ownTicket, support, false)).toBe(true);
   });
 });

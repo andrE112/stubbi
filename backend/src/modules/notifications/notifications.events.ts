@@ -20,7 +20,7 @@ import { subscribe } from '../../lib/events.ts';
 import type { AppEvents } from '../../lib/events.ts';
 import { logger } from '../../lib/logger.ts';
 import { sendEmail } from '../../lib/mailer.ts';
-import { isStaff } from '../tickets/ticket-status.ts';
+import { canSeeInternal, canView } from '../tickets/tickets.policy.ts';
 import { sendToStaffAnd, sendToUsers } from './notifications.stream.ts';
 
 let registered = false;
@@ -62,6 +62,7 @@ async function loadTicket(ticketId: number) {
     select: {
       id: true,
       title: true,
+      status: true,
       requesterId: true,
       assignees: { select: { userId: true } },
       groups: { select: { group: { select: { members: { select: { userId: true } } } } } },
@@ -76,6 +77,7 @@ async function loadTicket(ticketId: number) {
   ]);
   return {
     id: ticket.id,
+    status: ticket.status,
     requesterId: ticket.requesterId,
     assignedIds,
     label: `#${ticket.id} ${ticket.title}`,
@@ -95,8 +97,8 @@ async function actorName(actorId: number): Promise<string> {
 
 /**
  * Writes the notifications and sends the emails. The person who did it is taken out, and
- * so is every account that is not active or may not see the ticket (the same rule as
- * `canView` in tickets.policy.ts: Support, Admin, and the ticket's requester).
+ * so is every account that is not active or may not see the ticket (`canView` in
+ * tickets.policy.ts, the rule the ticket page itself uses).
  */
 async function deliver(
   ticket: LoadedTicket,
@@ -111,7 +113,7 @@ async function deliver(
     where: { id: { in: [...messages.keys()] }, isActive: true },
     select: { id: true, email: true, emailNotifications: true, role: true },
   });
-  const users = candidates.filter((user) => isStaff(user.role) || user.id === ticket.requesterId);
+  const users = candidates.filter((user) => canView(ticket, { userId: user.id, role: user.role }));
   if (users.length === 0) return;
 
   await prisma.notification.createMany({
@@ -171,9 +173,9 @@ async function sendTicketEmail(to: string, ticketId: number, sentence: string): 
 // ---------------------------------------------------------------------------
 
 async function onTicketCreated({ ticketId, actorId }: AppEvents['ticket.created']): Promise<void> {
-  const ticket = await loadTicket(ticketId);
+  // Two look-ups that don't depend on each other, so they run at the same time.
+  const [ticket, actor] = await Promise.all([loadTicket(ticketId), actorName(actorId)]);
   if (!ticket) return;
-  const actor = await actorName(actorId);
 
   // Nobody is assigned yet, so every Support user hears about it: in the app only, as an
   // email to the whole team for every ticket would be too much.
@@ -217,9 +219,8 @@ async function onTicketCreated({ ticketId, actorId }: AppEvents['ticket.created'
 // ---------------------------------------------------------------------------
 
 async function onTicketAssigned(event: AppEvents['ticket.assigned']): Promise<void> {
-  const ticket = await loadTicket(event.ticketId);
+  const [ticket, actor] = await Promise.all([loadTicket(event.ticketId), actorName(event.actorId)]);
   if (!ticket) return;
-  const actor = await actorName(event.actorId);
   const messages: Messages = new Map();
 
   // The members of the newly assigned groups, as they are right now...
@@ -249,13 +250,15 @@ async function onTicketAssigned(event: AppEvents['ticket.assigned']): Promise<vo
 // ---------------------------------------------------------------------------
 
 async function onTicketCommented(event: AppEvents['ticket.commented']): Promise<void> {
-  const ticket = await loadTicket(event.ticketId);
-  const comment = await prisma.comment.findUnique({
-    where: { id: event.commentId },
-    select: { body: true, isInternal: true },
-  });
+  const [ticket, comment, actor] = await Promise.all([
+    loadTicket(event.ticketId),
+    prisma.comment.findUnique({
+      where: { id: event.commentId },
+      select: { body: true, isInternal: true },
+    }),
+    actorName(event.actorId),
+  ]);
   if (!ticket || !comment) return;
-  const actor = await actorName(event.actorId);
 
   const messages: Messages = new Map();
   const text = comment.isInternal
@@ -265,14 +268,26 @@ async function onTicketCommented(event: AppEvents['ticket.commented']): Promise<
   // The requester never hears about an internal note.
   if (!comment.isInternal) messages.set(ticket.requesterId, { type: 'COMMENT', text });
 
-  const mention = comment.isInternal
+  await addMentions(messages, ticket, actor, comment);
+  await deliver(ticket, event.actorId, messages);
+}
+
+/**
+ * Adds a "mentioned you" message for everyone the comment mentions who may read it. It
+ * replaces a plain "replied" message for the same person: being mentioned says more.
+ */
+async function addMentions(
+  messages: Messages,
+  ticket: LoadedTicket,
+  actor: string,
+  comment: { body: string; isInternal: boolean },
+): Promise<void> {
+  const text = comment.isInternal
     ? `${actor} mentioned you in an internal note on ${ticket.label}`
     : `${actor} mentioned you on ${ticket.label}`;
   for (const userId of await mentionedUserIds(ticket, comment.body, comment.isInternal)) {
-    messages.set(userId, { type: 'MENTION', text: mention });
+    messages.set(userId, { type: 'MENTION', text });
   }
-
-  await deliver(ticket, event.actorId, messages);
 }
 
 /**
@@ -310,19 +325,21 @@ async function mentionedUserIds(
 
   // Each person once, with their role, to check below who may read the text.
   const mentioned = new Map<number, Role>();
-  for (const target of targets) {
-    if (target.kind === 'group') {
-      const group = await prisma.group.findUnique({
-        where: { id: target.groupId },
-        select: {
-          isActive: true,
-          members: { select: { user: { select: { id: true, role: true } } } },
-        },
-      });
-      if (!group?.isActive) continue;
+
+  // The members of every mentioned group that is active, in one query.
+  const groupIds = targets.flatMap((target) => (target.kind === 'group' ? [target.groupId] : []));
+  if (groupIds.length > 0) {
+    const groups = await prisma.group.findMany({
+      where: { id: { in: groupIds }, isActive: true },
+      select: { members: { select: { user: { select: { id: true, role: true } } } } },
+    });
+    for (const group of groups) {
       for (const { user } of group.members) mentioned.set(user.id, user.role);
-      continue;
     }
+  }
+
+  for (const target of targets) {
+    if (target.kind === 'group') continue;
     for (const person of participants) {
       const meant =
         target.kind === 'all' ||
@@ -333,7 +350,7 @@ async function mentionedUserIds(
   }
 
   return [...mentioned]
-    .filter(([, role]) => !isInternal || isStaff(role))
+    .filter(([userId, role]) => !isInternal || canSeeInternal({ userId, role }))
     .map(([userId]) => userId);
 }
 
@@ -342,10 +359,12 @@ async function mentionedUserIds(
 // ---------------------------------------------------------------------------
 
 async function onStatusChanged(event: AppEvents['ticket.statusChanged']): Promise<void> {
-  const ticket = await loadTicket(event.ticketId);
-  if (!ticket) return;
   // No actor: the system closed a ticket that stayed resolved.
-  const actor = event.actorId === null ? null : await actorName(event.actorId);
+  const [ticket, actor] = await Promise.all([
+    loadTicket(event.ticketId),
+    event.actorId === null ? null : actorName(event.actorId),
+  ]);
+  if (!ticket) return;
 
   const messages: Messages = new Map();
   for (const userId of [...ticket.assignedIds, ticket.requesterId]) {
@@ -362,21 +381,14 @@ async function onStatusChanged(event: AppEvents['ticket.statusChanged']): Promis
       where: { id: event.commentId },
       select: { body: true, isInternal: true },
     });
-    if (note) {
-      for (const userId of await mentionedUserIds(ticket, note.body, note.isInternal)) {
-        messages.set(userId, {
-          type: 'MENTION',
-          text: `${actor} mentioned you on ${ticket.label}`,
-        });
-      }
-    }
+    if (note) await addMentions(messages, ticket, actor, note);
   }
 
   await deliver(ticket, event.actorId, messages);
 }
 
 /** The sentence for a status change, e.g. "Sam Support resolved #42 Printer broken". */
-export function statusSentence(
+function statusSentence(
   actor: string | null,
   label: string,
   from: TicketStatus,

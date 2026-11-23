@@ -19,6 +19,7 @@ import {
   HttpError,
   NotFoundError,
   ValidationError,
+  sessionExpired,
 } from '../../lib/errors.ts';
 import { verifyPassword } from '../../lib/password.ts';
 import { decryptSecret, encryptSecret } from '../../lib/secret-box.ts';
@@ -33,10 +34,6 @@ const MAX_CODE_ATTEMPTS = 5;
 
 function sha256(text: string): string {
   return createHash('sha256').update(text).digest('base64url');
-}
-
-function sessionExpired(): HttpError {
-  return new HttpError(401, 'UNAUTHENTICATED', 'Your session has expired. Please log in again.');
 }
 
 /** A wrong password or code is a mistake in a form field, not a lost session. */
@@ -148,15 +145,14 @@ export async function finishLoginChallenge(
     where: { tokenHash: sha256(challengeToken) },
     include: { user: true },
   });
-  const user = challenge?.user;
-  if (
-    !challenge ||
-    !user ||
-    challenge.expiresAt < new Date() ||
-    !user.isActive ||
-    !user.totpEnabledAt
-  ) {
-    if (challenge) await prisma.loginChallenge.deleteMany({ where: { id: challenge.id } });
+  if (!challenge) throw startAgain(expired);
+  // Once used up or over, a challenge is deleted, so its token works no more.
+  const endChallenge = () => prisma.loginChallenge.deleteMany({ where: { id: challenge.id } });
+
+  // Every challenge has its user (a required relation in the schema).
+  const user = challenge.user;
+  if (challenge.expiresAt < new Date() || !user.isActive || !user.totpEnabledAt) {
+    await endChallenge();
     throw startAgain(expired);
   }
 
@@ -168,14 +164,14 @@ export async function finishLoginChallenge(
   });
   const tooMany = 'Too many wrong codes. Please enter your email and password again.';
   if (count === 0) {
-    await prisma.loginChallenge.deleteMany({ where: { id: challenge.id } });
+    await endChallenge();
     throw startAgain(tooMany);
   }
 
   if ((await useCode(user, code)) === null) {
     const left = MAX_CODE_ATTEMPTS - (challenge.attempts + 1);
     if (left <= 0) {
-      await prisma.loginChallenge.deleteMany({ where: { id: challenge.id } });
+      await endChallenge();
       throw startAgain(tooMany);
     }
     throw fieldError(
@@ -184,7 +180,7 @@ export async function finishLoginChallenge(
     );
   }
 
-  await prisma.loginChallenge.deleteMany({ where: { id: challenge.id } });
+  await endChallenge();
   return user;
 }
 

@@ -1,14 +1,14 @@
-import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLoaderData, useSearchParams } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import {
   ACTIVE_STATUSES,
-  MAX_ID,
+  idQuerySchema,
   TICKET_PRIORITIES,
   TICKET_SEARCH_MAX_LENGTH,
   TICKET_SORT,
   TICKET_STATUSES,
+  ticketListQuerySchema,
 } from '@stubbi/shared';
 import type {
   Category,
@@ -108,16 +108,17 @@ function toPriority(value: string | null): TicketPriority | '' {
   return TICKET_PRIORITIES.find((priority) => priority === value) ?? '';
 }
 
+// The category and the days are checked with the API's own schemas (shared/), so the page
+// accepts exactly what the API accepts: a real ID, and real days like "2026-11-03"
+// (not 2026-02-31).
 function toCategoryId(value: string | null): string {
-  const id = Number(value);
-  return Number.isInteger(id) && id > 0 && id <= MAX_ID ? String(id) : '';
+  const result = idQuerySchema.safeParse(value);
+  return result.success ? String(result.data) : '';
 }
 
-// A day as "2026-11-03". Reading it back through Date weeds out impossible days like 2026-02-31.
 function toDay(value: string | null): string {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return '';
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value) ? value : '';
+  const result = ticketListQuerySchema.shape.createdFrom.safeParse(value ?? undefined);
+  return result.success && result.data ? result.data : '';
 }
 
 function readFilters(params: URLSearchParams, isStaff: boolean): Filters {
@@ -153,15 +154,7 @@ function toDraft(filters: Filters): Draft {
 
 // True when something narrows the list down (the sort order does not).
 function hasActiveFilters(filters: Filters): boolean {
-  return (
-    filters.q !== '' ||
-    filters.status !== '' ||
-    filters.priority !== '' ||
-    filters.categoryId !== '' ||
-    filters.createdFrom !== '' ||
-    filters.createdTo !== '' ||
-    filters.overdue
-  );
+  return Object.values(toDraft(filters)).some(Boolean);
 }
 
 type TicketsLoaderData = {
@@ -220,40 +213,32 @@ export function TicketsPage() {
   // The column the list is sorted by, and what a click on a heading does (lists/sorting.ts).
   const { sort, onSort } = useUrlSort(TICKET_SORT);
 
-  // What the person has typed into the filter form but not applied yet.
-  const [draft, setDraft] = useState(toDraft(filters));
-  // The form should show the filters of the address again whenever those filters change
-  // (a link, the back button, "Clear"). Comparing with the last ones we saw and updating
-  // during the render is React's way to do that without an effect; see "Adjusting some
-  // state when a prop changes" in the React docs.
-  //
-  // The comparison is on the values, not on the object: the loader builds a new object
-  // every time the list reloads, and comparing objects would throw away whatever the
-  // person had typed into the search box but not applied yet.
-  const draftFilters = toDraft(filters);
-  const filtersKey = Object.values(draftFilters).join('|');
-  const [seenFiltersKey, setSeenFiltersKey] = useState(filtersKey);
-  if (filtersKey !== seenFiltersKey) {
-    setSeenFiltersKey(filtersKey);
-    setDraft(draftFilters);
-  }
+  // The filter form keeps what the person types in its own fields ("uncontrolled": the
+  // browser holds the values, React only sets where they start). When the filters in the
+  // address change (Apply, a link, the back button, "Clear"), the form must start again
+  // from them. Giving it a `key` made of those filters does that: a new key makes React
+  // build a fresh form. The key is made of the values, not the object, so reloading the
+  // same list (paging, sorting, live updates) keeps what was typed but not applied yet.
+  const filtersKey = Object.values(toDraft(filters)).join('|');
 
   const filtered = hasActiveFilters(filters);
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // The fields' values, by their `name`. The loader checks them again when it reads
+    // the address, so a value from the address is never trusted as it is.
+    const form = new FormData(event.currentTarget);
+    const value = (name: string) => String(form.get(name) ?? '').trim();
+
     // Only filters that are set go into the address, which keeps it short. `page` is
     // left out on purpose: a new search starts on page 1. The view tab stays as it is.
     const next = new URLSearchParams();
     if (filters.assignee) next.set('assignee', filters.assignee);
-    if (draft.q.trim()) next.set('q', draft.q.trim());
-    if (draft.status) next.set('status', draft.status);
-    if (draft.priority) next.set('priority', draft.priority);
-    if (draft.categoryId) next.set('categoryId', draft.categoryId);
-    if (draft.createdFrom) next.set('createdFrom', draft.createdFrom);
-    if (draft.createdTo) next.set('createdTo', draft.createdTo);
-    if (draft.overdue) next.set('overdue', 'true');
-    writeSort(next, sortForSearch(draft.q.trim(), sort), TICKET_SORT);
+    for (const name of ['q', 'status', 'priority', 'categoryId', 'createdFrom', 'createdTo']) {
+      if (value(name)) next.set(name, value(name));
+    }
+    if (form.get('overdue')) next.set('overdue', 'true');
+    writeSort(next, sortForSearch(value('q'), sort), TICKET_SORT);
     setSearchParams(next);
   }
 
@@ -330,21 +315,21 @@ export function TicketsPage() {
         </nav>
       )}
 
-      <form className={styles.filters} onSubmit={applyFilters} aria-label="Filter tickets">
+      <form
+        key={filtersKey}
+        className={styles.filters}
+        onSubmit={applyFilters}
+        aria-label="Filter tickets"
+      >
         <TextField
           id="filter-q"
           label="Search"
           type="search"
           placeholder="Title or number"
-          value={draft.q}
-          onChange={(event) => setDraft({ ...draft, q: event.target.value })}
+          name="q"
+          defaultValue={filters.q}
         />
-        <Select
-          id="filter-status"
-          label="Status"
-          value={draft.status}
-          onChange={(event) => setDraft({ ...draft, status: toStatus(event.target.value) })}
-        >
+        <Select id="filter-status" label="Status" name="status" defaultValue={filters.status}>
           <option value="">All statuses</option>
           <option value="ACTIVE">Active (not resolved or closed)</option>
           {TICKET_STATUSES.map((status) => (
@@ -356,8 +341,8 @@ export function TicketsPage() {
         <Select
           id="filter-priority"
           label="Priority"
-          value={draft.priority}
-          onChange={(event) => setDraft({ ...draft, priority: toPriority(event.target.value) })}
+          name="priority"
+          defaultValue={filters.priority}
         >
           <option value="">All priorities</option>
           {TICKET_PRIORITIES.map((priority) => (
@@ -369,8 +354,8 @@ export function TicketsPage() {
         <Select
           id="filter-category"
           label="Category"
-          value={draft.categoryId}
-          onChange={(event) => setDraft({ ...draft, categoryId: toCategoryId(event.target.value) })}
+          name="categoryId"
+          defaultValue={filters.categoryId}
         >
           <option value="">All categories</option>
           {categories.map((category) => (
@@ -383,24 +368,20 @@ export function TicketsPage() {
           id="filter-created-from"
           label="Created from"
           type="date"
-          value={draft.createdFrom}
-          onChange={(event) => setDraft({ ...draft, createdFrom: toDay(event.target.value) })}
+          name="createdFrom"
+          defaultValue={filters.createdFrom}
         />
         <TextField
           id="filter-created-to"
           label="Created to"
           type="date"
-          value={draft.createdTo}
-          onChange={(event) => setDraft({ ...draft, createdTo: toDay(event.target.value) })}
+          name="createdTo"
+          defaultValue={filters.createdTo}
         />
         {isStaff && (
           // Past a deadline of the SLA (F-18): only Support and Admin see deadlines.
           <label className={styles.checkbox}>
-            <input
-              type="checkbox"
-              checked={draft.overdue}
-              onChange={(event) => setDraft({ ...draft, overdue: event.target.checked })}
-            />
+            <input type="checkbox" name="overdue" defaultChecked={filters.overdue} />
             Overdue only
           </label>
         )}

@@ -4,7 +4,7 @@ import { cleanFileName } from '@stubbi/shared';
 import { ArticleLinkPicker } from '../../articles/ArticleLinkPicker.tsx';
 import { isPictureFile, pictureToken } from '../../tickets/pictures.ts';
 import { Markdown } from '../Markdown/Markdown.tsx';
-import { applyFormat } from './formatting.ts';
+import { applyFormat, changedRange } from './formatting.ts';
 import type { Format } from './formatting.ts';
 import { findMentionQuery, mentionToken, safeIdPart, suggestMentions } from './mentions.ts';
 import type { MentionCandidate, MentionQuery } from './mentions.ts';
@@ -290,26 +290,8 @@ export function MarkdownEditor({
       { text, start: textarea.selectionStart, end: textarea.selectionEnd },
       kind,
     );
-
-    // Only the part that really changes is replaced: everything before the first and
-    // after the last difference stays as it is.
-    let from = 0;
-    while (from < text.length && text[from] === next.text[from]) from += 1;
-    let tail = 0;
-    while (
-      tail < text.length - from &&
-      tail < next.text.length - from &&
-      text[text.length - 1 - tail] === next.text[next.text.length - 1 - tail]
-    ) {
-      tail += 1;
-    }
-    replaceRange(
-      from,
-      text.length - tail,
-      next.text.slice(from, next.text.length - tail),
-      next.start,
-      next.end,
-    );
+    const { from, to, insert } = changedRange(text, next.text);
+    replaceRange(from, to, insert, next.start, next.end);
   }
 
   // Looks for an "@word" at the cursor again, after typing or moving the cursor. With a

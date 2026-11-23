@@ -102,3 +102,26 @@ export function applyFormat(state: TextState, format: Format): TextState {
       return prefixLines(state, () => '- [ ] ');
   }
 }
+
+/**
+ * The part of the text that really changed between `before` and `after`: everything
+ * before the first and after the last difference stays as it is. The editor replaces only
+ * this part, so the browser's undo history holds a small, exact change.
+ */
+export function changedRange(
+  before: string,
+  after: string,
+): { from: number; to: number; insert: string } {
+  let from = 0;
+  while (from < before.length && before[from] === after[from]) from += 1;
+  // Equal characters at the end, without reaching back into the part counted above.
+  let tail = 0;
+  while (
+    tail < before.length - from &&
+    tail < after.length - from &&
+    before[before.length - 1 - tail] === after[after.length - 1 - tail]
+  ) {
+    tail += 1;
+  }
+  return { from, to: before.length - tail, insert: after.slice(from, after.length - tail) };
+}
