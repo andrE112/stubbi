@@ -40,6 +40,15 @@ if (!args.includes('--yes')) {
   }
 }
 
+// The restore talks to the running database, so check that first, before anything is stopped.
+try {
+  await compose('exec -T db pg_isready -U stubbi -d stubbi');
+} catch {
+  console.error('The demo database is not running, so nothing was changed. Start the demo first:');
+  console.error('docker compose -f compose.prod.yaml up -d');
+  process.exit(1);
+}
+
 try {
   console.log('Stopping the backend…');
   await compose('stop backend');
