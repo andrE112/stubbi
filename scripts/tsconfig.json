@@ -1,0 +1,11 @@
+{
+  // Type-checks the scripts in this folder (npm run typecheck); Node.js runs them directly.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2024"],
+    "types": ["node"]
+  },
+  "include": ["*.ts"]
+}

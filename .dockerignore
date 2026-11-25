@@ -5,6 +5,7 @@
 **/.env
 backend/src/generated
 backend/uploads
+backups
 .git
 .github
 docs

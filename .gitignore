@@ -16,6 +16,9 @@ backend/src/generated/
 # Uploaded files in development
 backend/uploads/
 
+# Backups of the demo (npm run demo:backup): real data, never committed
+backups/
+
 # Playwright
 test-results/
 playwright-report/
