@@ -128,6 +128,7 @@ stubbi/
 │   ├── frontend.Dockerfile   # multi-stage: Vite build → nginx
 │   ├── nginx.conf            # serves the app, proxies /api to the backend
 │   ├── security-headers.conf # Content-Security-Policy and other headers for the app
+│   ├── offline-check.yaml    # starts the demo without a way to the internet (Step 11)
 │   └── postgres/init/        # creates the stubbi_test database
 ├── e2e/                      # Playwright tests
 ├── shared/
@@ -895,7 +896,7 @@ flowchart LR
 
     subgraph compose["compose.prod.yaml"]
         frontend["frontend<br/>nginx: built React app, proxies /api"]
-        backend["backend<br/>runs migrations, then node src/server.ts"]
+        backend["backend<br/>runs migrations, loads the demo data<br/>into an empty database, then node src/server.ts"]
         db[("db<br/>PostgreSQL 18")]
         mailpit["mailpit<br/>web UI shows sent emails"]
         pgdata[("volume pgdata")]
@@ -911,6 +912,10 @@ flowchart LR
 ```
 
 **Emails (Step 7)** are handed to Mailpit, which shows them in a web page instead of delivering them: http://localhost:8025 in development, http://localhost:8026 in the demo (so both can run side by side). The page has no login, so its ports are only opened on the computer itself (`127.0.0.1`), not to the network. The backend finds it through `SMTP_HOST` and `SMTP_PORT`; `MAIL_FROM` is the sender shown. A real mail server would additionally need a login and encryption in `lib/mailer.ts`.
+
+**Starting (Step 11):** one command, `docker compose -f compose.prod.yaml up --build -d`, builds and starts everything. The containers start in order through health checks (`db` → `backend` → `frontend`). On every start the backend applies pending migrations (`prisma migrate deploy`) and runs the demo seed with `--if-empty`: the first start loads the demo company into the empty database, later starts keep their data. `npm`'s update check is switched off in the image, because it would ask the internet on every start.
+
+**Offline:** the demo needs the internet only to build the images. The page loads nothing from other sites (the Content-Security-Policy allows only `'self'`), and the backend calls nothing outside Docker. `docker/offline-check.yaml` proves it: added to the start command, it puts `db`, `backend` and `mailpit` on an internal Docker network without a way to the internet, and only `frontend` also on the normal one, so its port can still be opened.
 
 In development, only `db` and `mailpit` run in Docker (`compose.yaml`). The backend runs with `node --watch`, and the frontend with the Vite dev server, which proxies `/api` to the backend.
 

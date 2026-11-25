@@ -4,6 +4,8 @@
 //
 //   npm run db:seed:demo -w @stubbi/backend              (an empty database)
 //   npm run db:seed:demo -w @stubbi/backend -- --reset   (replaces everything that is there)
+//   npm run db:seed:demo -w @stubbi/backend -- --if-empty (only when the database is empty;
+//                                                         the Docker demo runs this on start)
 //
 // The texts live in demo-data.ts; this file turns them into database rows. The dates are
 // counted back from the moment the script runs, so the demo always looks current. A fixed
@@ -83,9 +85,15 @@ const toMinute = (moment: number) => Math.round(moment / MINUTE) * MINUTE;
 // Safety: never overwrite real data by accident
 // ---------------------------------------------------------------------------
 
-async function checkSafeToRun(reset: boolean): Promise<boolean> {
+/** What is in the database already. Only the normal seed's accounts count as empty. */
+async function countExisting(): Promise<{ tickets: number; otherUsers: number }> {
   const tickets = await prisma.ticket.count();
   const otherUsers = await prisma.user.count({ where: { email: { notIn: SEED_EMAILS } } });
+  return { tickets, otherUsers };
+}
+
+async function checkSafeToRun(reset: boolean): Promise<boolean> {
+  const { tickets, otherUsers } = await countExisting();
   if (tickets === 0 && otherUsers === 0) return true;
   if (reset) {
     console.log(`--reset: deleting ${tickets} tickets and all other data first.`);
@@ -1096,6 +1104,23 @@ async function moveIdCounters(): Promise<void> {
 }
 
 async function main() {
+  // --if-empty: the Docker demo runs this every time it starts. The first start (an empty
+  // database) loads the demo; every later start keeps what is there, without an error.
+  if (process.argv.includes('--if-empty')) {
+    const { tickets, otherUsers } = await countExisting();
+    if (tickets > 0 || otherUsers > 0) {
+      console.log('The database already has data: the demo data is not loaded again.');
+      // Accounts but no tickets: most likely an earlier load stopped halfway.
+      if (tickets === 0) {
+        console.warn(
+          'It has accounts but no tickets. If the demo data is incomplete, load it again:',
+        );
+        console.warn('  npm run db:seed:demo -- --reset');
+      }
+      return;
+    }
+  }
+
   const reset = process.argv.includes('--reset');
   if (!(await checkSafeToRun(reset))) {
     process.exitCode = 1;
@@ -1167,6 +1192,7 @@ async function main() {
 main()
   .catch((err: unknown) => {
     console.error('loading the demo data failed:', err);
+    console.error('To start again from scratch: npm run db:seed:demo -- --reset');
     process.exitCode = 1;
   })
   .finally(async () => {
