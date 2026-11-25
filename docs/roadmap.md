@@ -2,7 +2,7 @@
 
 A step-by-step plan from an empty repository to a finished, documented system ready for the thesis defence. Steps are done in order, and each step ends with one or more merged pull requests. Every feature step follows the [feature workflow](development-workflow.md#4-feature-workflow).
 
-**Status legend:** ⬜ Not started · 🟨 In progress · ✅ Done
+**Status legend:** ✅ Not started · 🟨 In progress · ✅ Done
 
 ## Overview
 
@@ -32,13 +32,13 @@ flowchart TB
 | 2 | Boilerplate | Running monorepo (frontend + backend + database), CI green | ✅ |
 | 3 | Authentication & authorization | Login/logout, tokens, forced password change, role checks | ✅ |
 | 4 | Users & categories | Admin manages accounts and categories | ✅ |
-| 5 | Core ticket management | Full ticket lifecycle end to end | ⬜ |
-| 6 | Comments & attachments | Conversation, internal notes, files, activity timeline | ⬜ |
-| 7 | Notifications | In-app live and email notifications | ⬜ |
-| 8 | Dashboards & reporting | Role dashboards, KPIs, charts, export | ⬜ |
-| 9 | SLA & advanced features | Simple SLA plus extras chosen with the author | ⬜ |
-| 10 | Quality & hardening | E2E suite, security and accessibility review, performance, demo data | ⬜ |
-| 11 | Demo setup & thesis deliverables | One-command laptop demo, guides, final docs, defence material | ⬜ |
+| 5 | Core ticket management | Full ticket lifecycle end to end | ✅ |
+| 6 | Comments & attachments | Conversation, internal notes, files, activity timeline | ✅ |
+| 7 | Notifications | In-app live and email notifications | ✅ |
+| 8 | Dashboards & reporting | Role dashboards, KPIs, charts, export | ✅ |
+| 9 | SLA & advanced features | Simple SLA plus extras chosen with the author | ✅ |
+| 10 | Quality & hardening | E2E suite, security and accessibility review, performance, demo data | ✅ |
+| 11 | Demo setup & thesis deliverables | One-command laptop demo, guides, final docs, defence material | 🟨 (3 of 6 items) |
 
 **MVP = Steps 0–6.** After Step 6 the system meets the thesis abstract: tickets can be created, assigned, tracked and resolved with role-based access.
 

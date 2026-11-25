@@ -6,7 +6,7 @@ It is being built as a diploma thesis project.
 
 ## Status
 
-💬 **The MVP is complete (Step 6): tickets with their full lifecycle, a conversation with files on every ticket, Support-only internal notes, and resolved tickets that close themselves after 7 days. Notifications (Step 7) are next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
+💬 **Steps 0–10 are complete: the full ticket system (lifecycle, conversation with files and internal notes, live and email notifications, dashboards and reports, SLA deadlines, team queues, knowledge base, satisfaction ratings, two-factor login), hardened with end-to-end tests, security, accessibility and performance reviews. Step 11 is in progress: the laptop demo starts with one command, loads its demo company, works offline and can be backed up and restored; the user and operations guides and the thesis material are next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
 
 ## Documentation
 
