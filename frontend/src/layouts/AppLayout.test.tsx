@@ -178,19 +178,20 @@ describe('AppLayout page title', () => {
     );
     render(<RouterProvider router={router} />);
     await screen.findByText('Home content');
-    expect(document.title).toBe('Dashboard · Stubbi');
+    // The layout sets the title in an effect, which can run a moment after the page shows.
+    await waitFor(() => expect(document.title).toBe('Dashboard · Stubbi'));
 
     await router.navigate('/tickets');
     await screen.findByText('Ticket list');
-    expect(document.title).toBe('Tickets · Stubbi');
+    await waitFor(() => expect(document.title).toBe('Tickets · Stubbi'));
 
     await router.navigate('/plain');
     await screen.findByText('No title');
-    expect(document.title).toBe('Stubbi');
+    await waitFor(() => expect(document.title).toBe('Stubbi'));
 
     await router.navigate('/thing');
     await screen.findByText('One thing');
-    expect(document.title).toBe('#7 Printer jams · Stubbi');
+    await waitFor(() => expect(document.title).toBe('#7 Printer jams · Stubbi'));
   });
 });
 
