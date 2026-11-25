@@ -21,6 +21,8 @@ RUN npm ci --workspace @stubbi/backend
 FROM node:24.21.0-bookworm-slim
 RUN apt-get update -y && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
+# npm would ask the internet for a newer npm on every start; the demo must work offline.
+ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 WORKDIR /app
 COPY --from=deps --chown=node:node /app/node_modules node_modules
 COPY --from=deps --chown=node:node /app/backend/src/generated backend/src/generated
@@ -34,5 +36,6 @@ RUN mkdir -p /app/backend/uploads && chown node:node /app/backend/uploads
 USER node
 WORKDIR /app/backend
 EXPOSE 3000
-# Apply pending database migrations, then start the API.
-CMD ["sh", "-c", "npm run db:deploy && exec node src/server.ts"]
+# On every start: apply pending database migrations, load the demo data if the database is
+# still empty (the first start; later starts keep their data), then start the API.
+CMD ["sh", "-c", "npm run db:deploy && npm run db:seed:demo -- --if-empty && exec node src/server.ts"]
