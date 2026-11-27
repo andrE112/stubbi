@@ -6,12 +6,14 @@ It is being built as a diploma thesis project.
 
 ## Status
 
-💬 **Steps 0–10 are complete: the full ticket system (lifecycle, conversation with files and internal notes, live and email notifications, dashboards and reports, SLA deadlines, team queues, knowledge base, satisfaction ratings, two-factor login), hardened with end-to-end tests, security, accessibility and performance reviews. Step 11 is in progress: the laptop demo starts with one command, loads its demo company, works offline and can be backed up and restored; the user and operations guides and the thesis material are next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
+💬 **Steps 0–10 are complete: the full ticket system (lifecycle, conversation with files and internal notes, live and email notifications, dashboards and reports, SLA deadlines, team queues, knowledge base, satisfaction ratings, two-factor login), hardened with end-to-end tests, security, accessibility and performance reviews. Step 11 is in progress: the laptop demo starts with one command, loads its demo company, works offline and can be backed up and restored; the [user guide](docs/user-guide.md) and the [operations guide](docs/operations-guide.md) are written; the final docs check and the thesis material are next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
+| [User guide](docs/user-guide.md) | How to use Stubbi, per role: requester, support, admin |
+| [Operations guide](docs/operations-guide.md) | Installing, starting, demo data, backup and restore, troubleshooting |
 | [Vision & features](docs/vision-and-features.md) | The idea, roles, ticket lifecycle, SLA, feature catalogue, permissions, non-functional requirements |
 | [Architecture](docs/architecture.md) | Architectural style, tech stack and dependencies, diagrams, domain model, authentication, deployment |
 | [Architecture decisions](docs/adr/README.md) | Why each major technical decision was made |
@@ -90,6 +92,8 @@ GitHub Actions runs **everything** on every pull request and every push to `main
 - **End-to-end tests (Playwright):** installs Chromium, applies database migrations, starts the backend and frontend dev servers and runs `test:e2e`. If a test fails, the HTML report with traces is attached to the run as the `playwright-report` artifact.
 
 ### Laptop demo (production-like)
+
+The [operations guide](docs/operations-guide.md) has the full instructions, a troubleshooting table and a checklist for before a demo.
 
 One command builds and starts the whole app (database, backend and nginx serving the built frontend) in Docker:
 
