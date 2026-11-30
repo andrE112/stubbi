@@ -7,6 +7,7 @@ import {
 } from '@stubbi/shared';
 import { checkAttachments, freeName } from '../../tickets/attachments.ts';
 import { formatFileSize } from '../../tickets/format.ts';
+import { Icon } from '../Icon/Icon.tsx';
 import styles from './FileInput.module.scss';
 
 type FileInputProps = {
@@ -58,10 +59,18 @@ export function addFiles(current: File[], added: File[]): File[] {
 }
 
 /**
- * A file picker for attachments: the browser's own file input, plus the list of chosen
- * files and their sizes, and a message as soon as a file breaks one of the upload rules.
- * Files can also be dragged onto it. Every choice or drop adds files to the list, and
- * each file has a "Remove" button, so files can be collected from several folders.
+ * A file picker for attachments: a drop zone (ADR-011), plus the list of chosen files and
+ * their sizes, and a message as soon as a file breaks one of the upload rules. Files can be
+ * dragged onto it, or chosen with a click on the zone, which opens the browser's file
+ * dialog.
+ *
+ * The real control is still the browser's own `<input type="file">`, hidden from sight
+ * (not removed): Tab stops on it, a screen reader announces it with its label, and the
+ * zone is a second <label> for it, so a click on the zone opens the dialog. The zone shows
+ * the focus ring while the input has the keyboard focus.
+ *
+ * Every choice or drop adds files to the list, and each file has a "Remove" button, so
+ * files can be collected from several folders.
  *
  * It is a "controlled" component: it doesn't remember the files itself but shows the
  * `files` it is given and reports a new choice through `onChange`. That way the form
@@ -107,7 +116,7 @@ export function FileInput({ id, label, files, onChange, error, inputRef }: FileI
         {label}
       </label>
       <p id={hintId} className={styles.hint}>
-        {`Up to ${MAX_ATTACHMENTS_PER_UPLOAD} files of at most ${formatFileSize(MAX_ATTACHMENT_BYTES)} each: images, PDF, text, Office documents or ZIP. You can also drop files here.`}
+        {`Up to ${MAX_ATTACHMENTS_PER_UPLOAD} files of at most ${formatFileSize(MAX_ATTACHMENT_BYTES)} each: images, PDF, text, Office documents or ZIP.`}
       </p>
       <input
         ref={inputRef}
@@ -128,6 +137,17 @@ export function FileInput({ id, label, files, onChange, error, inputRef }: FileI
           event.currentTarget.value = '';
         }}
       />
+      {/* The visible zone, placed right after the input so CSS can give it the input's focus
+          ring (`.input:focus-visible + .drop`). */}
+      <label htmlFor={id} className={styles.drop}>
+        <span className={styles.dropIcon}>
+          <Icon name="upload" />
+        </span>
+        <span>
+          <span className={styles.dropTitle}>Drop files here</span> or{' '}
+          <span className={styles.choose}>choose files</span>
+        </span>
+      </label>
       {files.length > 0 && (
         <ul className={styles.files} aria-label="Chosen files">
           {files.map((file, index) => (

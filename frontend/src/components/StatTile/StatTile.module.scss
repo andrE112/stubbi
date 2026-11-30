@@ -1,25 +1,64 @@
 .tile {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
+  gap: var(--space-3);
+  height: 100%;
   padding: var(--space-4);
+  box-sizing: border-box;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
+}
+
+// The icon on the left, the attention label on the right.
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: var(--radius-md);
+  color: var(--color-text-subtle);
+  background: var(--color-surface-subtle);
+}
+
+.warning {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+
+.danger {
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
+.numbers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
 }
 
 .label {
   font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
   color: var(--color-text-muted);
 }
 
 .value {
   margin: 0;
-  font-size: var(--font-size-xl);
+  font-size: 1.875rem;
   font-weight: var(--font-weight-bold);
-  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 
 .hint {

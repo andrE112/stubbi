@@ -48,6 +48,10 @@
   --color-danger-bg: #fde8e6;
   --color-info: #1d4ed8;
   --color-info-bg: #e7eefe;
+  // Violet, only for a ticket that is in progress (ADR-011: one colour per status).
+  // 6.0:1 on its tint, 7.1:1 on white.
+  --color-progress: #6d28d9;
+  --color-progress-bg: #f0e9fe;
 
   // Chart series (docs/architecture.md §6 "Charts"): the colours of the marks in a chart,
   // in a fixed order. Checked with the dataviz palette validator against the surface
@@ -159,6 +163,9 @@
   --color-danger-bg: #46201c;
   --color-info: #8db4ff;
   --color-info-bg: #1a2a4d;
+  // 7.0:1 on its tint, 8.4:1 on the dark surface.
+  --color-progress: #c4a5ff;
+  --color-progress-bg: #2e2150;
 
   // 14.6:1 on the dark surface.
   --color-text: #e8ebf1;

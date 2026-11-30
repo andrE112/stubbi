@@ -18,22 +18,61 @@
   color: var(--color-text-muted);
 }
 
-// The browser draws the file input itself ("Choose files"); only its box is styled here.
+// The browser's own file input: hidden from sight, still there for the keyboard and
+// screen readers (see FileInput.tsx).
 .input {
-  padding: var(--space-2);
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-md);
-  font: inherit;
-  color: var(--color-text);
-  background: var(--color-surface);
+  @include mixins.visually-hidden;
+}
 
-  &:focus-visible {
+// The drop zone: a dashed box with an upload icon. A <label> for the input, so a click
+// anywhere on it opens the file dialog.
+.drop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--color-primary);
+  }
+
+  .input:focus-visible + & {
     @include mixins.focus-ring;
   }
 
-  &[aria-invalid='true'] {
+  .input[aria-invalid='true'] + & {
     border-color: var(--color-danger);
   }
+}
+
+.dropIcon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-primary);
+  background: var(--color-surface);
+}
+
+.dropTitle {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+}
+
+// Looks like a link: the part that says what a click does.
+.choose {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+  text-decoration: underline;
 }
 
 .files {
@@ -70,12 +109,11 @@
   }
 }
 
-// While files are dragged over the picker, it shows that they can be dropped here.
-.dragging {
-  border-radius: var(--radius-md);
-  outline: 2px dashed var(--color-primary);
-  outline-offset: var(--space-1);
-  background: var(--color-info-bg);
+// While files are dragged over the picker, the zone shows that they can be dropped here.
+.dragging .drop {
+  border-color: var(--color-primary);
+  color: var(--color-text);
+  background: var(--color-primary-soft);
 }
 
 .error {

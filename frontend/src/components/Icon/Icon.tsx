@@ -88,6 +88,16 @@ const paths = {
     </>
   ),
   logout: <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />,
+  // Priorities: two arrows up, one up, two lines, one down.
+  priorityUrgent: <path d="m17 11-5-5-5 5M17 18l-5-5-5 5" />,
+  priorityHigh: <path d="m18 15-6-6-6 6" />,
+  priorityMedium: <path d="M6 10h12M6 14h12" />,
+  priorityLow: <path d="m6 9 6 6 6-6" />,
+  // Files and pages
+  upload: <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />,
+  alert: (
+    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01" />
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof paths;
