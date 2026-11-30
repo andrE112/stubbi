@@ -50,6 +50,9 @@ const openStreams: { close: () => void }[] = [];
 
 afterEach(async () => {
   for (const stream of openStreams.splice(0)) stream.close();
+  // The server hears about the hang-up a moment later. Wait until it has forgotten every
+  // stream, so the next test doesn't count streams that are still going away.
+  await vi.waitFor(() => expect(openStreamCount()).toBe(0));
   await eventsSettled();
 });
 
