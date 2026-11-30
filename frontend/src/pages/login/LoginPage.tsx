@@ -160,19 +160,22 @@ function LoginFrame({ children }: { children: ReactNode }) {
   return (
     <div className={styles.frame}>
       <section className={styles.brand} aria-label="Stubbi">
-        <span className={styles.logo}>
-          <AppIcon />
-          Stubbi
-        </span>
-        <div>
-          <p className={styles.headline}>Every request, from first message to solved.</p>
-          <p className={styles.lead}>Log in to raise a ticket or follow one you already have.</p>
-        </div>
-        {/* Three ticket stubs as decoration: the name comes from the stub of a ticket. */}
-        <div className={styles.stubs} aria-hidden="true">
-          <Stub title="Printer on floor 2 is jammed" status="NEW" />
-          <Stub title="VPN drops every hour" status="IN_PROGRESS" />
-          <Stub title="New laptop for Mia" status="RESOLVED" />
+        {/* One block in the middle of the panel: the name, the words and the stubs. */}
+        <div className={styles.brandInner}>
+          <span className={styles.logo}>
+            <AppIcon />
+            Stubbi
+          </span>
+          <div>
+            <p className={styles.headline}>Every request, from first message to solved.</p>
+            <p className={styles.lead}>Log in to raise a ticket or follow one you already have.</p>
+          </div>
+          {/* Three ticket stubs as decoration: the name comes from the stub of a ticket. */}
+          <div className={styles.stubs} aria-hidden="true">
+            <Stub title="Printer on floor 2 is jammed" status="NEW" />
+            <Stub title="VPN drops every hour" status="IN_PROGRESS" />
+            <Stub title="New laptop for Mia" status="RESOLVED" />
+          </div>
         </div>
       </section>
 
