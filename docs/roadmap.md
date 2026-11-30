@@ -43,7 +43,7 @@ flowchart TB
 | 9 | SLA & advanced features | Simple SLA plus extras chosen with the author | ✅ |
 | 10 | Quality & hardening | E2E suite, security and accessibility review, performance, demo data | ✅ |
 | 11 | Demo setup & thesis deliverables | One-command laptop demo, guides, final docs, defence material | ✅ |
-| 12 | Visual redesign | A more modern look: tokens, font, sidebar, icons, redesigned pages ([ADR-011](adr/011-visual-redesign.md)) | 🟨 (0 of 7 items) |
+| 12 | Visual redesign | A more modern look: tokens, font, sidebar, icons, redesigned pages ([ADR-011](adr/011-visual-redesign.md)) | 🟨 (1 of 7 items) |
 
 **MVP = Steps 0–6.** After Step 6 the system meets the thesis abstract: tickets can be created, assigned, tracked and resolved with role-based access.
 
@@ -356,9 +356,9 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 
 **Goal:** Stubbi looks modern and consistent, in both themes and at phone width, without changing what the pages do apart from the three behaviour changes the author chose ([ADR-011](adr/011-visual-redesign.md), [approved mockup](design/redesign-mockup.html)). ADR-011 accepted 2026-11-30.
 
-- [ ] Design tokens (indigo accent, slate neutrals, radii, shadows, type scale, status colours) and the Inter font, bundled
+- [x] Design tokens (indigo accent, slate neutrals, radii, shadows, type scale) and the Inter font, bundled (2026-11-30: every text colour's contrast computed in both themes; the status colours per ticket status come with the badges)
 - [ ] App shell: sidebar with icons and the active-ticket count, top bar with the avatar menu, phone navigation; own `Icon` component
-- [ ] Shared components: buttons, badges with a dot, priority arrows, stat tiles, file drop zone, avatars
+- [ ] Shared components: buttons, badges with a dot and a fixed colour per status, priority arrows, stat tiles, file drop zone, avatars
 - [ ] Dashboard and ticket list: new tiles and rows; filters that apply at once; relative times in lists
 - [ ] Ticket page: two columns, timeline, deadlines panel, *Close as…* in a menu
 - [ ] Login page with the brand panel
