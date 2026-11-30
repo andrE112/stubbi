@@ -110,9 +110,9 @@ stateDiagram-v2
     Waiting --> Resolved: Support resolves
     Resolved --> InProgress: Requester reopens
     Resolved --> Closed: Requester confirms or 7 days pass
-    New --> Closed: Closed as duplicate or invalid
-    InProgress --> Closed: Closed as duplicate or invalid
-    Waiting --> Closed: Closed as duplicate or invalid
+    New --> Closed: Closed as duplicate, invalid or cancelled
+    InProgress --> Closed: Closed as duplicate, invalid or cancelled
+    Waiting --> Closed: Closed as duplicate, invalid or cancelled
     Closed --> [*]
 ```
 
@@ -200,7 +200,7 @@ The UI hides what a user can't do, but **the API is the source of truth** and ch
 | Assign / reassign (several assignees) | ❌ | Self or any active Support or Admin users | ✅ |
 | Assign a ticket to a group | ❌ | Any active group | ✅ |
 | @-mention participants, groups, `@all`, `@Support`, `@Admin` | ✅ (the requester only in public comments) | ✅ | ✅ |
-| See groups and their members | Only the groups on own tickets | ✅ (*Groups* page) | ✅ |
+| See groups and their members | Names of the active groups (for @-mentions); members only of the groups on own tickets | ✅ (*Groups* page) | ✅ |
 | Create, rename, (de)activate groups; remove any member | ❌ | ❌ | ✅ |
 | Add someone to a group | ❌ | As a member of the (active) group | ✅ |
 | Ask to join a group / withdraw the request / leave | ❌ | ✅ | ✅ |

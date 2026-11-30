@@ -87,9 +87,9 @@ Charts are own components (§6 *Charts*): no chart library was needed for the da
 | `@testing-library/react`, `@testing-library/dom`, `jsdom` | Rendering React components in tests (`@testing-library/dom` is a required peer of the React package) |
 | `@playwright/test` | End-to-end browser tests |
 | `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `prettier` | Linting and formatting (`@eslint/js` holds ESLint's own recommended rules) |
-| `@types/node`, `@types/express`, `@types/cookie-parser`, `@types/react`, `@types/react-dom` | Type definitions |
+| `@types/node`, `@types/express`, `@types/cookie-parser`, `@types/multer`, `@types/react`, `@types/react-dom` | Type definitions |
 
-**Built-ins used instead of packages:** `fetch`, `node:crypto` (Argon2id, random tokens, SHA-256), Node.js `--env-file`, `node:events` (`EventEmitter`), streamed `fetch` responses for live updates, `<dialog>`, `Intl`.
+**Built-ins used instead of packages:** `fetch`, `node:crypto` (Argon2id, random tokens, SHA-256, TOTP codes, AES-256-GCM), Node.js `--env-file-if-exists`, `node:events` (`EventEmitter`), streamed `fetch` responses for live updates, `<dialog>`, `Intl`.
 
 **Version pinning and install scripts:**
 - `.npmrc` sets `save-exact=true`, so `package.json` records exact versions and every upgrade is a deliberate change. `engine-strict=true` refuses installs on the wrong Node.js version.
@@ -148,7 +148,8 @@ stubbi/
 │   │   ├── migrations/       # generated SQL, committed
 │   │   ├── seed.ts           # demo accounts and starter categories (db:seed)
 │   │   ├── demo-seed.ts      # realistic demo company for the defence (db:seed:demo)
-│   │   └── demo-data.ts      # its people, teams, articles and ticket stories
+│   │   ├── demo-data.ts      # its people, teams, articles and ticket stories
+│   │   └── clean-test-data.ts # deletes leftover end-to-end test data (db:clean-test-data)
 │   └── src/
 │       ├── server.ts         # starts the HTTP server
 │       ├── app.ts            # creates the Express app: middleware + routes
@@ -156,11 +157,12 @@ stubbi/
 │       ├── db.ts             # the Prisma client instance
 │       ├── generated/prisma/ # Prisma client code (generated, git-ignored)
 │       ├── lib/              # errors, password hashing, logger, event bus
-│       ├── middleware/       # requireAuth, requireRole, validate, originCheck, errorHandler
+│       ├── middleware/       # requireAuth, requireRole, validate, originCheck, errorHandler, requestLogger
 │       └── modules/
 │           ├── health/       # GET /api/health (Step 2)
 │           ├── auth/         # auth.routes.ts, auth.service.ts, auth.test.ts
 │           ├── users/
+│           ├── stats/        # profile statistics (F-22)
 │           ├── categories/
 │           ├── groups/       # + groups.policy.ts (who may do what with a group)
 │           ├── tickets/      # + tickets.policy.ts, ticket-status.ts (state machine), comments
@@ -179,13 +181,16 @@ stubbi/
 │       ├── api/              # fetch wrapper + one file per resource
 │       ├── auth/             # current-user context, route protection
 │       ├── components/       # own UI components: Button, TextField, Table, Dialog …
-│       ├── layouts/          # app shell: header, navigation
-│       ├── pages/            # login/, tickets/, admin/, dashboard/ …
+│       ├── layouts/          # app shell: header, navigation, live updates
+│       ├── pages/            # login/, tickets/, admin/, home/ (the dashboard) …
+│       ├── tickets/  articles/ # helpers for the ticket and help pages (labels, search …)
+│       ├── forms/  lists/    # focus on the first error; sortable tables
+│       ├── theme/            # light / dark theme
 │       └── styles/           # global SCSS, design tokens, mixins
 └── docs/
 ```
 
-The tree shows the target layout; folders for later features appear in the step that builds them. **Step 9** adds two-factor login (ADR-010) to the `auth` module (`two-factor.service.ts`: the code step of the login, setup, recovery codes, turning it off, an admin's reset) with `lib/totp.ts` (the codes, RFC 6238, with `node:crypto`) and `lib/secret-box.ts` (AES-256-GCM for the stored secrets); `middleware/require-auth.ts` adds `requireNewPassword` for the setup routes; the frontend adds `api/twoFactor.ts`, the components `QrCode` and `RecoveryCodes`, the code step on the login page, the setup page `pages/two-factor/`, `TwoFactorSection` on the profile and `ResetTwoFactorDialog` on the users page. It adds team queues to the existing modules: `categories` keeps each category's team, `tickets` routes a new ticket to it, filters the queue (`inQueueOf()`) and has `takeTicket()` (with `canTake()` in `tickets.policy.ts`), and `groups` counts each group's queue; the frontend adds the queue view with `TakeButton` and the list's own action `ticketsAction.ts`, `TakeTicketButton` on the ticket page, and `TeamSelect` and `EditCategoryDialog` on the categories page. It adds the satisfaction rating to the `tickets` module (`rateTicket()`, and `canRate()` in `tickets.policy.ts`) with `summarizeRatings()` in `shared/src/tickets.ts` for the reports and statistics; the frontend adds the `Stars` component and `TicketRating` on the ticket page. It also adds the `articles` module (`articles.service.ts`: who reads, writes and deletes which article, and the article search) and `lib/fulltext.ts` (turns typed words into a PostgreSQL search query); the `tickets` module adds `ticket-search.ts` (the full-text part of the ticket search); `shared/` adds `articles.ts` (the schemas and `summarize()`); the frontend adds `api/articles.ts`, `articles/` (`useArticleSearch`, a search that waits for a pause in typing, and `ArticleLinkPicker`, the article search in the comment editor), `ArticleSuggestions` on the New ticket form and the Help pages `pages/help/` (list and search, article, editor). It adds the `sla` module (`sla.service.ts`: the targets, `targetFor()` for the tickets service and `overdueWhere()`, the overdue rule as a database condition); `shared/` adds `sla.ts` (the schemas, `dueDates()` and `slaState()`, the overdue rule as a pure function both sides use); the frontend adds `api/sla.ts`, `tickets/sla.ts` (the words for a deadline's state), the `OverdueBadge` component, `SlaDeadlines` on the ticket page and the admin page `pages/admin/sla/`. **Step 8** adds the `reports` module (`reports.service.ts` with the overview, the report for a range of days and the CSV export; admins only) and `lib/csv.ts` (CSV writing with safe cells); `shared/` adds `reports.ts` and `labels.ts` (the words for statuses, priorities and close reasons, used by the screens and by the export); the frontend adds `api/reports.ts`, the components `BarList` and `LineChart`, the dashboard on the home page (`pages/home/`, with `TicketShortList`) and the Reports page (`pages/admin/reports/`). **Step 7** adds the `notifications` module (`notifications.events.ts` decides who is told and writes the notifications and emails; `notifications.service.ts` and `notifications.routes.ts` serve a person's own list and email switch; `notifications.stream.ts` keeps the open live streams and writes the events on them), `lib/events.ts` (the event bus) and `lib/mailer.ts` (nodemailer); `shared/` adds `notifications.ts` and `mentionTargets()` in `mentions.ts`; the frontend adds `api/notifications.ts`, `api/liveUpdates.ts` (reads the live stream and reconnects) with the hook `layouts/useLiveUpdates.ts` (reloads the page's data on an event), the components `NotificationBell` (the bell with its panel) and `NotificationList` (notifications as links, used by the bell and the page), the notifications page and the email switch on the profile. **After Step 6** the backend contains the `health`, `auth`, `users`, `categories`, `groups`, `stats`, `tickets` and `attachments` modules (`tickets` holds the lifecycle table `ticket-status.ts`, the permission rules `tickets.policy.ts`, both pure functions, and the comments, internal notes and uploads; `attachments` serves downloads), `lib/` (errors, logger, password, tokens, audit, params, prisma-errors, search, uploads) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). `shared/` adds the ticket and comment schemas, `attachments.ts` (file limits and the type allow-list) and `ids.ts` (the 32-bit ID limit and the repeated-query-parameter helper). The frontend contains `api/` (client, auth, health, users, categories, tickets, attachments, groups), `auth/` (context and route guards), `tickets/` (labels, date and file-size formatting, file checks, participants, the @-mention suggestions with groups, `@all` and the roles, pictures placed in a text), the components `AppIcon` (the ticket-stub icon in the header, an inline SVG in the theme's colours), `ThemeSwitch` (the sun/moon button), `UserName` (a person's name, a link to their profile for admins) with `AssigneeNames`, `StatTile` (one headline number), `ColumnChart` (a small column chart in HTML and CSS, with a table view), `Button`, `Badge`, `TicketStatusBadge`, `TicketPriorityBadge`, `PageLoader`, `TextField`, `TextArea`, `MarkdownEditor` (toolbar, Write/Preview, file drop), `Markdown` (safe display, attached pictures), `PictureViewer` (large picture with zoom and previous / next), `FileInput`, `PasswordField`, `FormError`, `FormActions`, `Table` (column headings that sort), `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, tickets (list, new, detail with the *Activity* timeline, *Files* section, comment form and assigning people and groups), groups (Support and Admin: members, requests to join), admin (users, categories), forbidden, not-found and error pages. A page's error is shown inside the layout, so the menu stays available.
+The tree shows the main folders; the paragraph below lists what each step added. **Step 9** adds two-factor login (ADR-010) to the `auth` module (`two-factor.service.ts`: the code step of the login, setup, recovery codes, turning it off, an admin's reset) with `lib/totp.ts` (the codes, RFC 6238, with `node:crypto`) and `lib/secret-box.ts` (AES-256-GCM for the stored secrets); `middleware/require-auth.ts` adds `requireNewPassword` for the setup routes; the frontend adds `api/twoFactor.ts`, the components `QrCode` and `RecoveryCodes`, the code step on the login page, the setup page `pages/two-factor/`, `TwoFactorSection` on the profile and `ResetTwoFactorDialog` on the users page. It adds team queues to the existing modules: `categories` keeps each category's team, `tickets` routes a new ticket to it, filters the queue (`inQueueOf()`) and has `takeTicket()` (with `canTake()` in `tickets.policy.ts`), and `groups` counts each group's queue; the frontend adds the queue view with `TakeButton` and the list's own action `ticketsAction.ts`, `TakeTicketButton` on the ticket page, and `TeamSelect` and `EditCategoryDialog` on the categories page. It adds the satisfaction rating to the `tickets` module (`rateTicket()`, and `canRate()` in `tickets.policy.ts`) with `summarizeRatings()` in `shared/src/tickets.ts` for the reports and statistics; the frontend adds the `Stars` component and `TicketRating` on the ticket page. It also adds the `articles` module (`articles.service.ts`: who reads, writes and deletes which article, and the article search) and `lib/fulltext.ts` (turns typed words into a PostgreSQL search query); the `tickets` module adds `ticket-search.ts` (the full-text part of the ticket search); `shared/` adds `articles.ts` (the schemas and `summarize()`); the frontend adds `api/articles.ts`, `articles/` (`useArticleSearch`, a search that waits for a pause in typing, and `ArticleLinkPicker`, the article search in the comment editor), `ArticleSuggestions` on the New ticket form and the Help pages `pages/help/` (list and search, article, editor). It adds the `sla` module (`sla.service.ts`: the targets, `targetFor()` for the tickets service and `overdueWhere()`, the overdue rule as a database condition); `shared/` adds `sla.ts` (the schemas, `dueDates()` and `slaState()`, the overdue rule as a pure function both sides use); the frontend adds `api/sla.ts`, `tickets/sla.ts` (the words for a deadline's state), the `OverdueBadge` component, `SlaDeadlines` on the ticket page and the admin page `pages/admin/sla/`. **Step 8** adds the `reports` module (`reports.service.ts` with the overview, the report for a range of days and the CSV export; admins only) and `lib/csv.ts` (CSV writing with safe cells); `shared/` adds `reports.ts` and `labels.ts` (the words for statuses, priorities and close reasons, used by the screens and by the export); the frontend adds `api/reports.ts`, the components `BarList` and `LineChart`, the dashboard on the home page (`pages/home/`, with `TicketShortList`) and the Reports page (`pages/admin/reports/`). **Step 7** adds the `notifications` module (`notifications.events.ts` decides who is told and writes the notifications and emails; `notifications.service.ts` and `notifications.routes.ts` serve a person's own list and email switch; `notifications.stream.ts` keeps the open live streams and writes the events on them), `lib/events.ts` (the event bus) and `lib/mailer.ts` (nodemailer); `shared/` adds `notifications.ts` and `mentionTargets()` in `mentions.ts`; the frontend adds `api/notifications.ts`, `api/liveUpdates.ts` (reads the live stream and reconnects) with the hook `layouts/useLiveUpdates.ts` (reloads the page's data on an event), the components `NotificationBell` (the bell with its panel) and `NotificationList` (notifications as links, used by the bell and the page), the notifications page and the email switch on the profile. **After Step 6** the backend contains the `health`, `auth`, `users`, `categories`, `groups`, `stats`, `tickets` and `attachments` modules (`tickets` holds the lifecycle table `ticket-status.ts`, the permission rules `tickets.policy.ts`, both pure functions, and the comments, internal notes and uploads; `attachments` serves downloads), `lib/` (errors, logger, password, tokens, audit, params, prisma-errors, search, uploads) and `middleware/` (request logger, error handler, requireAuth/requireRole/requirePasswordChanged, validate, origin check). `shared/` adds the ticket and comment schemas, `attachments.ts` (file limits and the type allow-list) and `ids.ts` (the 32-bit ID limit and the repeated-query-parameter helper). The frontend contains `api/` (client, auth, health, users, categories, tickets, attachments, groups), `auth/` (context and route guards), `tickets/` (labels, date and file-size formatting, file checks, participants, the @-mention suggestions with groups, `@all` and the roles, pictures placed in a text), the components `AppIcon` (the ticket-stub icon in the header, an inline SVG in the theme's colours), `ThemeSwitch` (the sun/moon button), `UserName` (a person's name, a link to their profile for admins) with `AssigneeNames`, `StatTile` (one headline number), `ColumnChart` (a small column chart in HTML and CSS, with a table view), `Button`, `Badge`, `TicketStatusBadge`, `TicketPriorityBadge`, `PageLoader`, `TextField`, `TextArea`, `MarkdownEditor` (toolbar, Write/Preview, file drop), `Markdown` (safe display, attached pictures), `PictureViewer` (large picture with zoom and previous / next), `FileInput`, `PasswordField`, `FormError`, `FormActions`, `Table` (column headings that sort), `Select`, `Dialog`, `Pagination`, the `AppLayout` shell and the home, login, change-password, profile, tickets (list, new, detail with the *Activity* timeline, *Files* section, comment form and assigning people and groups), groups (Support and Admin: members, requests to join), admin (users, categories), forbidden, not-found and error pages. A page's error is shown inside the layout, so the menu stays available.
 
 ## 5. Backend
 
@@ -212,19 +217,21 @@ flowchart TB
         prisma["db.ts: Prisma client"]
     end
 
-    auth --> users
-    tickets --> users
-    tickets --> categories
-    tickets --> groups
-    groups --> users
+    users -->|"admin resets<br/>two-factor login"| auth
+    users -->|"leaving groups"| groups
+    tickets -. "reads" .-> users
+    tickets -. "reads" .-> categories
+    tickets -. "reads groups<br/>and members" .-> groups
+    groups -. "counts each queue" .-> tickets
     stats -. "reads tickets, history,<br/>outcome records" .-> tickets
     tickets --> sla
     attachments --> tickets
     reports -. "reads tickets, comments,<br/>categories, users" .-> tickets
     reports --> stats
+    reports --> sla
     tickets -. "events" .-> notifications
     notifications --> mailer
-    articles --> categories
+    articles -. "reads" .-> categories
     articles & tickets --> fulltext
     notifications -. "reads a ticket's people,<br/>groups and comments" .-> tickets
     auth & users & categories & groups & stats & tickets & attachments & sla & notifications & reports & articles --> prisma
@@ -267,22 +274,22 @@ sequenceDiagram
     autonumber
     participant B as Browser
     participant MW as Global middleware
-    participant Auth as requireAuth + requireRole
+    participant Auth as requireAuth + requirePasswordChanged
     participant V as validate(schema)
     participant R as tickets.routes.ts
     participant S as tickets.service.ts
     participant DB as Prisma / PostgreSQL
     participant E as errorHandler
 
-    B->>MW: POST /api/tickets/1042/status with session cookie
-    MW->>MW: helmet headers, JSON body, cookies, origin check
+    B->>MW: POST /api/tickets/1042/status with an Authorization Bearer header
+    MW->>MW: helmet headers, JSON body, cookies, request log
     MW->>Auth: Request
-    Auth->>DB: Look up session and user
-    alt No valid session, or role not allowed
+    Auth->>Auth: Check the access token's signature and expiry (no database lookup)
+    alt No valid token, or a new password or two-factor setup still needed
         Auth->>E: Throw 401 or 403 error
         E-->>B: JSON error response
     end
-    Auth->>V: req.user is set
+    Auth->>V: req.auth is set
     V->>R: Body matches the shared Zod schema
     R->>S: changeStatus(user, 1042, input)
     S->>DB: Load ticket
@@ -292,7 +299,7 @@ sequenceDiagram
     R-->>B: 200 OK with JSON
 ```
 
-Express 5 forwards errors thrown in `async` handlers to `errorHandler` automatically. Services throw typed errors (`NotFoundError`, `ForbiddenError`, `ConflictError`), and `errorHandler` turns them into the [error format](api-conventions.md#4-errors).
+Routes that only some roles may use add `requireRole(...)` after these two (e.g. the reports, for admins). The `Origin` check (`originCheck`) only runs on `/api/auth`. Express 5 forwards errors thrown in `async` handlers to `errorHandler` automatically. Services throw typed errors (`NotFoundError`, `ForbiddenError`, `ConflictError`), and `errorHandler` turns them into the [error format](api-conventions.md#4-errors).
 
 ### SLA (Step 9)
 
@@ -394,12 +401,12 @@ sequenceDiagram
 
 | Concern | Approach |
 |---|---|
-| Configuration | Environment variables loaded with `node --env-file=.env`, validated with Zod in `config.ts`; the server refuses to start on invalid config |
-| Validation | `validate(schema)` middleware checks body, query and params against shared Zod schemas; unknown fields are rejected |
+| Configuration | Environment variables loaded with `node --env-file-if-exists=.env` (in Docker, Compose sets them), validated with Zod in `config.ts`; the server refuses to start on invalid config |
+| Validation | `validate(schema)` and `validateQuery(schema)` check the body and the query against shared Zod schemas; route IDs are checked with `parseIdParam()`. Fields a schema doesn't know are dropped, so they never reach the service |
 | Errors | Typed error classes + one `errorHandler`; unexpected errors are logged with details and returned as a generic `500` |
 | Logging | Small own logger in `lib/logger.ts` printing one JSON line per event, with a request ID for every request |
 | Events | `node:events` `EventEmitter` in `lib/events.ts` with typed event names |
-| Scheduled jobs | `setInterval` timers started in `server.ts`, run once at startup and then every hour: close tickets that have been *Resolved* for 7 days (the history shows the system as the actor), and delete expired refresh tokens |
+| Scheduled jobs | `setInterval` timers started in `server.ts`, every hour: close tickets that have been *Resolved* for 7 days (the history shows the system as the actor; this one also runs once at startup, to catch up), and delete expired refresh tokens |
 | TypeScript rules | Erasable syntax only (no `enum`, no parameter properties); relative imports end in `.ts` |
 
 ## 6. Frontend
@@ -407,7 +414,7 @@ sequenceDiagram
 ```mermaid
 flowchart TB
     router["router.tsx<br/>routes with loaders and actions"]
-    protected["Protected layout<br/>loader checks the current user and role"]
+    protected["Protected routes<br/>each loader checks the current user and role"]
     pages["Pages<br/>tickets, admin, dashboard"]
     components["Own components<br/>SCSS Modules + design tokens"]
     api["api/<br/>fetch wrapper per resource"]
@@ -417,7 +424,7 @@ flowchart TB
     router --> protected --> pages
     pages --> components
     router -->|"loaders and actions call"| api
-    api -->|"fetch, cookie sent automatically"| backend
+    api -->|"fetch, access token in the Authorization header"| backend
     live -->|"listens to /api/notifications/stream"| backend
     live -->|"revalidate data"| router
 ```
@@ -427,7 +434,8 @@ flowchart TB
   - A route's **action** handles form submissions.
   - After an action, React Router re-runs the loaders, so pages always show fresh data without a separate cache library.
 - **Filters and pagination live in the URL** (`/tickets?status=NEW&page=2`), so reloading or sharing a link keeps them.
-- **Protected routes.** A layout loader calls `GET /api/auth/me`. It redirects to `/login` when there's no session, to `/change-password` when that's required, and shows a *Forbidden* page when the role doesn't match.
+- **Protected routes.** On page load the root loader calls `POST /api/auth/refresh` once, which brings a new access token and the current user if the refresh cookie is still valid. Each protected page's loader then calls `requireUser()` (`auth/guards.ts`): it redirects to `/login` when nobody is logged in, to `/change-password` or `/two-factor/setup` when that comes first, and `requireRole()` sends to the *Forbidden* page when the role doesn't match.
+- **Tokens.** `api/client.ts` keeps the access token in memory and sends it as `Authorization: Bearer` on every request. The refresh cookie is httpOnly and only goes to `/api/auth`; on a `401` the client refreshes once and repeats the request.
 - **Own components** in `components/`, each a `.tsx` file plus a `.module.scss` file (see *Styling* below).
 - **Forms** use plain `<form>` elements handled by route actions, with the shared Zod schemas giving field errors.
 - **Live updates:** one open stream per logged-in user, in the browser tab that is visible, read with `fetch` ([ADR-009](adr/009-live-updates.md); §9). When an event arrives, the app calls `revalidate()` and the loaders of the current page fetch fresh data, the bell's included. Events that arrive together (a reply is "the ticket changed" plus "you were notified") are collected for a moment and cause one reload.
@@ -591,13 +599,14 @@ erDiagram
     USER ||--o{ COMMENT : "writes"
     TICKET ||--o{ ATTACHMENT : "has"
     COMMENT |o--o{ ATTACHMENT : "includes"
+    USER ||--o{ ATTACHMENT : "uploads"
     TICKET ||--o{ TICKET_EVENT : "records"
     USER |o--o{ TICKET_EVENT : "performs"
     COMMENT |o--o| TICKET_EVENT : "explains"
     USER ||--o{ NOTIFICATION : "receives"
     USER |o--o{ NOTIFICATION : "caused"
     TICKET ||--o{ NOTIFICATION : "is about"
-    USER ||--o{ AUDIT_LOG : "performs"
+    USER |o--o{ AUDIT_LOG : "performs"
     CATEGORY ||--o{ ARTICLE : "groups"
     USER ||--o{ ARTICLE : "writes, last edits"
 
@@ -647,6 +656,7 @@ erDiagram
         boolean isActive
         int teamId FK "nullable: the group its new tickets go to"
         datetime createdAt
+        datetime updatedAt
     }
     TICKET {
         int id PK "the ticket number"
@@ -743,11 +753,11 @@ erDiagram
     }
     AUDIT_LOG {
         int id PK
-        int actorId FK
+        int actorId FK "nullable"
         string action "e.g. USER_DEACTIVATED"
         string entityType
         int entityId
-        json details
+        json details "nullable"
         datetime createdAt
     }
     SLA_TARGET {
@@ -778,6 +788,7 @@ Tables are added step by step, so each migration stays small:
 | 4 | `Category`, `AuditLog` |
 | 5 | `Ticket` (without SLA columns), `TicketEvent`, `Comment` (some status changes require a note, so comments arrive here; Step 6 adds the open conversation) |
 | 6 | `Attachment` |
+| After 6 | `TicketAssignee` (several assignees; replaces the column `Ticket.assigneeId`), the history type `ASSIGNEES_CHANGED`; `Group`, `GroupMember`, `GroupJoinRequest`, `TicketGroup` (groups); `TicketOutcomeMember` (profile statistics) |
 | 7 | `Notification`, and the user column `emailNotifications` |
 | 8 | No new tables: indexes on `Ticket.resolvedAt` and `Ticket.closedAt` for the reports |
 | 9 | `SlaTarget`, and the ticket columns `responseDueAt`, `resolutionDueAt`, `firstRespondedAt`; `Article`, and the full-text search indexes on tickets, comments and articles (see *Full-text search*); the ticket columns `rating` (with a database check for 1 to 5), `ratingComment`, `ratedAt` and the history type `RATED`; the category column `teamId` (team queues); the user columns `totpSecret`, `totpEnabledAt`, `totpLastStep` and the tables `RecoveryCode` and `LoginChallenge` (two-factor login) |

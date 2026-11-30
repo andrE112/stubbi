@@ -37,9 +37,9 @@ Two tokens with different jobs:
 ### Access token (JWT)
 
 - Created and checked with **`jose`**: `new SignJWT(...)` to sign, `jwtVerify(...)` to verify. `jose` has no dependencies of its own and is actively maintained.
-- Claims: `sub` (user ID), `role`, `mustChangePassword`, `iss: "stubbi"`, `aud: "stubbi-web"`, `iat`, `exp`.
+- Claims: `sub` (user ID), `role`, `mustChangePassword`, `iss: "stubbi"`, `aud: "stubbi-web"`, `iat`, `exp`. Since [ADR-010](010-two-factor-login.md) also `mustSetUpTwoFactor`.
 - Signed with **HS256** using `JWT_SECRET`, a random value of at least 32 bytes kept in `backend/.env` and validated at startup. Only the backend creates and checks tokens, so one shared secret is enough.
-- `requireAuth` verifies the signature, expiry, issuer, audience and algorithm (`algorithms: ['HS256']`, so a token claiming another algorithm is rejected), then sets `req.user` from the claims **without a database lookup**.
+- `requireAuth` verifies the signature, expiry, issuer, audience and algorithm (`algorithms: ['HS256']`, so a token claiming another algorithm is rejected), then sets `req.auth` from the claims **without a database lookup**.
 
 ### Refresh token and rotation
 
@@ -73,8 +73,8 @@ sequenceDiagram
 - **Reuse detection:** if a token that was already used is presented again, someone may have stolen it, so every token in that family is revoked and the user must log in again.
 - **Race tolerance:** if a used token comes back within **10 seconds** of its first use, it's treated as a race, not theft (e.g. two tabs refreshing at once), and gets a new token instead of revoking the family.
 - **Logout** revokes the family and clears the cookie.
-- **Password change, deactivation and role change** revoke all of the user's families (except the current one on a password change).
-- **Cleanup:** expired and revoked rows are deleted by an hourly timer.
+- **Password change, deactivation and role change** revoke all of the user's families. A password change revokes the caller's own login too and hands the caller a brand-new refresh token, so nothing issued before the change survives it.
+- **Cleanup:** expired rows are deleted by an hourly timer (a revoked row stays until it has expired too).
 
 ### Endpoints
 

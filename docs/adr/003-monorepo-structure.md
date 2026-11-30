@@ -16,7 +16,7 @@ One Git repository with three **npm workspaces**:
 
 ```text
 stubbi/
-├── package.json          # "workspaces": ["frontend", "backend", "shared"] + root scripts
+├── package.json          # "workspaces": ["shared", "backend", "frontend"] + root scripts
 ├── package-lock.json     # one lockfile for everything
 ├── tsconfig.base.json    # shared TypeScript settings
 ├── eslint.config.js      # one lint config

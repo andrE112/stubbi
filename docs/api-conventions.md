@@ -36,18 +36,20 @@ Resources are plural nouns; nesting only shows real ownership (a comment belongs
 | `POST /api/auth/login`, `POST /api/auth/logout` | Start / end a session |
 | `POST /api/auth/login/code` | The second step of a two-factor login: `{ "code": "123456" }` (or a recovery code) |
 
-Planned resource overview (details are defined per feature):
+Resource overview:
 
 ```text
 /api/auth/login | login/code | refresh | logout | me | password
 /api/auth/two-factor   /api/auth/two-factor/setup | enable | disable | recovery-codes
 /api/users/:id/two-factor
-/api/users            /api/users/:id        /api/users/:id/stats
+/api/users            /api/users/options    /api/users/:id
+/api/users/:id/password-reset   /api/users/:id/stats
 /api/categories       /api/categories/:id
 /api/groups           /api/groups/options   /api/groups/:id
-/api/groups/:id/members/:userId   /api/groups/:id/join-requests/:requestId/accept
+/api/groups/:id/members   /api/groups/:id/members/:userId
+/api/groups/:id/join-requests   /api/groups/:id/join-requests/:requestId   …/:requestId/accept
 /api/tickets          /api/tickets/:id
-/api/tickets/:id/status | assignees | comments | attachments | events
+/api/tickets/:id/status | rating | take | assignees | comments | attachments
 /api/attachments/:id/download
 /api/notifications    /api/notifications/:id/read   /api/notifications/read-all
 /api/notifications/preferences    /api/notifications/stream   (Server-Sent Events)
@@ -149,7 +151,7 @@ Notifications are never created through the API: the server writes them when som
 
 **Group changes** answer with the changed group (`200`, or `201` for a new group or request), in the same shape as `GET /api/groups`, so the page can show it at once. Adding and removing members, whoever does it, is written to the audit log (`GROUP_MEMBER_ADDED`, `GROUP_MEMBER_REMOVED`), as are `GROUP_CREATED` and `GROUP_UPDATED`.
 
-**`actions` in the ticket detail.** The server works out what the caller may do — `canEditText`, `canEditPriorityAndCategory`, `canAssign`, `canDelete` and `transitions` (each with `commentRequired` and `closeReasonRequired`) — so the frontend only shows buttons that will work. The server checks the same rules again on every request.
+**`actions` in the ticket detail.** The server works out what the caller may do — `canEditText`, `canEditPriorityAndCategory`, `canAssign`, `canDelete`, `canComment`, `canAddInternalNote`, `canAttachToTicket`, `canRate`, `canTake` and `transitions` (each with `commentRequired` and `closeReasonRequired`) — so the frontend only shows buttons that will work. The server checks the same rules again on every request.
 
 **Comments.** Support and Admin may comment on any ticket that is not closed. The requester may comment on their own ticket while it is *New*, *In Progress* or *Waiting on Requester*. On a *Resolved* ticket they confirm or reopen it instead (`409` for a plain comment). Only Support and Admin may send `isInternal: "true"` (`403` otherwise), and requesters never receive internal notes or their files. A requester's comment on a *Waiting on Requester* ticket moves it to *In Progress* in the same transaction. Comments and files can't be edited or deleted. Comment bodies, descriptions and status-change notes are stored exactly as written (Markdown text), including mentions written as `[@Sam Support](mention:7)`, `[@Network team](mention:group:3)`, `[@all](mention:all)`, `[@Support](mention:role:SUPPORT)` or `[@Admin](mention:role:ADMIN)` (`shared/src/mentions.ts` reads them) and pictures placed in the text as `![a.png](attachment:a.png)` (the file name, URL-encoded); the API never turns them into HTML, the frontend formats them when showing them. A placed picture refers to a file of the same comment (for the description: of the ticket itself) by its stored name, because when the text is written the file has no ID yet. The page loads pictures through the normal download endpoint with the access token.
 
@@ -186,8 +188,8 @@ GET /api/tickets?page=2&pageSize=20&sort=createdAt&order=desc&status=NEW&status=
 |---|---|
 | `page` | 1-based, default `1` |
 | `pageSize` | Default `20`, maximum `100` |
-| `sort` | One field from an allow-list per resource (e.g. `createdAt`, `updatedAt`, `priority`, `resolutionDueAt`); anything else → `400` |
-| `order` | `asc` or `desc`, default `desc` |
+| `sort` | One field from an allow-list per resource (e.g. `createdAt`, `updatedAt`, `priority`, `title`); anything else → `400` |
+| `order` | `asc` or `desc`; the default is set per list (tickets `desc`, users `asc`) |
 | Filters | Named after the field; repeat a parameter for "any of" (`status=NEW&status=IN_PROGRESS`) |
 | `q` | Free-text search (tickets: number, title, description and comments; articles: title and text) |
 
@@ -233,7 +235,7 @@ Every error uses the same shape:
 | Status | `code` | When |
 |---|---|---|
 | `400` | `VALIDATION_ERROR` | Body, query or params don't match the Zod schema (`details` lists fields) |
-| `401` | `UNAUTHENTICATED` | No valid session |
+| `401` | `UNAUTHENTICATED` | No valid access token (missing, expired or wrong), a failed login, or a refresh cookie that no longer works |
 | `403` | `FORBIDDEN` | Logged in, but the role or rule doesn't allow the action |
 | `403` | `PASSWORD_CHANGE_REQUIRED` | User must set a new password first |
 | `403` | `TWO_FACTOR_SETUP_REQUIRED` | A Support or Admin account must set up two-factor login first |
@@ -257,7 +259,7 @@ Every error uses the same shape:
 | Forced two-factor setup | While a Support or Admin account has no two-factor login (the access token says `mustSetUpTwoFactor`), every endpoint except `me`, `password`, `logout`, `refresh` and `/api/auth/two-factor` (status, setup, enable) answers `403 TWO_FACTOR_SETUP_REQUIRED` |
 | Two-factor settings | `GET /api/auth/two-factor`: `{ enabled, required, enabledAt, recoveryCodesLeft }`. `POST …/setup { password }`: a new secret `{ secret, otpauthUri }`, not active yet (`409` if it is on). `POST …/enable { code }`: switches it on, answers `{ recoveryCodes }` (10, shown once); the client then calls `POST /api/auth/refresh` for a token without `mustSetUpTwoFactor`. `POST …/disable { password, code }`: requesters only (`403` for Support and Admin), `204`. `POST …/recovery-codes { password, code }`: 10 new codes, the old ones void. A wrong password or code is a `400` field error. `code` is 6 digits or a recovery code; spaces and dashes are ignored |
 | Two-factor reset | `DELETE /api/users/:id/two-factor` (admins, never their own: `403`): switches it off, deletes the recovery codes and ends every session of that person; answers the user. `409` when it is off. User objects carry `twoFactorEnabled`; `PublicUser` (`me`, login) carries `twoFactorEnabled` and `mustSetUpTwoFactor` |
-| Validation | Every body, query and route parameter is validated before the service is called; unknown fields are rejected |
+| Validation | Every body, query and route parameter is validated before the service is called; fields a schema doesn't know are dropped, so they never reach the service |
 | Rate limits | Failed login attempts are limited per IP and per email (the code step of two-factor login has its own counter); successful logins don't count |
 
 ## 6. Live updates

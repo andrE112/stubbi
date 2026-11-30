@@ -41,7 +41,7 @@ flowchart LR
 - **Demo / production-like:** `docker compose -f compose.prod.yaml up` builds and starts everything. The backend applies database migrations on startup. Data lives in named volumes (`pgdata`, `uploads`).
 - **Offline-ready:** images are built and pulled in advance; the app loads no external fonts, scripts or images.
 - **Multi-stage Dockerfiles** for `frontend` and `backend` keep images small (build tools are not shipped).
-- A seed script creates demo users and realistic tickets for the defence (Step 10).
+- A seed script creates demo users and realistic tickets for the defence (Step 11: `db:seed:demo`, which the backend container runs on every start with `--if-empty`, so only an empty database gets it).
 
 ## Consequences
 

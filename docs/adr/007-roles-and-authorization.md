@@ -20,7 +20,7 @@
 
 ```mermaid
 flowchart LR
-    req["Request"] --> authn["requireAuth<br/>valid session?"]
+    req["Request"] --> authn["requireAuth<br/>valid access token?"]
     authn -->|no| e401["401 Unauthorized"]
     authn -->|yes| role["requireRole<br/>role allowed for endpoint?"]
     role -->|no| e403["403 Forbidden"]

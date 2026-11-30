@@ -44,6 +44,15 @@ npm run db:up
 
 Mailpit catches every email the app sends and shows it at http://localhost:8025; nothing is delivered to a real inbox.
 
+Create the tables (the database migrations), and again whenever new migrations arrive. The first command is for the development database, the second for the `stubbi_test` database the automated tests use:
+
+```bash
+npm run db:deploy -w @stubbi/backend
+DATABASE_URL=postgresql://stubbi:stubbi@localhost:5432/stubbi_test npm run db:deploy -w @stubbi/backend
+```
+
+In PowerShell, run the second one in a terminal of its own as `$env:DATABASE_URL="postgresql://stubbi:stubbi@localhost:5432/stubbi_test"; npm run db:deploy -w @stubbi/backend`, and close that terminal afterwards (the variable would otherwise stay set there).
+
 Start the backend and the frontend, each in its own terminal:
 
 ```bash
@@ -144,7 +153,7 @@ The restore **replaces all data of the demo** (accounts, tickets, uploaded files
 frontend/   React app (Vite, React Router, SCSS)
 backend/    Express API (Prisma, PostgreSQL)
 shared/     Zod schemas and types used by both
-docker/     Dockerfiles, nginx config, database init script
+docker/     Dockerfiles, nginx config and security headers, database init script, offline check
 e2e/        Playwright end-to-end tests
 scripts/    Backup and restore of the demo (npm run demo:backup / demo:restore)
 docs/       Documentation and architecture decisions
