@@ -63,7 +63,6 @@ test('a group: asking to join, accepting, assigning a ticket and mentioning it',
   const assignedGroups = page.getByRole('list', { name: 'Assigned groups' });
   await expect(assignedGroups).toContainText(groupName);
   await expect(assignedGroups).toContainText('Gus Grouper');
-  await expect(page.locator('dl')).toContainText(`${groupName} (Gus Grouper)`);
   const activity = page.getByRole('region', { name: 'Activity' });
   await expect(activity).toContainText(`${admin.fullName} assigned the group ${groupName}`);
 

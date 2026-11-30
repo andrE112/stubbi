@@ -16,6 +16,7 @@ import { listUserOptions } from '../../../api/users.ts';
 import { requireUser } from '../../../auth/guards.ts';
 import { Button } from '../../../components/Button/Button.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
+import { Icon } from '../../../components/Icon/Icon.tsx';
 import { TicketPriorityBadge } from '../../../components/TicketPriorityBadge/TicketPriorityBadge.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
 import { formatDate, formatDateTime } from '../../../tickets/format.ts';
@@ -35,6 +36,8 @@ import { TicketTimeline } from './TicketTimeline.tsx';
 import { SlaDeadlines } from './SlaDeadlines.tsx';
 import { TicketRating } from './TicketRating.tsx';
 import { TakeTicketButton } from './TakeTicketButton.tsx';
+import { MoreActions } from './MoreActions.tsx';
+import type { MoreAction } from './MoreActions.tsx';
 import styles from './TicketDetailPage.module.scss';
 
 type TicketLoaderData = {
@@ -114,17 +117,67 @@ export function TicketDetailPage() {
     setOpenDialog(null);
   }
 
+  // The status changes as buttons in the row, except closing without a solution (which
+  // needs a reason): that one waits in the "…" menu with Delete (ADR-011). Resolving, and
+  // the requester's "Confirm solved", are the main next step, so they are the primary button.
+  const rowTransitions = actions.transitions.filter(
+    (transition) => !transition.closeReasonRequired,
+  );
+  const moreActions: MoreAction[] = [
+    ...actions.transitions
+      .filter((transition) => transition.closeReasonRequired)
+      .map((transition) => ({
+        label: transitionLabel(ticket.status, transition),
+        onSelect: () => setOpenDialog({ kind: 'status', transition }),
+      })),
+    ...(actions.canDelete
+      ? [{ label: 'Delete', danger: true, onSelect: () => setOpenDialog({ kind: 'delete' }) }]
+      : []),
+  ];
+
   return (
     <div className={styles.page}>
-      <p className={styles.back}>
-        <Link to="/tickets">Back to the tickets</Link>
-      </p>
+      <Link to="/tickets" className={styles.back}>
+        <Icon name="chevronLeft" size="sm" />
+        Back to the tickets
+      </Link>
 
       <header className={styles.header}>
-        <h1 className={styles.title}>
-          <span className={styles.number}>{`#${ticket.id}`}</span> {ticket.title}
-        </h1>
-        <TicketStatusBadge status={ticket.status} />
+        <div className={styles.headline}>
+          <h1 className={styles.title}>
+            <span className={styles.number}>{`#${ticket.id}`}</span> {ticket.title}
+          </h1>
+          <p className={styles.summary}>
+            <TicketStatusBadge status={ticket.status} />
+            <TicketPriorityBadge priority={ticket.priority} />
+            <span>{ticket.category.name}</span>
+          </p>
+        </div>
+
+        {/* Every button comes from `actions`, which the API works out from its rules for
+            this person and this ticket. The page never decides what is allowed itself. */}
+        <div className={styles.actions} role="group" aria-label="Ticket actions">
+          {/* F-24: nobody has taken the ticket yet (it may be waiting in a team's queue). */}
+          {actions.canTake && <TakeTicketButton />}
+          {(actions.canEditText || actions.canEditPriorityAndCategory) && (
+            <Button variant="secondary" onClick={() => setOpenDialog({ kind: 'edit' })}>
+              <Icon name="edit" size="sm" />
+              Edit ticket
+            </Button>
+          )}
+          {rowTransitions.map((transition) => (
+            <Button
+              key={transition.to}
+              variant={
+                transition.to === 'RESOLVED' || transition.to === 'CLOSED' ? 'primary' : 'secondary'
+              }
+              onClick={() => setOpenDialog({ kind: 'status', transition })}
+            >
+              {transitionLabel(ticket.status, transition)}
+            </Button>
+          ))}
+          {moreActions.length > 0 && <MoreActions actions={moreActions} />}
+        </div>
       </header>
 
       {attachmentFailed && (
@@ -134,138 +187,141 @@ export function TicketDetailPage() {
         </FormError>
       )}
 
-      {/* Every button comes from `actions`, which the API works out from its rules for
-          this person and this ticket. The page never decides what is allowed itself. */}
-      <div className={styles.actions} role="group" aria-label="Ticket actions">
-        {/* F-24: nobody has taken the ticket yet (it may be waiting in a team's queue). */}
-        {actions.canTake && <TakeTicketButton />}
-        {(actions.canEditText || actions.canEditPriorityAndCategory) && (
-          <Button variant="secondary" onClick={() => setOpenDialog({ kind: 'edit' })}>
-            Edit ticket
-          </Button>
-        )}
-        {actions.transitions.map((transition) => (
-          <Button key={transition.to} onClick={() => setOpenDialog({ kind: 'status', transition })}>
-            {transitionLabel(ticket.status, transition)}
-          </Button>
-        ))}
-        {actions.canDelete && (
-          <Button variant="secondary" onClick={() => setOpenDialog({ kind: 'delete' })}>
-            Delete
-          </Button>
-        )}
+      {/* Two columns from 1100 px (ADR-011): the facts on the right, the conversation on the
+          left. The facts come first in the page's order, so on a narrow screen (one column)
+          and for a screen reader they are read before the conversation. */}
+      <div className={styles.columns}>
+        <aside className={styles.side} aria-label="Ticket details">
+          <section className={styles.card} aria-labelledby="details-heading">
+            <h2 id="details-heading" className={styles.cardHeading}>
+              Details
+            </h2>
+            {/* A description list (<dl>) pairs a term with its value, and screen readers
+                announce that pairing. */}
+            <dl className={styles.details}>
+              <dt>Requester</dt>
+              <dd>
+                <UserName user={ticket.requester} />
+              </dd>
+              <dt>Created by</dt>
+              <dd>
+                <UserName user={ticket.createdBy} />
+              </dd>
+              {/* Staff see (and change) the assignees in their own box below. */}
+              {!actions.canAssign && (
+                <>
+                  <dt>Assignees</dt>
+                  <dd>
+                    <AssigneeNames assignees={ticket.assignees} groups={ticket.groups} />
+                  </dd>
+                </>
+              )}
+              <dt>Category</dt>
+              <dd>{ticket.category.name}</dd>
+              <dt>Priority</dt>
+              <dd>
+                <TicketPriorityBadge priority={ticket.priority} />
+              </dd>
+              <dt>Created</dt>
+              <dd>{formatDateTime(ticket.createdAt)}</dd>
+              {/* The SLA deadlines (F-18): only Support and Admin get them from the API. */}
+              {ticket.sla && <SlaDeadlines ticket={ticket} sla={ticket.sla} />}
+              <dt>Last updated</dt>
+              <dd>{formatDateTime(ticket.updatedAt)}</dd>
+              {ticket.resolvedAt && (
+                <>
+                  <dt>Resolved</dt>
+                  <dd>{formatDateTime(ticket.resolvedAt)}</dd>
+                </>
+              )}
+              {autoClosesOn && (
+                <>
+                  <dt>Closes automatically</dt>
+                  <dd>{autoClosesOn}</dd>
+                </>
+              )}
+              {ticket.closedAt && (
+                <>
+                  <dt>Closed</dt>
+                  <dd>{formatDateTime(ticket.closedAt)}</dd>
+                </>
+              )}
+              {ticket.closeReason && (
+                <>
+                  <dt>Close reason</dt>
+                  <dd>{CLOSE_REASON_LABELS[ticket.closeReason]}</dd>
+                </>
+              )}
+            </dl>
+          </section>
+
+          {actions.canAssign && (
+            <AssignControl
+              // A new list of assignees or groups builds a fresh control, with empty dropdowns.
+              key={`${ticket.assignees.map((person) => person.id).join(',')}|${ticket.groups
+                .map((group) => group.id)
+                .join(',')}`}
+              ticket={ticket}
+              assignableUsers={assignableUsers}
+              assignableGroups={groupOptions}
+              currentUserId={currentUserId}
+            />
+          )}
+        </aside>
+
+        <div className={styles.main}>
+          {/* The satisfaction rating (F-23): the form for the requester, or the rating given. */}
+          <TicketRating ticket={ticket} currentUserId={currentUserId} />
+
+          {/* A new `key` for another ticket: the pictures of the one before are freed. */}
+          <TicketPictures key={ticket.id} pictures={pictures}>
+            <section aria-labelledby="description-heading" className={styles.section}>
+              <h2 id="description-heading" className={styles.sectionHeading}>
+                Description
+              </h2>
+              <TicketText
+                text={ticket.description}
+                attachments={ticket.attachments}
+                className={styles.description}
+              />
+            </section>
+
+            {(ticket.attachments.length > 0 || actions.canAttachToTicket) && (
+              <TicketFiles
+                ticketId={ticket.id}
+                attachments={ticket.attachments}
+                canAttach={actions.canAttachToTicket}
+              />
+            )}
+
+            <TicketTimeline
+              ticketId={ticket.id}
+              events={ticket.events}
+              comments={ticket.comments}
+            />
+          </TicketPictures>
+
+          {/* The comment form, or why there is none. The API decides who may write what. */}
+          {actions.canComment || actions.canAddInternalNote ? (
+            <CommentForm
+              canComment={actions.canComment}
+              canAddInternalNote={actions.canAddInternalNote}
+              replyReopens={
+                ticket.status === 'WAITING_ON_REQUESTER' && ticket.requester.id === currentUserId
+              }
+              mentionCandidates={candidates}
+              internalMentionCandidates={internalCandidates}
+            />
+          ) : ticket.status === 'RESOLVED' ? (
+            <p className={styles.notice}>
+              This ticket is resolved. Confirm the solution or reopen it with a comment.
+              {autoClosesOn && ` Otherwise it closes automatically on ${autoClosesOn}.`}
+            </p>
+          ) : ticket.status === 'CLOSED' ? (
+            <p className={styles.notice}>This ticket is closed.</p>
+          ) : null}
+        </div>
       </div>
-
-      {/* A description list (<dl>) pairs a term with its value, and screen readers
-          announce that pairing. */}
-      <dl className={styles.details}>
-        <dt>Requester</dt>
-        <dd>
-          <UserName user={ticket.requester} />
-        </dd>
-        <dt>Created by</dt>
-        <dd>
-          <UserName user={ticket.createdBy} />
-        </dd>
-        <dt>Assignees</dt>
-        <dd>
-          <AssigneeNames assignees={ticket.assignees} groups={ticket.groups} />
-        </dd>
-        <dt>Category</dt>
-        <dd>{ticket.category.name}</dd>
-        <dt>Priority</dt>
-        <dd>
-          <TicketPriorityBadge priority={ticket.priority} />
-        </dd>
-        <dt>Created</dt>
-        <dd>{formatDateTime(ticket.createdAt)}</dd>
-        {/* The SLA deadlines (F-18): only Support and Admin get them from the API. */}
-        {ticket.sla && <SlaDeadlines ticket={ticket} sla={ticket.sla} />}
-        <dt>Last updated</dt>
-        <dd>{formatDateTime(ticket.updatedAt)}</dd>
-        {ticket.resolvedAt && (
-          <>
-            <dt>Resolved</dt>
-            <dd>{formatDateTime(ticket.resolvedAt)}</dd>
-          </>
-        )}
-        {autoClosesOn && (
-          <>
-            <dt>Closes automatically</dt>
-            <dd>{autoClosesOn}</dd>
-          </>
-        )}
-        {ticket.closedAt && (
-          <>
-            <dt>Closed</dt>
-            <dd>{formatDateTime(ticket.closedAt)}</dd>
-          </>
-        )}
-        {ticket.closeReason && (
-          <>
-            <dt>Close reason</dt>
-            <dd>{CLOSE_REASON_LABELS[ticket.closeReason]}</dd>
-          </>
-        )}
-      </dl>
-
-      {/* The satisfaction rating (F-23): the form for the requester, or the rating given. */}
-      <TicketRating ticket={ticket} currentUserId={currentUserId} />
-
-      {actions.canAssign && (
-        <AssignControl
-          // A new list of assignees or groups builds a fresh control, with empty dropdowns.
-          key={`${ticket.assignees.map((person) => person.id).join(',')}|${ticket.groups
-            .map((group) => group.id)
-            .join(',')}`}
-          ticket={ticket}
-          assignableUsers={assignableUsers}
-          assignableGroups={groupOptions}
-          currentUserId={currentUserId}
-        />
-      )}
-
-      {/* A new `key` for another ticket: the pictures of the one before are freed. */}
-      <TicketPictures key={ticket.id} pictures={pictures}>
-        <section aria-labelledby="description-heading">
-          <h2 id="description-heading">Description</h2>
-          <TicketText
-            text={ticket.description}
-            attachments={ticket.attachments}
-            className={styles.description}
-          />
-        </section>
-
-        {(ticket.attachments.length > 0 || actions.canAttachToTicket) && (
-          <TicketFiles
-            ticketId={ticket.id}
-            attachments={ticket.attachments}
-            canAttach={actions.canAttachToTicket}
-          />
-        )}
-
-        <TicketTimeline ticketId={ticket.id} events={ticket.events} comments={ticket.comments} />
-      </TicketPictures>
-
-      {/* The comment form, or why there is none. The API decides who may write what. */}
-      {actions.canComment || actions.canAddInternalNote ? (
-        <CommentForm
-          canComment={actions.canComment}
-          canAddInternalNote={actions.canAddInternalNote}
-          replyReopens={
-            ticket.status === 'WAITING_ON_REQUESTER' && ticket.requester.id === currentUserId
-          }
-          mentionCandidates={candidates}
-          internalMentionCandidates={internalCandidates}
-        />
-      ) : ticket.status === 'RESOLVED' ? (
-        <p className={styles.notice}>
-          This ticket is resolved. Confirm the solution or reopen it with a comment.
-          {autoClosesOn && ` Otherwise it closes automatically on ${autoClosesOn}.`}
-        </p>
-      ) : ticket.status === 'CLOSED' ? (
-        <p className={styles.notice}>This ticket is closed.</p>
-      ) : null}
 
       {/* A dialog only exists while it is open, so each opening starts from scratch. */}
       {openDialog?.kind === 'status' && (

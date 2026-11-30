@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import type { GroupRef, Person, TicketComment, TicketEvent } from '@stubbi/shared';
+import { Avatar } from '../../../components/Avatar/Avatar.tsx';
 import { Badge } from '../../../components/Badge/Badge.tsx';
+import { Icon } from '../../../components/Icon/Icon.tsx';
+import type { IconName } from '../../../components/Icon/Icon.tsx';
 import { Markdown } from '../../../components/Markdown/Markdown.tsx';
 import { Stars } from '../../../components/Stars/Stars.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
@@ -170,15 +173,36 @@ function mergeTimeline(events: TicketEvent[], comments: TicketComment[]): Timeli
   return entries.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
 }
 
+// A small picture for each kind of change, on the timeline's line (ADR-011).
+const EVENT_ICONS: Record<TicketEvent['type'], IconName> = {
+  CREATED: 'plus',
+  DETAILS_EDITED: 'edit',
+  PRIORITY_CHANGED: 'priorityHigh',
+  CATEGORY_CHANGED: 'categories',
+  ASSIGNED: 'users',
+  ASSIGNEES_CHANGED: 'users',
+  STATUS_CHANGED: 'arrowRight',
+  RATED: 'star',
+};
+
+// A change from the history: a short grey line with a small icon on the timeline, so the
+// conversation stands out.
 function EventItem({ event }: { event: TicketEvent }) {
   return (
     <li className={styles.event}>
-      <p className={styles.sentence}>{describeEvent(event)}</p>
-      <time className={styles.time} dateTime={event.createdAt}>
-        {formatDateTime(event.createdAt)}
-      </time>
-      {/* The note written together with the change, e.g. what solved the problem. */}
-      {event.comment && <Markdown text={event.comment} className={styles.eventComment} />}
+      <span className={styles.marker} aria-hidden="true">
+        <Icon name={EVENT_ICONS[event.type]} size="sm" />
+      </span>
+      <div className={styles.eventText}>
+        <div className={styles.line}>
+          <p className={styles.sentence}>{describeEvent(event)}</p>
+          <time className={styles.time} dateTime={event.createdAt}>
+            {formatDateTime(event.createdAt)}
+          </time>
+        </div>
+        {/* The note written together with the change, e.g. what solved the problem. */}
+        {event.comment && <Markdown text={event.comment} className={styles.eventComment} />}
+      </div>
     </li>
   );
 }
@@ -188,23 +212,32 @@ function CommentItem({ comment, ticketId }: { comment: TicketComment; ticketId: 
   // something the requester can read (only Support and Admin ever receive one).
   const className = comment.isInternal ? `${styles.comment} ${styles.internal}` : styles.comment;
 
+  // The author's avatar on the timeline's line, the comment as a card next to it.
   return (
-    <li className={className}>
-      <div className={styles.commentHeader}>
-        <UserName user={comment.author} className={styles.author} />
-        <time className={styles.time} dateTime={comment.createdAt}>
-          {formatDateTime(comment.createdAt)}
-        </time>
-        {comment.isInternal && <Badge tone="warning">Internal note</Badge>}
+    <li className={styles.entry}>
+      <Avatar name={comment.author.fullName} id={comment.author.id} />
+      <div className={className}>
+        <div className={styles.commentHeader}>
+          <UserName user={comment.author} className={styles.author} />
+          <time className={styles.time} dateTime={comment.createdAt}>
+            {formatDateTime(comment.createdAt)}
+          </time>
+          {comment.isInternal && (
+            <Badge tone="warning">
+              <Icon name="lock" size="sm" />
+              Internal note
+            </Badge>
+          )}
+        </div>
+        <TicketText text={comment.body} attachments={comment.attachments} className={styles.body} />
+        {comment.attachments.length > 0 && (
+          <AttachmentList
+            attachments={comment.attachments}
+            zipName={`ticket-${ticketId}-comment-${comment.id}-files.zip`}
+            withHeading
+          />
+        )}
       </div>
-      <TicketText text={comment.body} attachments={comment.attachments} className={styles.body} />
-      {comment.attachments.length > 0 && (
-        <AttachmentList
-          attachments={comment.attachments}
-          zipName={`ticket-${ticketId}-comment-${comment.id}-files.zip`}
-          withHeading
-        />
-      )}
     </li>
   );
 }
@@ -219,8 +252,10 @@ type TicketTimelineProps = {
 /** The conversation and the history of the ticket in one list, oldest first. */
 export function TicketTimeline({ ticketId, events, comments }: TicketTimelineProps) {
   return (
-    <section aria-labelledby="activity-heading">
-      <h2 id="activity-heading">Activity</h2>
+    <section aria-labelledby="activity-heading" className={styles.section}>
+      <h2 id="activity-heading" className={styles.heading}>
+        Activity
+      </h2>
       <ol className={styles.list}>
         {mergeTimeline(events, comments).map((entry) =>
           entry.kind === 'event' ? (

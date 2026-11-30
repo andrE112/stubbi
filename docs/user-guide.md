@@ -69,7 +69,8 @@ stateDiagram-v2
     Waiting --> Closed: Support clicks "Close as…"
 ```
 
-- The buttons on a ticket page are always the ones you may use right now. *Ask requester*, *Resolve* and *Reopen* need a comment that says what is needed, what solved it or why it is not solved.
+- **The ticket page** has two columns on a wide screen: the description, files, activity and the comment box on the left, the details (and, for Support and Admin, the assignees and deadlines) on the right; on a narrow screen the details come first. The activity is a timeline: changes are short grey lines, comments are cards with the writer's initials.
+- The buttons on a ticket page are always the ones you may use right now. *Close as…* and *Delete* wait behind the **…** button at the end of the row. *Ask requester*, *Resolve* and *Reopen* need a comment that says what is needed, what solved it or why it is not solved.
 - **Closed is final.** A closed ticket can only be read. If the problem comes back, open a new ticket.
 - Comments and files can't be edited or deleted after sending, like an email thread.
 
@@ -112,12 +113,12 @@ Support solves tickets. You see **all** tickets, including internal notes.
 | **Ask requester** | → *Waiting on Requester*, with a public comment saying what you need |
 | **Resume work** | *Waiting on Requester* → *In Progress* |
 | **Resolve** | → *Resolved*, with a public comment describing the solution |
-| **Close as…** | Closes a ticket without a solution: *duplicate*, *invalid* or *cancelled* |
+| **Close as…** (behind **…**) | Closes a ticket without a solution: *duplicate*, *invalid* or *cancelled* |
 | **Edit ticket** | Title, description, priority, category |
 
 **Talk to the requester or your colleagues.** A normal comment is public. Tick **Internal note — only Support and Admin can see it** for notes the requester must not see. Type `@` to mention someone (section 7). The book button inserts a link to a help article.
 
-**Deadlines (SLA).** Every ticket has a *response due* and a *resolution due* time, from its priority. The ticket page shows both (*Met*, *Missed*, *Overdue* or the time left); an **Overdue** badge marks late tickets in the lists. The first response is your first public reply.
+**Deadlines (SLA).** Every ticket has a *response due* and a *resolution due* time, from its priority. The ticket page shows both (*Met*, *Missed*, *Overdue* or the time left, with a bar of the time used that turns amber in the last quarter); an **Overdue** badge marks late tickets in the lists. The first response is your first public reply.
 
 **Groups.** On the *Groups* page you see the groups (teams), their members and queue sizes. Ask to join a group; a member or an admin accepts. Members can add colleagues directly and leave.
 
@@ -146,7 +147,7 @@ Clicking anyone's name anywhere in the app opens their profile with their statis
 
 **Reports.** Choose a range (the last 7, 30 or 90 days, 12 months, or two dates). The page shows tickets created and resolved over time, totals, average times to the first reply and to resolve, SLA compliance, satisfaction ratings, and the created tickets by priority and category. **Export these tickets (CSV)** downloads the range's tickets for Excel.
 
-**Delete a ticket.** Only an admin can, with *Delete ticket* on its page. It can't be undone; usually closing is the better choice.
+**Delete a ticket.** Only an admin can, with *Delete* behind the **…** button on its page. It can't be undone; usually closing is the better choice.
 
 ## 7. Writing comments
 

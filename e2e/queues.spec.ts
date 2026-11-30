@@ -71,7 +71,8 @@ test("a category's new tickets wait in its team's queue until a member takes one
     .click();
   await page.getByRole('button', { name: new RegExp(`^Take it: #\\d+ ${title}$`) }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(title);
-  const assignees = page.locator('dt', { hasText: 'Assignees' }).locator('+ dd');
+  // Support and Admin see the assignees in the Assign box (the details don't repeat them).
+  const assignees = page.getByRole('form', { name: 'Assign ticket' });
   await expect(assignees).toContainText(memberName);
   await expect(assignees).toContainText(groupName);
   // The history says the team got it automatically, and that Nina took it.

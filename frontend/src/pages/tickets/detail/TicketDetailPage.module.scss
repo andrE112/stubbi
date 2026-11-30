@@ -1,85 +1,181 @@
+@use '../../../styles/mixins';
 @use '../../../styles/breakpoints';
 
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  max-width: 900px;
+  gap: var(--space-5);
+  max-width: 1240px;
 }
 
 .back {
-  // The page sets its own spacing with `gap`, so the default margin goes.
-  margin: 0;
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--color-text);
+  }
 }
 
+// The title and its summary on the left, the actions on the right (below it on a phone).
 .header {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
+  align-items: flex-start;
+  gap: var(--space-4) var(--space-6);
+}
+
+.headline {
+  flex: 1 1 24rem;
+  min-width: 0;
 }
 
 .title {
   margin: 0;
   font-size: var(--font-size-xl);
+  line-height: 1.3;
   // A long title without spaces must not push the page wider than the screen.
   overflow-wrap: anywhere;
 }
 
 .number {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+}
+
+// Status, priority and category under the title.
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
-// Terms and values side by side from the "md" breakpoint up, stacked on a phone.
-.details {
+// ---------------------------------------------------------------------------
+// Two columns from 1100 px: the conversation (left, wide) and the facts (right). In the
+// page's order the facts come first; the grid places them on the right.
+// ---------------------------------------------------------------------------
+.columns {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-1) var(--space-4);
-  margin: 0;
+  gap: var(--space-5);
+  align-items: start;
+
+  @media (min-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+}
+
+.side {
+  display: grid;
+  gap: var(--space-4);
+
+  // Not "sticky": with the assignees box it is often taller than the window, and its lower
+  // part would then stay out of reach while the conversation scrolls.
+  @media (min-width: 1100px) {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+
+  @media (min-width: 1100px) {
+    grid-row: 1;
+    grid-column: 1;
+  }
+}
+
+.card {
   padding: var(--space-4);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
 
-  @include breakpoints.up('md') {
-    grid-template-columns: max-content 1fr;
+.cardHeading {
+  margin: 0 0 var(--space-3);
+  font-size: 0.9375rem;
+}
+
+// Term on the left, value on the right, a thin line between the rows.
+.details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 0;
+
+  dt,
+  dd {
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  dt:first-of-type,
+  dt:first-of-type + dd {
+    border-top: 0;
   }
 
   dt {
+    padding-right: var(--space-4);
     font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-medium);
     color: var(--color-text-muted);
   }
 
   dd {
-    margin: 0 0 var(--space-2);
-
-    @include breakpoints.up('md') {
-      margin: 0;
-    }
+    margin: 0;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    overflow-wrap: anywhere;
   }
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sectionHeading {
+  margin: 0;
+  font-size: var(--font-size-lg);
 }
 
 // `pre-wrap` keeps the line breaks the requester typed.
 .description {
   margin: 0;
-  padding: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  font-size: 0.9375rem;
+  line-height: 1.65;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 
 // Why there is no comment form (a resolved or closed ticket).
 .notice {
   margin: 0;
   padding: var(--space-3) var(--space-4);
-  background: var(--color-surface-muted);
+  background: var(--color-surface-subtle);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }

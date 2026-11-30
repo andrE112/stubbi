@@ -42,7 +42,10 @@ test('several assignees, and mentioning a participant in a comment', async ({ pa
   await expect(activity).toContainText(
     `${support.fullName} changed the status from New to In progress`,
   );
-  await expect(page.locator('dl')).toContainText(`${support.fullName}, Ada Admin`);
+  // Support and Admin see the assignees in the Assign box (the details don't repeat them).
+  const assignBox = page.getByRole('form', { name: 'Assign ticket' });
+  await expect(assignBox).toContainText(support.fullName!);
+  await expect(assignBox).toContainText('Ada Admin');
 
   // Typing @ suggests the ticket's participants; Tab picks the highlighted one.
   const comment = page.getByLabel('Comment', { exact: true });
