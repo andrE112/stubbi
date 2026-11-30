@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { logout } from '../../api/auth.ts';
 import { LoginPage, loginAction, loginLoader } from './LoginPage.tsx';
@@ -60,8 +60,9 @@ describe('LoginPage', () => {
     await fillAndSubmit('not-an-email', 'whatever-password');
 
     expect(await screen.findByText('Enter a valid email address.')).toBeTruthy();
-    // The focus moves to the field with the error.
-    expect(document.activeElement).toBe(screen.getByLabelText('Email'));
+    // The focus moves to the field with the error, in an effect that can run just after the
+    // error text appears, so wait for it.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Email')));
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/auth/login'))).toBe(false);
   });
 
