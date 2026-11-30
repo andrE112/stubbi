@@ -13,16 +13,17 @@
 }
 
 // ---------------------------------------------------------------------------
-// The panel: the primary colour, its text in the colour made for it (6.3:1 light, 6.5:1
-// dark).
+// The panel: solid indigo with white text in the light theme (6.3:1), an indigo glow with
+// white text in the dark one (5.0:1 or more where the text sits; _tokens.scss).
 // ---------------------------------------------------------------------------
 .brand {
   display: grid;
   place-items: center;
   padding: var(--space-6) var(--space-5);
   overflow: hidden;
-  color: var(--color-on-primary);
-  background: var(--color-primary);
+  // Solid indigo in the light theme, the indigo glow in the dark one (--fill-brand).
+  color: var(--color-on-brand);
+  background: var(--fill-brand);
 
   @include breakpoints.up('lg') {
     padding: var(--space-7);
@@ -52,8 +53,8 @@
   // panel it swaps them: the ticket in the panel's text colour, the details in the panel's.
   // The two colours are read here first, because the icon then changes the variables
   // they come from.
-  --logo-ticket: var(--color-on-primary);
-  --logo-detail: var(--color-primary);
+  --logo-ticket: var(--color-on-brand);
+  --logo-detail: var(--color-brand-detail);
 
   svg {
     --color-primary: var(--logo-ticket);

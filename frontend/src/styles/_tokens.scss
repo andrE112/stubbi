@@ -37,6 +37,20 @@
   // --color-primary-hover on it: 7.0:1.
   --color-primary-soft: #eef0ff;
 
+  // Fills in the primary colour, as `background` values (ADR-011). In the light theme they
+  // are the plain colours; the dark theme makes them gradients (see dark-colors below):
+  // - main buttons (Button primary, New ticket on its own page) and their text,
+  // - the soft fill of New ticket in the sidebar,
+  // - the login page's panel, its text, and the colour the logo's details are cut out in.
+  --fill-primary: var(--color-primary);
+  --fill-primary-hover: var(--color-primary-hover);
+  --color-on-fill-primary: var(--color-on-primary);
+  --shadow-primary: var(--shadow-sm);
+  --fill-primary-soft: var(--color-primary-soft);
+  --fill-brand: var(--color-primary);
+  --color-on-brand: var(--color-on-primary);
+  --color-brand-detail: var(--color-primary);
+
   // Status colours. Each pair is a dark, saturated foreground used as text on a light
   // tint background: at least 5.3:1 on its own tint and 6.1:1 on white (WCAG AA asks
   // for 4.5:1).
@@ -148,6 +162,28 @@
   --color-primary-hover: #a5a6fb;
   --color-on-primary: #0e0f24;
   --color-primary-soft: #25274d;
+
+  // The deeper, glowing indigo the author chose for the dark theme (2026-11-30). White text
+  // on every part of these gradients: main buttons 5.0:1 or more (indigo #5b5bf0 to violet
+  // #7c3aed); the login panel 5.0:1 or more where its text sits on a wide window, 4.9:1 on
+  // a phone (the "Stubbi" name there 4.0:1, large bold text needs 3:1).
+  --fill-primary: linear-gradient(135deg, #5b5bf0 0%, #7c3aed 100%);
+  --fill-primary-hover: linear-gradient(135deg, #4f4fe6 0%, #6d28d9 100%);
+  --color-on-fill-primary: #ffffff;
+  --shadow-primary: 0 4px 16px -4px rgb(99 102 241 / 60%);
+  // New ticket's soft fill: a faint indigo-to-violet; its text #a5a6fb on it 5.8:1 or more.
+  --fill-primary-soft: linear-gradient(135deg, #2a2b63 0%, #33245e 100%);
+  // A glow from the top left corner: bright indigo fading to a deep indigo.
+  --fill-brand: radial-gradient(
+    130% 115% at 0% 0%,
+    #7f8af9 0%,
+    #6164ef 20%,
+    #4840d4 44%,
+    #352da0 70%,
+    #221d5c 100%
+  );
+  --color-on-brand: #ffffff;
+  --color-brand-detail: #4840d4;
 
   // Their own steps for the dark surface, not the light ones turned around
   // (4.8:1 and 4.5:1 on the dark surface).
