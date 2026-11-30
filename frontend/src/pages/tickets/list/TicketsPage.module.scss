@@ -1,75 +1,223 @@
+@use '../../../styles/mixins';
+
 .page {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  max-width: 1200px;
+  max-width: 1240px;
 
   h1 {
     margin: 0;
   }
 }
 
-// The view tabs: All, Assigned to me, Unassigned.
+.srOnly {
+  @include mixins.visually-hidden;
+}
+
+// The view tabs: All, Assigned to me, Unassigned, My teams' queue. The grey line under
+// them is an inset shadow, so the chosen tab's line can lie on it without anything sticking
+// out of the row (no scroll bar). On a phone they wrap.
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
+  gap: var(--space-1);
+  box-shadow: inset 0 -1px 0 var(--color-border);
 }
 
 .tab {
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 2px solid transparent;
+  padding: var(--space-2) var(--space-3);
+  font-weight: var(--font-weight-medium);
   color: var(--color-text-muted);
   text-decoration: none;
 
   &:hover {
     color: var(--color-text);
   }
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
 }
 
 .tabActive {
-  border-bottom-color: var(--color-primary);
-  color: var(--color-primary);
+  color: var(--color-text);
+  box-shadow: inset 0 -2px 0 var(--color-primary);
+}
+
+// ---------------------------------------------------------------------------
+// The filter bar: one row of compact fields that wraps on narrow screens.
+// ---------------------------------------------------------------------------
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+// A field in the bar: as tall as a button, rounded, with a visible edge (3:1).
+%field {
+  height: 2.375rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  background: var(--color-surface);
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+}
+
+.search {
+  position: relative;
+  flex: 1 1 16rem;
+  max-width: 24rem;
+
+  // The magnifying glass inside the box, on the left.
+  > svg {
+    position: absolute;
+    top: 50%;
+    left: var(--space-3);
+    color: var(--color-text-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+}
+
+.searchInput {
+  @extend %field;
+
+  width: 100%;
+  padding: 0 var(--space-3) 0 2.25rem;
+  box-sizing: border-box;
+}
+
+// A dropdown drawn as a chip.
+.chip {
+  @extend %field;
+
+  padding: 0 var(--space-3);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+// A field that filters right now: indigo edge and tint.
+.chipOn {
+  border-color: var(--color-primary);
+  color: var(--color-primary-hover);
+  background: var(--color-primary-soft);
+}
+
+// "Created" and its two days.
+.dates {
+  @extend %field;
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1) 0 var(--space-3);
   font-weight: var(--font-weight-medium);
 }
 
-// The filter form: as many columns as fit, from one on a phone to four on a wide screen.
-.filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-  column-gap: var(--space-4);
-  padding: var(--space-4) var(--space-4) 0;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+.date {
+  height: 1.875rem;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  color: inherit;
+  background: transparent;
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
 }
 
-.filterButtons {
-  display: flex;
-  grid-column: 1 / -1;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
+// "Overdue only": a checkbox inside a chip.
+.toggle {
+  @extend %field;
 
-// "Overdue only": a checkbox in the filter grid, level with the bottom of the fields.
-.checkbox {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  align-self: end;
   gap: var(--space-2);
-  margin-bottom: var(--space-4);
-  // As tall as a text field, so it lines up with them.
-  min-height: 2.5rem;
+  padding: 0 var(--space-3);
+  font-weight: var(--font-weight-medium);
   cursor: pointer;
 
   input {
-    width: 1.1rem;
-    height: 1.1rem;
+    width: 1rem;
+    height: 1rem;
     margin: 0;
     accent-color: var(--color-primary);
     cursor: pointer;
   }
+
+  &:has(input:focus-visible) {
+    @include mixins.focus-ring;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The rows
+// ---------------------------------------------------------------------------
+
+// The title's link is stretched over the whole row (its ::after), so the row is one big
+// click target. Links and buttons inside the row sit above it and keep working.
+.row {
+  position: relative;
+
+  &:hover td {
+    background: var(--color-surface-subtle);
+  }
+
+  a:not(.title),
+  button,
+  [title] {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+// The title's cell keeps a readable width; a word longer than that still wraps.
+.titleCell {
+  min-width: 14rem;
+}
+
+.title {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+  text-decoration: none;
+  overflow-wrap: break-word;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  // The focus ring goes around the whole row.
+  &:focus-visible {
+    outline: none;
+
+    &::after {
+      @include mixins.focus-ring;
+
+      outline-offset: -2px;
+    }
+  }
+}
+
+.number {
+  font-family: var(--font-family-mono);
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
 // The status and the "Overdue" badge side by side, wrapping in a narrow column.
@@ -77,6 +225,70 @@
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--space-1);
+}
+
+// An avatar and a name.
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.assignees {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+// Avatars that overlap a little, each with a ring in the row's colour.
+.stack {
+  display: inline-flex;
+
+  > * {
+    box-shadow: 0 0 0 2px var(--color-surface);
+  }
+
+  > * + * {
+    margin-left: -0.4rem;
+  }
+}
+
+.more {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  padding: 0 0.25rem;
+  border-radius: var(--radius-full);
+  font-size: 0.625rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-subtle);
+  background: var(--color-surface-subtle);
+}
+
+.group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 1.5rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  color: var(--color-text-subtle);
+  background: var(--color-surface-subtle);
+}
+
+.unassigned {
+  color: var(--color-text-muted);
+}
+
+.when {
+  white-space: nowrap;
+  color: var(--color-text-subtle);
 }
 
 // The note above my teams' queue (F-24).
@@ -102,4 +314,8 @@
   max-width: 16rem;
   font-size: var(--font-size-sm);
   color: var(--color-danger);
+}
+
+.action {
+  white-space: nowrap;
 }
