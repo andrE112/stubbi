@@ -132,8 +132,9 @@ A change is done when:
 
 | Kind of change | Update |
 |---|---|
-| New or changed feature, role or permission | `docs/vision-and-features.md` |
+| New or changed feature, role or permission | `docs/vision-and-features.md`, and `docs/user-guide.md` when users see it |
 | New module, infrastructure piece or pattern | `docs/architecture.md` |
+| Change to installing, starting, the demo data, backup or restore | `docs/operations-guide.md` |
 | New dependency | Dependency table in `docs/architecture.md` §3 (must satisfy ADR-002) |
 | Significant technical decision, or a change to one | New ADR in `docs/adr/` with status `Proposed` + index in `docs/adr/README.md`; the author decides |
 | Database schema change | ER diagram in `docs/architecture.md` §7 |
