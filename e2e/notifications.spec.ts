@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import type { APIRequestContext } from '@playwright/test';
-import { changeStatus, createRequester, createSupport, logIn, logOut } from './helpers.ts';
+import {
+  changeStatus,
+  createRequester,
+  createSupport,
+  logIn,
+  logOut,
+  openProfile,
+} from './helpers.ts';
 
 // End-to-end tests for notifications (Step 7): Support's reply shows up in the requester's
 // bell and as an email, and live on an open page. The emails are read back from Mailpit, the mail catcher that runs
@@ -131,7 +138,7 @@ test('no emails for someone who switched them off', async ({ page, request }) =>
 
   // The requester switches emails off on the profile page, then opens a ticket.
   await logIn(page, requester);
-  await page.getByRole('link', { name: 'Profile' }).click();
+  await openProfile(page);
   const emailSwitch = page.getByLabel('Email me when something happens on my tickets');
   await expect(emailSwitch).toBeChecked();
   // The switch saves by itself: wait for that request before reloading the page.

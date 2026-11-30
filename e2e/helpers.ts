@@ -233,7 +233,18 @@ export async function logIn(page: Page, user: E2EUser) {
     await enterCode(page, user);
     return;
   }
-  await expect(page.getByRole('button', { name: /log out/i })).toBeVisible();
+  await expect(accountButton(page)).toBeVisible();
+}
+
+/** The account button at the top right (avatar, name, role); it shows once logged in. */
+export function accountButton(page: Page) {
+  return page.getByRole('button', { name: /^Account:/ });
+}
+
+/** Opens the profile page from the account menu. */
+export async function openProfile(page: Page) {
+  await accountButton(page).click();
+  await page.getByRole('link', { name: 'Profile' }).click();
 }
 
 /**
@@ -241,7 +252,7 @@ export async function logIn(page: Page, user: E2EUser) {
  * the same code a moment ago (only the shared demo accounts), it tries the next one.
  */
 export async function enterCode(page: Page, user: E2EUser) {
-  const loggedIn = page.getByRole('button', { name: /log out/i });
+  const loggedIn = accountButton(page);
   const refused = page.getByText(/That code is not right/);
   for (let attempt = 1; attempt <= 3; attempt++) {
     // The field takes a recovery code too.
@@ -253,8 +264,10 @@ export async function enterCode(page: Page, user: E2EUser) {
   throw new Error(`${user.email}: no code was accepted.`);
 }
 
+/** Logs out through the account menu. */
 export async function logOut(page: Page) {
-  await page.getByRole('button', { name: /log out/i }).click();
+  await accountButton(page).click();
+  await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL(/\/login/);
 }
 

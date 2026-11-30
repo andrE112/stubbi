@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { SUPPORT, createAdmin, createSupport, logIn, uniqueName } from './helpers.ts';
+import { SUPPORT, createAdmin, createSupport, logIn, openProfile, uniqueName } from './helpers.ts';
 
 // End-to-end tests for the profile statistics (F-22): everyone sees their own numbers on
 // "Your profile", and an admin opens another person's by clicking their name. The tests
@@ -7,10 +7,7 @@ import { SUPPORT, createAdmin, createSupport, logIn, uniqueName } from './helper
 
 test('Support sees their own statistics on their profile', async ({ page, request }) => {
   await logIn(page, await createSupport(request, uniqueName('Sam')));
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Profile' })
-    .click();
+  await openProfile(page);
 
   await expect(page.getByRole('heading', { name: 'Statistics' })).toBeVisible();
   await expect(page.getByText('Active tickets', { exact: true })).toBeVisible();

@@ -1,0 +1,107 @@
+@use '../styles/mixins';
+@use '../styles/breakpoints';
+
+.container {
+  position: relative;
+}
+
+// A rounded pill: avatar, name and role, a small arrow.
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 3px var(--space-2) 3px 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  color: var(--color-text-subtle);
+  background: var(--color-surface);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--color-border-strong);
+  }
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+}
+
+// The name and role next to the avatar; only from the "md" breakpoint up, a phone has no
+// room (the button's label still says them).
+.who {
+  display: none;
+  text-align: left;
+  line-height: 1.2;
+
+  @include breakpoints.up('md') {
+    display: grid;
+  }
+}
+
+.name {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+}
+
+.role,
+.email {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: var(--space-1);
+  width: 17.5rem;
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.identity {
+  display: grid;
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.section {
+  padding: var(--space-2);
+  border-block: 1px solid var(--color-border);
+  margin-block: var(--space-1);
+}
+
+// A row in the panel: Profile, Log out.
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  text-decoration: none;
+  color: var(--color-text-subtle);
+  background: none;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-surface-subtle);
+  }
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+}

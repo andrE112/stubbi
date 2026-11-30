@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { changeStatus, createRequester, createSupport, logIn, uniqueName } from './helpers.ts';
+import {
+  changeStatus,
+  createRequester,
+  createSupport,
+  logIn,
+  logOut,
+  uniqueName,
+} from './helpers.ts';
 
 // End-to-end test for several assignees and @-mentions: Support assigns two people,
 // starts the ticket (nobody else is added, the history names who started it) and
@@ -17,7 +24,7 @@ test('several assignees, and mentioning a participant in a comment', async ({ pa
   await page.getByRole('button', { name: 'Create ticket' }).click();
   await expect(page).toHaveURL(/\/tickets\/\d+$/);
   const ticketUrl = new URL(page.url()).pathname;
-  await page.getByRole('button', { name: /log out/i }).click();
+  await logOut(page);
 
   // Support takes the ticket and adds the admin as a second assignee.
   await logIn(page, support);

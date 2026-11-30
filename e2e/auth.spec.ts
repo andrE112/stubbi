@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { createAdmin, createUserWithTemporaryPassword, enterCode, uniqueName } from './helpers.ts';
+import {
+  createAdmin,
+  createUserWithTemporaryPassword,
+  enterCode,
+  logOut,
+  uniqueName,
+} from './helpers.ts';
 
 // End-to-end tests for logging in (Step 3), with accounts made for the test. An admin
 // uses two-factor login (ADR-010), so after the password comes the code; each test has an
@@ -39,9 +45,7 @@ test('logging out returns to the login page', async ({ page, request }) => {
   await enterCode(page, admin);
   await expect(page.getByRole('banner').getByText(admin.fullName!)).toBeVisible();
 
-  await page.getByRole('button', { name: /log out/i }).click();
-
-  await expect(page).toHaveURL(/\/login/);
+  await logOut(page);
 });
 
 test('a new user must choose a password before using the app', async ({ page, request }) => {

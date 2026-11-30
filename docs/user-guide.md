@@ -26,11 +26,11 @@ There is no sign-up page: an **admin creates every account** and tells you your 
 
 **Forgot your password, or lost your phone and your recovery codes?** Ask an admin. They set a new temporary password, or reset your two-factor login so you set it up again.
 
-The sun/moon button at the top right switches between the light and the dark theme. *Log out* ends your session.
+Your name at the top right opens the **account menu**: your *Profile*, the **theme** (*System* follows your computer, or choose *Light* or *Dark*) and *Log out*, which ends your session. Before you log in, the sun/moon button at the top right switches the theme.
 
 ## 2. Finding your way around
 
-The menu at the top shows only what your role can use:
+The **sidebar** on the left shows only what your role can use (on a narrow screen it opens from the menu button ☰ at the top left). *New ticket* is the button at its top, and next to *Tickets* or *My tickets* is the number of active tickets (new, in progress or waiting):
 
 | Menu item | Requester | Support | Admin |
 |---|---|---|---|
@@ -38,9 +38,9 @@ The menu at the top shows only what your role can use:
 | **My tickets** / **Tickets** | My tickets | Tickets | Tickets |
 | **New ticket** | ✅ | ✅ | ✅ |
 | **Groups** | | ✅ | ✅ |
-| **Users**, **Categories**, **Reports**, **SLA** | | | ✅ |
+| **Users**, **Categories**, **Reports**, **SLA** (under *Admin*) | | | ✅ |
 | **Help** (the knowledge base) | ✅ | ✅ | ✅ |
-| **Profile** | ✅ | ✅ | ✅ |
+| **Profile** (in the account menu) | ✅ | ✅ | ✅ |
 
 The bell at the top right shows your unread notifications (section 8). Pages update by themselves when something changes: a new reply appears on an open ticket without reloading.
 
