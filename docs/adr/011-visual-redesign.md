@@ -1,8 +1,8 @@
 # ADR-011: A more modern look: new design tokens, Inter, a sidebar layout and own icons
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Proposed on:** 2026-11-30
-- **Decided on:** —
+- **Decided on:** 2026-11-30
 
 ## Context
 

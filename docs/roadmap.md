@@ -43,7 +43,7 @@ flowchart TB
 | 9 | SLA & advanced features | Simple SLA plus extras chosen with the author | ✅ |
 | 10 | Quality & hardening | E2E suite, security and accessibility review, performance, demo data | ✅ |
 | 11 | Demo setup & thesis deliverables | One-command laptop demo, guides, final docs, defence material | ✅ |
-| 12 | Visual redesign | A more modern look: tokens, font, sidebar, icons, redesigned pages ([ADR-011](adr/011-visual-redesign.md)) | ⬜ (waits for ADR-011) |
+| 12 | Visual redesign | A more modern look: tokens, font, sidebar, icons, redesigned pages ([ADR-011](adr/011-visual-redesign.md)) | 🟨 (0 of 7 items) |
 
 **MVP = Steps 0–6.** After Step 6 the system meets the thesis abstract: tickets can be created, assigned, tracked and resolved with role-based access.
 
@@ -354,7 +354,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 
 ## Step 12 — Visual redesign
 
-**Goal:** Stubbi looks modern and consistent, in both themes and at phone width, without changing what the pages do apart from the three behaviour changes the author chose ([ADR-011](adr/011-visual-redesign.md), [approved mockup](design/redesign-mockup.html)). Starts once ADR-011 is accepted.
+**Goal:** Stubbi looks modern and consistent, in both themes and at phone width, without changing what the pages do apart from the three behaviour changes the author chose ([ADR-011](adr/011-visual-redesign.md), [approved mockup](design/redesign-mockup.html)). ADR-011 accepted 2026-11-30.
 
 - [ ] Design tokens (indigo accent, slate neutrals, radii, shadows, type scale, status colours) and the Inter font, bundled
 - [ ] App shell: sidebar with icons and the active-ticket count, top bar with the avatar menu, phone navigation; own `Icon` component

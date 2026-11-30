@@ -39,4 +39,4 @@ Each ADR is one decision per file, named `NNN-short-title.md`.
 | [008](008-docker-deployment.md) | Docker Compose for development and the laptop demo | Accepted |
 | [009](009-live-updates.md) | Live updates over Server-Sent Events, read with `fetch` and the access token | Accepted |
 | [010](010-two-factor-login.md) | Two-factor login with authenticator-app codes (TOTP): required for Support and Admin, optional for requesters | Accepted |
-| [011](011-visual-redesign.md) | A more modern look: new design tokens, Inter, a sidebar layout and own icons | Proposed |
+| [011](011-visual-redesign.md) | A more modern look: new design tokens, Inter, a sidebar layout and own icons | Accepted |
