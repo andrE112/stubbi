@@ -120,8 +120,9 @@ describe('NewTicketPage', () => {
     expect(await screen.findByText('The title must be at least 5 characters long.')).toBeTruthy();
     expect(screen.getByText('Describe the problem.')).toBeTruthy();
     expect(screen.getByText('Choose a category.')).toBeTruthy();
-    // The focus moves to the first field with an error, the title.
-    expect(document.activeElement).toBe(screen.getByLabelText('Title'));
+    // The focus moves to the first field with an error, the title, in an effect that can run
+    // just after the error text appears, so wait for it.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Title')));
     expect(callsTo(fetchStub, 'POST', '/api/tickets')).toHaveLength(0);
   });
 
