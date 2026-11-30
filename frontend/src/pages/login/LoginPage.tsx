@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Form, redirect, useActionData, useNavigation } from 'react-router';
 import type { ActionFunctionArgs } from 'react-router';
 import { loginCodeRequestSchema, loginRequestSchema } from '@stubbi/shared';
@@ -8,10 +9,13 @@ import { toFieldErrors, zodIssuesToDetails } from '../../api/formErrors.ts';
 import type { FieldErrors } from '../../api/formErrors.ts';
 import { firstPageFor, redirectIfAuthenticated, safeRedirectTarget } from '../../auth/guards.ts';
 import { useFocusFirstError } from '../../forms/useFocusFirstError.ts';
+import { AppIcon } from '../../components/AppIcon/AppIcon.tsx';
 import { Button } from '../../components/Button/Button.tsx';
 import { FormError } from '../../components/FormError/FormError.tsx';
 import { PasswordField } from '../../components/PasswordField/PasswordField.tsx';
 import { TextField } from '../../components/TextField/TextField.tsx';
+import { ThemeSwitch } from '../../components/ThemeSwitch/ThemeSwitch.tsx';
+import { TicketStatusBadge } from '../../components/TicketStatusBadge/TicketStatusBadge.tsx';
 import styles from './LoginPage.module.scss';
 
 // If someone is already logged in, there's no need to show the login form again.
@@ -117,8 +121,8 @@ export function LoginPage() {
   }
 
   return (
-    <div className={styles.page}>
-      <h1>Log in</h1>
+    <LoginFrame>
+      <h1 className={styles.heading}>Log in</h1>
 
       <Form method="post" ref={formRef} className={styles.form} noValidate>
         {actionData?.generalError && <FormError>{actionData.generalError}</FormError>}
@@ -143,6 +147,50 @@ export function LoginPage() {
           {submitting ? 'Logging in…' : 'Log in'}
         </Button>
       </Form>
+    </LoginFrame>
+  );
+}
+
+/**
+ * The login page's frame (ADR-011): an indigo panel with the name and what Stubbi is for,
+ * next to the form (on a phone, above it). The app's header is left out on this page
+ * (AppLayout.tsx), so the sun/moon button sits at the top of the form's side.
+ */
+function LoginFrame({ children }: { children: ReactNode }) {
+  return (
+    <div className={styles.frame}>
+      <section className={styles.brand} aria-label="Stubbi">
+        <span className={styles.logo}>
+          <AppIcon />
+          Stubbi
+        </span>
+        <div>
+          <p className={styles.headline}>Every request, from first message to solved.</p>
+          <p className={styles.lead}>Log in to raise a ticket or follow one you already have.</p>
+        </div>
+        {/* Three ticket stubs as decoration: the name comes from the stub of a ticket. */}
+        <div className={styles.stubs} aria-hidden="true">
+          <Stub title="Printer on floor 2 is jammed" status="NEW" />
+          <Stub title="VPN drops every hour" status="IN_PROGRESS" />
+          <Stub title="New laptop for Mia" status="RESOLVED" />
+        </div>
+      </section>
+
+      <div className={styles.formSide}>
+        <div className={styles.theme}>
+          <ThemeSwitch />
+        </div>
+        <div className={styles.page}>{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function Stub({ title, status }: { title: string; status: 'NEW' | 'IN_PROGRESS' | 'RESOLVED' }) {
+  return (
+    <div className={styles.stub}>
+      <span className={styles.stubTitle}>{title}</span>
+      <TicketStatusBadge status={status} />
     </div>
   );
 }
@@ -163,8 +211,8 @@ function CodeStep({
   useFocusFirstError(formRef, actionData.fieldErrors);
 
   return (
-    <div className={styles.page}>
-      <h1>Enter your code</h1>
+    <LoginFrame>
+      <h1 className={styles.heading}>Enter your code</h1>
       <p className={styles.hint}>
         {useRecoveryCode
           ? 'Type one of the recovery codes you saved when you set up two-factor login. Each one works once.'
@@ -201,6 +249,6 @@ function CodeStep({
           ? 'Use the code from my app'
           : "I don't have my phone: use a recovery code"}
       </button>
-    </div>
+    </LoginFrame>
   );
 }

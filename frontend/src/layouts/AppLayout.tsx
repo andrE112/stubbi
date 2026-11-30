@@ -168,7 +168,20 @@ function AppShell({
     </main>
   );
 
-  // Before login (the login page, a reset link): a slim header with the name, a link to
+  // The login page brings its own frame (the indigo panel with the name, and the theme
+  // switch), so it gets the whole window (ADR-011).
+  if (!user && location.pathname === '/login') {
+    return (
+      <div className={styles.public}>
+        {skipLink}
+        <main id="main" tabIndex={-1} className={styles.bare}>
+          <Outlet />
+        </main>
+      </div>
+    );
+  }
+
+  // Anything else before login (an error page): a slim header with the name, a link to
   // the start and the theme switch, nothing else.
   if (!user) {
     return (

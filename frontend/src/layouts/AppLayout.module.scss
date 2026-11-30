@@ -60,6 +60,15 @@ $sidebar-width: 15.5rem;
   }
 }
 
+// The login page's <main>: the whole window, no padding (the page has its own frame).
+.bare {
+  flex: 1;
+
+  &:focus {
+    outline: none;
+  }
+}
+
 .publicNav {
   display: flex;
   // Pushes the theme switch to the far right.

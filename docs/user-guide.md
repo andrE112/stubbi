@@ -26,7 +26,7 @@ There is no sign-up page: an **admin creates every account** and tells you your 
 
 **Forgot your password, or lost your phone and your recovery codes?** Ask an admin. They set a new temporary password, or reset your two-factor login so you set it up again.
 
-Your name at the top right opens the **account menu**: your *Profile*, the **theme** (*System* follows your computer, or choose *Light* or *Dark*) and *Log out*, which ends your session. Before you log in, the sun/moon button at the top right switches the theme.
+Your name at the top right opens the **account menu**: your *Profile*, the **theme** (*System* follows your computer, or choose *Light* or *Dark*) and *Log out*, which ends your session. Before you log in, the sun/moon button at the top right of the login page switches the theme.
 
 ## 2. Finding your way around
 
