@@ -6,7 +6,7 @@ It is being built as a diploma thesis project.
 
 ## Status
 
-💬 **Steps 0–10 are complete: the full ticket system (lifecycle, conversation with files and internal notes, live and email notifications, dashboards and reports, SLA deadlines, team queues, knowledge base, satisfaction ratings, two-factor login), hardened with end-to-end tests, security, accessibility and performance reviews. Step 11 is in progress: the laptop demo starts with one command, loads its demo company, works offline and can be backed up and restored; the [user guide](docs/user-guide.md) and the [operations guide](docs/operations-guide.md) are written, and the docs were checked against the code; the thesis material is next.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
+💬 **All steps (0–11) are complete: the full ticket system (lifecycle, conversation with files and internal notes, live and email notifications, dashboards and reports, SLA deadlines, team queues, knowledge base, satisfaction ratings, two-factor login), hardened with end-to-end tests, security, accessibility and performance reviews. The laptop demo starts with one command, loads its demo company, works offline and can be backed up and restored; the [user guide](docs/user-guide.md) and the [operations guide](docs/operations-guide.md) are written and the docs were checked against the code.** See the [roadmap](docs/roadmap.md) for the step-by-step plan and current progress.
 
 ## Documentation
 
