@@ -91,7 +91,7 @@ sequenceDiagram
 ```
 
 - **No tokens before the code.** After the password the browser only gets the challenge cookie, which is good for nothing but the code step, for 5 minutes, and is deleted once used.
-- **Guessing is capped:** 5 codes per challenge, after which the password must be entered again; the existing login rate limits apply to both steps.
+- **Guessing is capped:** 5 codes per challenge, after which the password must be entered again; failed codes are also rate-limited per IP address, with a counter of their own, so they don't use up the password step's attempts.
 - **Sessions are unchanged.** The refresh tokens of ADR-006 keep working; the code is asked for at each new login, not on every refresh.
 - A recovery code works in place of the 6-digit code, once.
 
@@ -116,7 +116,7 @@ Audit-log entries: two-factor turned on, turned off, reset by an admin, a recove
 
 ### The QR code
 
-Turning the `otpauth://` link into a QR picture is the one part Node and the browser don't do. The proposal is a **small QR library in the frontend**, checked against ADR-002 before it is added (no dependencies of its own, widely used, maintained; listed with its reason in `docs/architecture.md` §3). The secret is always shown as text too, so setup also works by typing it in. If no library passes the checks, the page shows only the text.
+Turning the `otpauth://` link into a QR picture is the one part Node and the browser don't do. The proposal is a **small QR library in the frontend**, checked against ADR-002 before it is added (no dependencies of its own, widely used, maintained; listed with its reason in `docs/architecture.md` §3). The secret is always shown as text too, so setup also works by typing it in. If no library passes the checks, the page shows only the text. *Outcome: `qrcode-generator` 2.0.4 passed the checks and is used; `QrCode.tsx` draws its module grid as one SVG path.*
 
 ### Demo and tests
 
@@ -163,6 +163,6 @@ These are proposed above; changing any of them changes this ADR before it is acc
 1. **Who:** required for Support and Admin, optional for requesters (proposed), or another split.
 2. **QR code:** a small frontend QR library after the ADR-002 checks (proposed), or only the setup key as text.
 3. **Admin reset:** admins may reset another person's two-factor login, audit-logged, never their own (proposed).
-4. **Demo accounts:** the seed switches it on for the demo staff accounts with a fixed, documented secret (proposed), or the demo accounts stay without it.
+4. **Demo accounts:** the seed switches it on for the demo staff accounts with a fixed, documented secret (proposed), or the demo accounts stay without it. *Since Step 11 the demo company's staff accounts (`demo-seed.ts`) use the same key.*
 
 The author's answers (2026-11-17): all four as proposed above. The author accepted this ADR on 2026-11-20.

@@ -33,13 +33,14 @@
 | Need | Built-in used instead of a library |
 |---|---|
 | HTTP requests in the browser | `fetch` |
-| Reading `.env` files | Node.js `--env-file` |
-| Password hashing, random tokens | `node:crypto` |
+| Reading `.env` files | Node.js `--env-file-if-exists` |
+| Password hashing, random tokens, two-factor codes (TOTP), encrypting the two-factor secrets | `node:crypto` |
 | Live updates | Server-Sent Events: a plain Express response on the server, read with `fetch` in the browser ([ADR-009](009-live-updates.md); first planned with `EventSource`, which can't send the login token) |
 | Modals | HTML `<dialog>` element |
 | Date formatting | `Intl.DateTimeFormat` / `Intl.RelativeTimeFormat` |
 | Global client state | React context |
-| Forms | Plain React state and form elements, validated with the shared Zod schemas |
+| Forms | Plain `<form>` elements sent to React Router actions, validated with the shared Zod schemas |
+| Charts on the dashboards and reports | Own components (bars in HTML and CSS, a line chart in SVG), each with its numbers printed or as a table |
 
 Development-only tools (TypeScript, Vite, ESLint, Prettier, Vitest, Playwright, type packages) must also be large and well maintained, but are less restricted because they aren't part of the running app.
 
