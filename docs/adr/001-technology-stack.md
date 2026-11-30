@@ -43,7 +43,7 @@ Exact versions are pinned in `package.json` and `package-lock.json` in Step 2; t
   This only works for TypeScript syntax that can simply be erased. So the project uses `erasableSyntaxOnly: true`: no `enum` (use `as const` objects or Zod enums), no `namespace`, no constructor parameter properties. Relative imports include the `.ts` extension.
 - **Frontend:** Vite compiles TypeScript for the browser.
 - **Type checking:** `tsc --noEmit` in each workspace, locally and in CI.
-- **Step 2 spike:** confirm that Prisma 7's generated client runs under type stripping. If it doesn't, use `tsx` only for the backend (dev + container) and record that in a new ADR.
+- **Step 2 spike:** confirm that Prisma 7's generated client runs under type stripping. If it doesn't, use `tsx` only for the backend (dev + container) and record that in a new ADR. *Outcome (Step 2): it runs. The backend starts with plain `node src/server.ts`, in development and in the Docker image, so no `tsx` was needed.*
 
 ### Why TypeScript 5.9 and not 7.0
 

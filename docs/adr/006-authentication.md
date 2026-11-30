@@ -37,9 +37,9 @@ Two tokens with different jobs:
 ### Access token (JWT)
 
 - Created and checked with **`jose`**: `new SignJWT(...)` to sign, `jwtVerify(...)` to verify. `jose` has no dependencies of its own and is actively maintained.
-- Claims: `sub` (user ID), `role`, `mustChangePassword`, `iss: "stubbi"`, `aud: "stubbi-web"`, `iat`, `exp`.
+- Claims: `sub` (user ID), `role`, `mustChangePassword`, `iss: "stubbi"`, `aud: "stubbi-web"`, `iat`, `exp`. Since [ADR-010](010-two-factor-login.md) also `mustSetUpTwoFactor`.
 - Signed with **HS256** using `JWT_SECRET`, a random value of at least 32 bytes kept in `backend/.env` and validated at startup. Only the backend creates and checks tokens, so one shared secret is enough.
-- `requireAuth` verifies the signature, expiry, issuer, audience and algorithm (`algorithms: ['HS256']`, so a token claiming another algorithm is rejected), then sets `req.user` from the claims **without a database lookup**.
+- `requireAuth` verifies the signature, expiry, issuer, audience and algorithm (`algorithms: ['HS256']`, so a token claiming another algorithm is rejected), then sets `req.auth` from the claims **without a database lookup**.
 
 ### Refresh token and rotation
 
@@ -73,8 +73,8 @@ sequenceDiagram
 - **Reuse detection:** if a token that was already used is presented again, someone may have stolen it, so every token in that family is revoked and the user must log in again.
 - **Race tolerance:** if a used token comes back within **10 seconds** of its first use, it's treated as a race, not theft (e.g. two tabs refreshing at once), and gets a new token instead of revoking the family.
 - **Logout** revokes the family and clears the cookie.
-- **Password change, deactivation and role change** revoke all of the user's families (except the current one on a password change).
-- **Cleanup:** expired and revoked rows are deleted by an hourly timer.
+- **Password change, deactivation and role change** revoke all of the user's families. A password change revokes the caller's own login too and hands the caller a brand-new refresh token, so nothing issued before the change survives it.
+- **Cleanup:** expired rows are deleted by an hourly timer (a revoked row stays until it has expired too).
 
 ### Endpoints
 
@@ -106,7 +106,7 @@ sequenceDiagram
 - ✅ Most requests are checked without a database lookup (stateless verification).
 - ✅ The refresh token is never readable by JavaScript, and a stolen refresh token is detected on its next use.
 - ✅ API requests are not exposed to CSRF, because the token travels in a header.
-- ❌ **Revocation is not instant.** After deactivation, a role change or a password change, an access token that was already issued keeps working **for up to 10 minutes**. ADR-007 says deactivation "ends all their sessions": with this design the refresh tokens end immediately, and access follows within 10 minutes. Closing that gap would need a database check on every request, which removes the stateless benefit.
+- ❌ **Revocation is not instant.** After deactivation, a role change or a password change, an access token that was already issued keeps working **for up to 10 minutes**. ADR-007 says deactivation "ends all their logins": with this design the refresh tokens end immediately, and access follows within 10 minutes. Closing that gap would need a database check on every request, which removes the stateless benefit.
 - ❌ **The access token lives in JavaScript memory.** A successful XSS attack could read it and use it until it expires (up to 10 minutes). With the session design XSS could still act as the user, but couldn't take the credential away.
 - ❌ **More code and more edge cases:** a refresh endpoint, rotation and reuse detection, the refresh-and-retry logic with single-flight in the frontend, a silent refresh on page load, the race window for multiple tabs, and managing `JWT_SECRET`.
 - ❌ **Live updates (Step 7) get harder.** The browser's `EventSource` can't send an `Authorization` header, and putting the token in the URL would leak it into logs. The preferred solution is a short-lived, single-use *stream ticket*: `POST /api/notifications/stream-ticket` with the Bearer token returns a random ticket valid for 30 seconds, and the stream URL carries that ticket. The final choice is made in Step 7. **Decided in [ADR-009](009-live-updates.md) (2026-11-12):** no stream ticket; the browser reads the stream with `fetch`, which sends the `Authorization` header like every other request.

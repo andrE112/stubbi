@@ -14,15 +14,17 @@
 
 **Roles.** Each user has exactly one role stored on their account: `REQUESTER`, `SUPPORT` or `ADMIN`. Admin includes every Support capability.
 
-**Accounts.** Only admins create accounts, with a temporary password and `mustChangePassword = true`. Until the user sets a new password, the API allows only *change password*, *me* and *logout*. Accounts are deactivated, never deleted, which also ends all their sessions.
+**Accounts.** Only admins create accounts, with a temporary password and `mustChangePassword = true`. Until the user sets a new password, the API allows only *change password*, *me* and *logout*. Support and Admin must then set up two-factor login before anything else ([ADR-010](010-two-factor-login.md)). Accounts are deactivated, never deleted, which also ends all their logins (their refresh tokens are revoked; [ADR-006](006-authentication.md)).
 
 **Authorization happens in the API, in two layers:**
 
 ```mermaid
 flowchart LR
-    req["Request"] --> authn["requireAuth<br/>valid session?"]
+    req["Request"] --> authn["requireAuth<br/>valid access token?"]
     authn -->|no| e401["401 Unauthorized"]
-    authn -->|yes| role["requireRole<br/>role allowed for endpoint?"]
+    authn -->|yes| ready["requirePasswordChanged<br/>new password chosen,<br/>two-factor set up if required?"]
+    ready -->|no| e403a["403 PASSWORD_CHANGE_REQUIRED<br/>or TWO_FACTOR_SETUP_REQUIRED"]
+    ready -->|yes| role["requireRole<br/>role allowed for endpoint?"]
     role -->|no| e403["403 Forbidden"]
     role -->|yes| service["Service rule<br/>may this user act on this record?"]
     service -->|"cannot see record"| e404["404 Not Found"]
@@ -30,7 +32,7 @@ flowchart LR
     service -->|yes| ok["Perform action"]
 ```
 
-1. **Route middleware** `requireAuth` and `requireRole(...roles)` protect each endpoint by role.
+1. **Route middleware** protects each endpoint: `requireAuth` (a valid access token), `requirePasswordChanged` (on every route except the few that let someone finish the first login) and, where only some roles may call it, `requireRole(...roles)`.
 2. **Service rules** check the specific record: a requester can only see their own tickets, only Support/Admin may write internal notes, status changes must follow the lifecycle. These rules live in one place per module (e.g. `tickets.policy.ts`) and are covered by table-driven tests that mirror the [permissions matrix](../vision-and-features.md#8-permissions-matrix).
 
 **Hiding existence.** If a user may not see a record, the API answers `404 Not Found`, so users can't probe which ticket numbers exist.
@@ -42,7 +44,7 @@ flowchart LR
 - ✅ Simple model that's easy to explain and test: one role per user, rules in known places.
 - ✅ Bypassing the UI gains nothing, because every rule is enforced on the server.
 - ❌ Admins do all onboarding and password resets manually. Acceptable for one organisation.
-- ❌ Finer permissions (e.g. per-category support staff) would need a new ADR.
+- ❌ Finer permissions (e.g. per-category support staff) would need a new ADR. Groups and team queues (F-21, F-24) only organise the work: every Support user still sees every ticket.
 
 ## Alternatives considered
 

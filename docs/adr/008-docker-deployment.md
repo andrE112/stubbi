@@ -39,15 +39,17 @@ flowchart LR
 
 - **Development:** PostgreSQL runs in Docker; frontend and backend run directly with Node.js for fast reloads. The Vite dev server proxies `/api` to the backend, so the browser sees one origin, like in the demo.
 - **Demo / production-like:** `docker compose -f compose.prod.yaml up` builds and starts everything. The backend applies database migrations on startup. Data lives in named volumes (`pgdata`, `uploads`).
-- **Offline-ready:** images are built and pulled in advance; the app loads no external fonts, scripts or images.
+- **Offline-ready:** images are built and pulled in advance; the app loads no external fonts, scripts or images. `docker/offline-check.yaml` proves it by starting the database, backend and Mailpit on a network without a way out.
+- **This computer only:** the demo uses the example secrets written in `compose.prod.yaml`, so its ports are published on `127.0.0.1` (app on 8080, Mailpit on 8026), not to the network.
+- **Backup and restore:** `npm run demo:backup` and `npm run demo:restore` (`scripts/`, plain Node.js around `docker compose`) save and bring back the database and the uploaded files (Step 11; [operations guide](../operations-guide.md)).
 - **Multi-stage Dockerfiles** for `frontend` and `backend` keep images small (build tools are not shipped).
-- A seed script creates demo users and realistic tickets for the defence (Step 10).
+- A seed script creates demo users and realistic tickets for the defence (Step 11: `db:seed:demo`, which the backend container runs on every start with `--if-empty`, so only an empty database gets it).
 
 ## Consequences
 
 - ✅ The demo runs with a single command, the same way on any machine with Docker.
 - ✅ Fast development loop without container file-sync issues on Windows.
-- ✅ Same-origin setup (proxy) in both modes, so cookie authentication behaves identically.
+- ✅ Same-origin setup (proxy) in both modes, so the refresh cookie and the `Origin` check behave identically.
 - ❌ Node.js must also be installed on the laptop for development.
 - ❌ No public URL; examiners see the app on the author's screen. A cloud deployment would need a new ADR.
 

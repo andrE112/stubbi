@@ -38,7 +38,7 @@ flowchart TB
 | 8 | Dashboards & reporting | Role dashboards, KPIs, charts, export | ✅ |
 | 9 | SLA & advanced features | Simple SLA plus extras chosen with the author | ✅ |
 | 10 | Quality & hardening | E2E suite, security and accessibility review, performance, demo data | ✅ |
-| 11 | Demo setup & thesis deliverables | One-command laptop demo, guides, final docs, defence material | 🟨 (4 of 6 items) |
+| 11 | Demo setup & thesis deliverables | One-command laptop demo, guides, final docs, defence material | 🟨 (5 of 6 items) |
 
 **MVP = Steps 0–6.** After Step 6 the system meets the thesis abstract: tickets can be created, assigned, tracked and resolved with role-based access.
 
@@ -340,7 +340,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [x] Offline check: the demo works with the network disabled (2026-11-23: `docker/offline-check.yaml` starts it without a way to the internet; it starts from empty volumes, loads the demo data, and the browser loads nothing from other sites)
 - [x] Backup and restore scripts for the database and uploads (2026-11-23: `npm run demo:backup` and `npm run demo:restore -- <folder>`, plain Node.js around `docker compose`)
 - [x] `docs/user-guide.md` (per role) and `docs/operations-guide.md` (install, start, reset demo data, back up) (2026-11-27)
-- [ ] Final pass over architecture docs, ADRs and diagrams so they match the code
+- [x] Final pass over architecture docs, ADRs and diagrams so they match the code (2026-11-30: 32 mismatches fixed in architecture.md, api-conventions.md, vision-and-features.md, five ADRs and the README)
 - [ ] Thesis support: map docs to thesis chapters, screenshots, demo script, defence slides (`pptx` skill), thesis document (`docx` skill) if needed
 
 **Done when:** a fresh laptop with Docker runs the demo script without issues, and the docs describe the system as built.

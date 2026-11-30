@@ -31,9 +31,9 @@ Each ADR is one decision per file, named `NNN-short-title.md`.
 |---|---|---|
 | [001](001-technology-stack.md) | Technology stack | Accepted |
 | [002](002-minimal-dependencies.md) | Minimal-dependency policy and own UI components | Accepted |
-| [003](003-monorepo-structure.md) | Monorepo with npm workspaces: `frontend`, `backend`, `shared` | Accepted |
-| [004](004-modular-monolith.md) | Modular monolith with a simple layered backend | Accepted |
-| [005](005-prisma-postgresql.md) | Prisma ORM with PostgreSQL | Accepted |
+| [003](003-monorepo-structure.md) | Monorepo with npm workspaces: `frontend`, `backend`, `shared` | Accepted (revised 2026-11-30) |
+| [004](004-modular-monolith.md) | Modular monolith with a simple layered backend | Accepted (revised 2026-11-30) |
+| [005](005-prisma-postgresql.md) | Prisma ORM with PostgreSQL | Accepted (revised 2026-11-30) |
 | [006](006-authentication.md) | Authentication: JWT access tokens with rotating refresh tokens (replaced the earlier session design) | Accepted |
 | [007](007-roles-and-authorization.md) | Three roles, admin-created accounts, authorization in the API | Accepted |
 | [008](008-docker-deployment.md) | Docker Compose for development and the laptop demo | Accepted |
