@@ -1,8 +1,8 @@
 # ADR-004: Modular monolith with a simple layered backend
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Proposed on:** 2026-11-30
-- **Decided on:** —
+- **Decided on:** 2026-11-30
 
 **History**
 
@@ -11,6 +11,7 @@
 | 2026-09-15 | First proposed |
 | 2026-09-18 | That version was accepted |
 | 2026-11-30 | The author reopened this ADR so it describes the code as built: a module may have more kinds of files than routes, service and tests (pure rule files, helpers, live-stream and event files), and the rule for how modules use each other now says what the code does: they read shared tables directly and import each other's service functions and pure rule files. The earlier rule is kept below under *Alternatives considered* and in git history |
+| 2026-11-30 | The author accepted the revised version |
 
 ## Context
 

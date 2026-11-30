@@ -1,8 +1,8 @@
 # ADR-003: Monorepo with npm workspaces: `frontend`, `backend`, `shared`
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Proposed on:** 2026-11-30
-- **Decided on:** —
+- **Decided on:** 2026-11-30
 
 **History**
 
@@ -11,6 +11,7 @@
 | 2026-09-15 | First proposed |
 | 2026-09-18 | That version was accepted |
 | 2026-11-30 | The author reopened this ADR so it describes the code as built: `shared/` also holds small pure functions that both sides need, not only schemas, constants and types. The earlier rule is kept below under *Alternatives considered* and in git history |
+| 2026-11-30 | The author accepted the revised version |
 
 ## Context
 

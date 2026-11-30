@@ -1,8 +1,8 @@
 # ADR-005: Prisma ORM with PostgreSQL
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Proposed on:** 2026-11-30
-- **Decided on:** —
+- **Decided on:** 2026-11-30
 
 **History**
 
@@ -11,6 +11,7 @@
 | 2026-09-15 | First proposed |
 | 2026-09-18 | That version was accepted |
 | 2026-11-30 | The author reopened this ADR so it describes the code as built: the timestamp rule names what the models actually have, and the use of hand-written SQL is recorded as it turned out (full-text search, not reports). The earlier rule is kept below under *Alternatives considered* and in git history |
+| 2026-11-30 | The author accepted the revised version |
 
 ## Context
 
