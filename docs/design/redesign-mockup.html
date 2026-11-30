@@ -1,0 +1,3150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Approved design mockup for ADR-011 (2026-11-30). Open this file in a browser. It loads Inter from Google Fonts for the preview only; the app itself bundles the font. -->
+    <title>Stubbi Redesign Mockup</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    />
+    <style>
+      /* Layout: app shell = fixed left sidebar + sticky top bar + centred content column.
+   Tokens mirror how Stubbi's _tokens.scss works: named colours that dark mode redefines. */
+      :root {
+        color-scheme: light;
+        --font-system: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        --font-inter:
+          'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        --font: var(--font-system);
+        --mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+        /* Accent sets (light + dark step for each), chosen in the mockup bar. Indigo by default. */
+        --acc-l: #4f46e5;
+        --acc-l-h: #4338ca;
+        --acc-l-soft: #eef0ff;
+        --acc-l-text: #4338ca;
+        --acc-l-on: #ffffff;
+        --acc-d: #8b8cf8;
+        --acc-d-h: #a5a6fb;
+        --acc-d-soft: #25274d;
+        --acc-d-text: #b0b2ff;
+        --acc-d-on: #0e0f24;
+
+        /* Neutrals: cool slate, a little blue in every grey. */
+        --bg: #f4f5f8;
+        --surface: #ffffff;
+        --surface-2: #f1f3f7;
+        --surface-3: #e6e9ef;
+        --border: #e2e5eb;
+        --border-strong: #868e9c;
+        --text: #151922;
+        --text-subtle: #394050;
+        --muted: #5d6575;
+        --overlay: rgb(15 18 26 / 45%);
+        --shadow-1: 0 1px 2px rgb(16 24 40 / 6%), 0 1px 3px rgb(16 24 40 / 6%);
+        --shadow-2: 0 4px 8px -2px rgb(16 24 40 / 8%), 0 12px 24px -6px rgb(16 24 40 / 10%);
+        --ring: 0 0 0 3px var(--accent-soft);
+
+        --accent: var(--acc-l);
+        --accent-hover: var(--acc-l-h);
+        --accent-soft: var(--acc-l-soft);
+        --accent-text: var(--acc-l-text);
+        --on-accent: var(--acc-l-on);
+
+        /* Status: one fixed colour per status. */
+        --st-new: #1d4ed8;
+        --st-new-bg: #e7eefe;
+        --st-prog: #6d28d9;
+        --st-prog-bg: #f0e9fe;
+        --st-wait: #8a4b00;
+        --st-wait-bg: #fdf0d6;
+        --st-res: #15703a;
+        --st-res-bg: #e2f4e8;
+        --st-closed: #4a5160;
+        --st-closed-bg: #eceef2;
+        --danger: #b42318;
+        --danger-bg: #fde8e6;
+        --high: #a14a00;
+        --high-bg: #fff0e0;
+        --note: #8a4b00;
+        --note-bg: #fffaeb;
+        --note-border: #f2d38a;
+
+        /* Avatar colours (soft background + text). */
+        --av1: #dbe7ff;
+        --av1-t: #1e3a8a;
+        --av2: #e9defc;
+        --av2-t: #4c1d95;
+        --av3: #d9f2e4;
+        --av3-t: #14532d;
+        --av4: #fde6d2;
+        --av4-t: #7c2d12;
+        --av5: #fbdbe5;
+        --av5-t: #831843;
+
+        --r-sm: 6px;
+        --r-md: 10px;
+        --r-lg: 14px;
+        --r-full: 999px;
+      }
+      :root[data-accent='teal'] {
+        --acc-l: #0f766e;
+        --acc-l-h: #115e59;
+        --acc-l-soft: #e0f3f0;
+        --acc-l-text: #0f6b64;
+        --acc-l-on: #ffffff;
+        --acc-d: #2dd4bf;
+        --acc-d-h: #5eead4;
+        --acc-d-soft: #0d3330;
+        --acc-d-text: #5eead4;
+        --acc-d-on: #032421;
+      }
+      :root[data-accent='blue'] {
+        --acc-l: #2456c7;
+        --acc-l-h: #1d46a3;
+        --acc-l-soft: #e8effd;
+        --acc-l-text: #1f4fb8;
+        --acc-l-on: #ffffff;
+        --acc-d: #6ea8fe;
+        --acc-d-h: #9ec5fe;
+        --acc-d-soft: #172a4d;
+        --acc-d-text: #93bcff;
+        --acc-d-on: #0b1530;
+      }
+      :root[data-font='inter'] {
+        --font: var(--font-inter);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          color-scheme: dark;
+          --bg: #0e1015;
+          --surface: #161920;
+          --surface-2: #1d2029;
+          --surface-3: #262a35;
+          --border: #2a2e39;
+          --border-strong: #707888;
+          --text: #e8ebf1;
+          --text-subtle: #c7ccd6;
+          --muted: #9aa2b1;
+          --overlay: rgb(0 0 0 / 60%);
+          --shadow-1: 0 1px 2px rgb(0 0 0 / 40%);
+          --shadow-2: 0 8px 24px rgb(0 0 0 / 45%);
+          --accent: var(--acc-d);
+          --accent-hover: var(--acc-d-h);
+          --accent-soft: var(--acc-d-soft);
+          --accent-text: var(--acc-d-text);
+          --on-accent: var(--acc-d-on);
+          --st-new: #8db4ff;
+          --st-new-bg: #1a2a4d;
+          --st-prog: #c4a5ff;
+          --st-prog-bg: #2e2150;
+          --st-wait: #f0c063;
+          --st-wait-bg: #3a2c10;
+          --st-res: #79d99a;
+          --st-res-bg: #16341f;
+          --st-closed: #c0c6d1;
+          --st-closed-bg: #2a2e37;
+          --danger: #ff9b8f;
+          --danger-bg: #46201c;
+          --high: #ffb366;
+          --high-bg: #3d2611;
+          --note: #f0c063;
+          --note-bg: #2a2210;
+          --note-border: #5c4614;
+          --av1: #1f2f57;
+          --av1-t: #bcd0ff;
+          --av2: #33255a;
+          --av2-t: #d9c7ff;
+          --av3: #173a27;
+          --av3-t: #a9e8c2;
+          --av4: #45291a;
+          --av4-t: #ffcfa8;
+          --av5: #46202f;
+          --av5-t: #ffbfd3;
+        }
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+        --bg: #0e1015;
+        --surface: #161920;
+        --surface-2: #1d2029;
+        --surface-3: #262a35;
+        --border: #2a2e39;
+        --border-strong: #707888;
+        --text: #e8ebf1;
+        --text-subtle: #c7ccd6;
+        --muted: #9aa2b1;
+        --overlay: rgb(0 0 0 / 60%);
+        --shadow-1: 0 1px 2px rgb(0 0 0 / 40%);
+        --shadow-2: 0 8px 24px rgb(0 0 0 / 45%);
+        --accent: var(--acc-d);
+        --accent-hover: var(--acc-d-h);
+        --accent-soft: var(--acc-d-soft);
+        --accent-text: var(--acc-d-text);
+        --on-accent: var(--acc-d-on);
+        --st-new: #8db4ff;
+        --st-new-bg: #1a2a4d;
+        --st-prog: #c4a5ff;
+        --st-prog-bg: #2e2150;
+        --st-wait: #f0c063;
+        --st-wait-bg: #3a2c10;
+        --st-res: #79d99a;
+        --st-res-bg: #16341f;
+        --st-closed: #c0c6d1;
+        --st-closed-bg: #2a2e37;
+        --danger: #ff9b8f;
+        --danger-bg: #46201c;
+        --high: #ffb366;
+        --high-bg: #3d2611;
+        --note: #f0c063;
+        --note-bg: #2a2210;
+        --note-border: #5c4614;
+        --av1: #1f2f57;
+        --av1-t: #bcd0ff;
+        --av2: #33255a;
+        --av2-t: #d9c7ff;
+        --av3: #173a27;
+        --av3-t: #a9e8c2;
+        --av4: #45291a;
+        --av4-t: #ffcfa8;
+        --av5: #46202f;
+        --av5-t: #ffbfd3;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font);
+        font-size: 14px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: var(--accent-text);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .icon {
+        width: 18px;
+        height: 18px;
+        flex: none;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .icon.sm {
+        width: 14px;
+        height: 14px;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        text-wrap: balance;
+      }
+
+      /* ---------- Mockup control bar (not part of the app) ---------- */
+      .mock {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 20px;
+        padding-block: 8px;
+        padding-left: max(16px, env(safe-area-inset-left, 0px));
+        padding-right: max(16px, env(safe-area-inset-right, 0px));
+        background: var(--surface-3);
+        border-bottom: 1px dashed var(--border-strong);
+        font-size: 12.5px;
+      }
+      .mock strong {
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .mock-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .mock-group > span {
+        color: var(--muted);
+      }
+      .seg {
+        display: inline-flex;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--r-full);
+        padding: 2px;
+      }
+      .seg button {
+        border: 0;
+        background: none;
+        padding: 3px 10px;
+        border-radius: var(--r-full);
+        cursor: pointer;
+        color: var(--text-subtle);
+      }
+      .seg button[aria-pressed='true'] {
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+      .swatch {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        border: 2px solid var(--surface);
+        box-shadow: 0 0 0 1px var(--border-strong);
+        cursor: pointer;
+        padding: 0;
+      }
+      .swatch[aria-pressed='true'] {
+        box-shadow: 0 0 0 2px var(--text);
+      }
+
+      /* ---------- App shell ---------- */
+      .app {
+        display: grid;
+        grid-template-columns: 248px minmax(0, 1fr);
+        min-height: calc(100vh - 42px);
+      }
+      .sidebar {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 16px 12px;
+        background: var(--surface);
+        border-right: 1px solid var(--border);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 10px 14px;
+        font-weight: 700;
+        font-size: 18px;
+        letter-spacing: -0.01em;
+        color: var(--text);
+      }
+      .brand-mark {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        display: grid;
+        place-items: center;
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+      .brand-mark .icon {
+        width: 20px;
+        height: 20px;
+      }
+      .btn-new {
+        margin: 0 4px 14px;
+        justify-content: center;
+      }
+      .nav-label {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--muted);
+        padding: 10px 10px 4px;
+      }
+      .nav a {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: var(--r-sm);
+        color: var(--text-subtle);
+        font-weight: 500;
+      }
+      .nav a:hover {
+        background: var(--surface-2);
+        text-decoration: none;
+        color: var(--text);
+      }
+      .nav a[aria-current='page'] {
+        background: var(--accent-soft);
+        color: var(--accent-text);
+      }
+      .nav a .count {
+        margin-left: auto;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .side-foot {
+        margin-top: auto;
+        padding: 12px 6px 0;
+        border-top: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--st-res);
+        flex: none;
+      }
+
+      .main {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        height: 60px;
+        padding-inline: 28px;
+        background: color-mix(in srgb, var(--bg) 85%, transparent);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--border);
+      }
+      .crumbs {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 13px;
+        min-width: 0;
+      }
+      .crumbs b {
+        color: var(--text);
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .top-actions {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .icon-btn {
+        position: relative;
+        width: 38px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+        border-radius: var(--r-md);
+        border: 1px solid transparent;
+        background: none;
+        color: var(--text-subtle);
+        cursor: pointer;
+      }
+      .icon-btn:hover {
+        background: var(--surface-2);
+        color: var(--text);
+      }
+      .badge-count {
+        position: absolute;
+        top: 3px;
+        right: 2px;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        border-radius: var(--r-full);
+        background: var(--danger);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 600;
+        display: grid;
+        place-items: center;
+        border: 2px solid var(--bg);
+      }
+      .menu-wrap {
+        position: relative;
+      }
+      .user-btn {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 4px 8px 4px 4px;
+        border-radius: var(--r-full);
+        border: 1px solid var(--border);
+        background: var(--surface);
+        cursor: pointer;
+      }
+      .user-btn:hover {
+        border-color: var(--border-strong);
+      }
+      .user-meta {
+        text-align: left;
+        line-height: 1.2;
+      }
+      .user-meta small {
+        display: block;
+        color: var(--muted);
+        font-size: 11.5px;
+      }
+      .menu {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 8px);
+        width: 240px;
+        padding: 6px;
+        z-index: 20;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+        box-shadow: var(--shadow-2);
+      }
+      .menu a,
+      .menu button.item {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: var(--r-sm);
+        color: var(--text-subtle);
+        background: none;
+        border: 0;
+        cursor: pointer;
+        text-align: left;
+      }
+      .menu a:hover,
+      .menu button.item:hover {
+        background: var(--surface-2);
+        text-decoration: none;
+        color: var(--text);
+      }
+      .menu hr {
+        border: 0;
+        border-top: 1px solid var(--border);
+        margin: 6px 0;
+      }
+      .menu .theme-row {
+        padding: 6px 10px 8px;
+        font-size: 12px;
+        color: var(--muted);
+        display: grid;
+        gap: 6px;
+      }
+      .menu .seg {
+        width: 100%;
+      }
+      .menu .seg button {
+        flex: 1;
+      }
+      .menu-btn {
+        display: none;
+      }
+
+      .content {
+        width: 100%;
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 28px 28px 48px;
+        display: grid;
+        gap: 20px;
+        align-content: start;
+      }
+
+      /* ---------- Shared pieces ---------- */
+      .page-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 12px 16px;
+      }
+      .page-head h1 {
+        font-size: 24px;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+      }
+      .page-head p {
+        margin: 2px 0 0;
+        color: var(--muted);
+      }
+      .page-head .actions {
+        margin-left: auto;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 36px;
+        padding: 0 14px;
+        border-radius: var(--r-md);
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        box-shadow: var(--shadow-1);
+      }
+      .btn:hover {
+        border-color: var(--border-strong);
+        text-decoration: none;
+      }
+      .btn.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--on-accent);
+      }
+      .btn.primary:hover {
+        background: var(--accent-hover);
+        border-color: var(--accent-hover);
+      }
+      .btn.ghost {
+        background: none;
+        border-color: transparent;
+        box-shadow: none;
+        color: var(--text-subtle);
+      }
+      .btn.ghost:hover {
+        background: var(--surface-2);
+      }
+      .btn.sm {
+        height: 30px;
+        padding: 0 10px;
+        font-size: 13px;
+      }
+      .btn[disabled] {
+        opacity: 1;
+        background: var(--surface-2);
+        border-color: var(--border);
+        color: var(--muted);
+        box-shadow: none;
+        cursor: not-allowed;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--r-lg);
+        box-shadow: var(--shadow-1);
+      }
+      .card-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--border);
+      }
+      .card-head h2 {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .card-head .n {
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .card-head a {
+        margin-left: auto;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .card-body {
+        padding: 16px 18px;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 22px;
+        padding: 0 9px;
+        border-radius: var(--r-full);
+        font-size: 12px;
+        font-weight: 550;
+        white-space: nowrap;
+      }
+      .pill::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .s-new {
+        color: var(--st-new);
+        background: var(--st-new-bg);
+      }
+      .s-prog {
+        color: var(--st-prog);
+        background: var(--st-prog-bg);
+      }
+      .s-wait {
+        color: var(--st-wait);
+        background: var(--st-wait-bg);
+      }
+      .s-res {
+        color: var(--st-res);
+        background: var(--st-res-bg);
+      }
+      .s-closed {
+        color: var(--st-closed);
+        background: var(--st-closed-bg);
+      }
+      .s-over {
+        color: var(--danger);
+        background: var(--danger-bg);
+      }
+      .prio {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 12.5px;
+        font-weight: 550;
+        white-space: nowrap;
+      }
+      .p-urgent {
+        color: var(--danger);
+      }
+      .p-high {
+        color: var(--high);
+      }
+      .p-medium {
+        color: var(--text-subtle);
+      }
+      .p-low {
+        color: var(--muted);
+      }
+
+      .av {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: inline-grid;
+        place-items: center;
+        font-size: 11px;
+        font-weight: 650;
+        flex: none;
+        letter-spacing: 0.02em;
+      }
+      .av.lg {
+        width: 34px;
+        height: 34px;
+        font-size: 12.5px;
+      }
+      .av.xs {
+        width: 22px;
+        height: 22px;
+        font-size: 9.5px;
+      }
+      .a1 {
+        background: var(--av1);
+        color: var(--av1-t);
+      }
+      .a2 {
+        background: var(--av2);
+        color: var(--av2-t);
+      }
+      .a3 {
+        background: var(--av3);
+        color: var(--av3-t);
+      }
+      .a4 {
+        background: var(--av4);
+        color: var(--av4-t);
+      }
+      .a5 {
+        background: var(--av5);
+        color: var(--av5-t);
+      }
+      .stack {
+        display: inline-flex;
+      }
+      .stack .av {
+        box-shadow: 0 0 0 2px var(--surface);
+      }
+      .stack .av + .av {
+        margin-left: -7px;
+      }
+      .group-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 22px;
+        padding: 0 8px;
+        border-radius: var(--r-sm);
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--text-subtle);
+        white-space: nowrap;
+      }
+      .tid {
+        font-family: var(--mono);
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+
+      /* ---------- Dashboard ---------- */
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 14px;
+      }
+      .tile {
+        position: relative;
+        display: grid;
+        gap: 6px;
+        padding: 16px 16px 14px;
+        color: inherit;
+        transition:
+          border-color 0.15s,
+          transform 0.15s,
+          box-shadow 0.15s;
+      }
+      .tile:hover {
+        text-decoration: none;
+        border-color: var(--border-strong);
+        box-shadow: var(--shadow-2);
+        transform: translateY(-1px);
+      }
+      .tile-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .tile-ico {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        background: var(--surface-2);
+        color: var(--text-subtle);
+      }
+      .tile.warn .tile-ico {
+        background: var(--st-wait-bg);
+        color: var(--st-wait);
+      }
+      .tile.crit .tile-ico {
+        background: var(--danger-bg);
+        color: var(--danger);
+      }
+      .tile .label {
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .tile .value {
+        font-size: 30px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        line-height: 1.1;
+      }
+      .tile .hint {
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .flag {
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: var(--r-full);
+      }
+      .tile.warn .flag {
+        background: var(--st-wait-bg);
+        color: var(--st-wait);
+      }
+      .tile.crit .flag {
+        background: var(--danger-bg);
+        color: var(--danger);
+      }
+
+      .queues {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+        align-items: start;
+      }
+      .rows {
+        list-style: none;
+        margin: 0;
+        padding: 4px 8px 8px;
+      }
+      .row {
+        display: grid;
+        gap: 6px;
+        padding: 10px;
+        border-radius: var(--r-md);
+        color: inherit;
+      }
+      .row:hover {
+        background: var(--surface-2);
+        text-decoration: none;
+      }
+      .row-title {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+        font-weight: 550;
+        color: var(--text);
+      }
+      .row-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 10px;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .row-meta .sep {
+        width: 3px;
+        height: 3px;
+        border-radius: 50%;
+        background: var(--border-strong);
+      }
+      .wide {
+        grid-column: span 2;
+      }
+      .health {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+
+      /* ---------- Ticket list ---------- */
+      /* The grey line under the tabs is an inset shadow, so the active tab's line can sit on
+   top of it without anything sticking out of the row (no scroll bar). */
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        box-shadow: inset 0 -1px 0 var(--border);
+      }
+      .tabs button {
+        border: 0;
+        background: none;
+        padding: 10px 12px;
+        color: var(--muted);
+        font-weight: 500;
+        cursor: pointer;
+        box-shadow: inset 0 -2px 0 transparent;
+        white-space: nowrap;
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .tabs button:hover {
+        color: var(--text);
+      }
+      .tabs button[aria-selected='true'] {
+        color: var(--text);
+        box-shadow: inset 0 -2px 0 var(--accent);
+      }
+      .tabs .c {
+        font-size: 11.5px;
+        padding: 1px 7px;
+        border-radius: var(--r-full);
+        background: var(--surface-2);
+        color: var(--muted);
+      }
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .search {
+        position: relative;
+        flex: 1 1 260px;
+        max-width: 360px;
+      }
+      .search .icon {
+        position: absolute;
+        left: 11px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--muted);
+      }
+      .input {
+        width: 100%;
+        height: 36px;
+        padding: 0 12px;
+        border-radius: var(--r-md);
+        border: 1px solid var(--border-strong);
+        background: var(--surface);
+      }
+      .input:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: var(--ring);
+      }
+      .search .input {
+        padding-left: 36px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 36px;
+        padding: 0 12px;
+        border-radius: var(--r-md);
+        border: 1px dashed var(--border-strong);
+        background: var(--surface);
+        color: var(--text-subtle);
+        cursor: pointer;
+        font-weight: 500;
+      }
+      .chip:hover {
+        border-style: solid;
+      }
+      .chip.on {
+        border-style: solid;
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        color: var(--accent-text);
+      }
+      .chip .x {
+        margin-left: 2px;
+      }
+      .filters .spacer {
+        flex: 1;
+      }
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 900px;
+      }
+      th {
+        text-align: left;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+        background: var(--surface-2);
+      }
+      th:first-child {
+        border-top-left-radius: var(--r-lg);
+      }
+      th:last-child {
+        border-top-right-radius: var(--r-lg);
+      }
+      th .sort {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      th.sorted {
+        color: var(--accent-text);
+      }
+      td {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: middle;
+      }
+      tbody tr {
+        cursor: pointer;
+        transition: background 0.12s;
+      }
+      tbody tr:hover {
+        background: var(--surface-2);
+      }
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      .t-title {
+        font-weight: 550;
+        color: var(--text);
+      }
+      .t-sub {
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .cell-person {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        white-space: nowrap;
+      }
+      .cell-stack {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .when {
+        white-space: nowrap;
+        color: var(--text-subtle);
+      }
+      .table-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 16px;
+        border-top: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 13px;
+        flex-wrap: wrap;
+      }
+      .pager {
+        display: flex;
+        gap: 6px;
+      }
+
+      /* ---------- Ticket page ---------- */
+      .back {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--muted);
+      }
+      .t-head {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px 20px;
+        align-items: flex-start;
+      }
+      .t-head h1 {
+        font-size: 24px;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+        line-height: 1.3;
+      }
+      .t-head h1 .tid {
+        font-size: 20px;
+        font-weight: 500;
+        margin-right: 6px;
+      }
+      .t-head .sub {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        margin-top: 8px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .t-head .actions {
+        margin-left: auto;
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .split {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 320px;
+        gap: 20px;
+        align-items: start;
+      }
+      .stack-col {
+        display: grid;
+        gap: 20px;
+        min-width: 0;
+      }
+      .prose {
+        margin: 0;
+        color: var(--text);
+        font-size: 14.5px;
+        line-height: 1.65;
+      }
+      .drop {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 16px;
+        border: 1.5px dashed var(--border-strong);
+        border-radius: var(--r-md);
+        background: var(--surface-2);
+        color: var(--muted);
+      }
+      .drop .ico {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--accent-text);
+        flex: none;
+      }
+      .drop b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .drop a {
+        font-weight: 600;
+      }
+      .section-title {
+        font-size: 15px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .section-title .n {
+        color: var(--muted);
+        font-weight: 500;
+      }
+
+      .timeline {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        position: relative;
+        display: grid;
+        gap: 14px;
+      }
+      .timeline::before {
+        content: '';
+        position: absolute;
+        left: 16px;
+        top: 8px;
+        bottom: 8px;
+        width: 2px;
+        background: var(--border);
+      }
+      .ev {
+        position: relative;
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr);
+        gap: 12px;
+        align-items: start;
+      }
+      .ev .dotmark {
+        width: 34px;
+        display: grid;
+        place-items: center;
+        padding-top: 2px;
+      }
+      .ev .dotmark span {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--surface-2);
+        border: 2px solid var(--bg);
+        display: grid;
+        place-items: center;
+        color: var(--muted);
+      }
+      .ev .dotmark .icon {
+        width: 12px;
+        height: 12px;
+      }
+      .ev .sys {
+        font-size: 13px;
+        color: var(--muted);
+        padding-top: 3px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      .ev .sys b {
+        color: var(--text-subtle);
+        font-weight: 600;
+      }
+      .ev .sys time {
+        margin-left: 2px;
+      }
+      .ev .av {
+        box-shadow: 0 0 0 3px var(--bg);
+        position: relative;
+      }
+      .bubble {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--r-lg);
+        box-shadow: var(--shadow-1);
+        padding: 12px 16px;
+      }
+      .bubble header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 10px;
+        margin-bottom: 4px;
+        font-size: 13px;
+      }
+      .bubble header b {
+        font-weight: 600;
+      }
+      .bubble header time {
+        color: var(--muted);
+      }
+      .bubble p {
+        margin: 0;
+      }
+      .bubble.note {
+        background: var(--note-bg);
+        border-color: var(--note-border);
+      }
+      .note-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--note);
+      }
+      .mention {
+        padding: 1px 5px;
+        border-radius: 5px;
+        background: var(--accent-soft);
+        color: var(--accent-text);
+        font-weight: 550;
+      }
+      .quote {
+        margin: 6px 0 0;
+        padding: 8px 12px;
+        border-left: 3px solid var(--st-wait);
+        background: var(--surface);
+        border-radius: 0 var(--r-sm) var(--r-sm) 0;
+        color: var(--text);
+        font-size: 13.5px;
+      }
+
+      .composer {
+        overflow: hidden;
+      }
+      .comp-tabs {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface-2);
+        flex-wrap: wrap;
+      }
+      .comp-tabs .t {
+        border: 0;
+        background: none;
+        padding: 5px 10px;
+        border-radius: var(--r-sm);
+        color: var(--muted);
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .comp-tabs .t[aria-selected='true'] {
+        background: var(--surface);
+        color: var(--text);
+        box-shadow: var(--shadow-1);
+      }
+      .tools {
+        margin-left: auto;
+        display: flex;
+        gap: 2px;
+        flex-wrap: wrap;
+      }
+      .tools button {
+        width: 30px;
+        height: 30px;
+        border: 0;
+        background: none;
+        border-radius: var(--r-sm);
+        color: var(--muted);
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 13px;
+        display: grid;
+        place-items: center;
+      }
+      .tools button:hover {
+        background: var(--surface);
+        color: var(--text);
+      }
+      .composer textarea {
+        display: block;
+        width: 100%;
+        min-height: 110px;
+        border: 0;
+        padding: 14px 16px;
+        resize: vertical;
+        background: var(--surface);
+      }
+      .composer textarea:focus {
+        outline: none;
+      }
+      .comp-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 16px;
+        padding: 10px 12px 10px 16px;
+        border-top: 1px solid var(--border);
+      }
+      .comp-foot .hint {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .switch {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .switch input {
+        appearance: none;
+        width: 34px;
+        height: 20px;
+        border-radius: var(--r-full);
+        background: var(--surface-3);
+        border: 1px solid var(--border-strong);
+        position: relative;
+        cursor: pointer;
+        margin: 0;
+        transition: background 0.15s;
+      }
+      .switch input::after {
+        content: '';
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--surface);
+        box-shadow: var(--shadow-1);
+        transition: transform 0.15s;
+      }
+      .switch input:checked {
+        background: var(--note);
+        border-color: var(--note);
+      }
+      .switch input:checked::after {
+        transform: translateX(14px);
+      }
+      .comp-foot .end {
+        margin-left: auto;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .side {
+        display: grid;
+        gap: 16px;
+        position: sticky;
+        top: 76px;
+      }
+      .props {
+        display: grid;
+        gap: 0;
+        margin: 0;
+      }
+      .props > div {
+        display: grid;
+        grid-template-columns: 108px minmax(0, 1fr);
+        gap: 10px;
+        padding: 9px 0;
+        border-bottom: 1px solid var(--border);
+        align-items: center;
+      }
+      .props > div:last-child {
+        border-bottom: 0;
+      }
+      .props dt {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .props dd {
+        margin: 0;
+        font-weight: 500;
+        min-width: 0;
+      }
+      .select-like {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        height: 34px;
+        padding: 0 10px;
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+        background: var(--surface);
+        cursor: pointer;
+        color: var(--text);
+      }
+      .select-like:hover {
+        border-color: var(--border-strong);
+      }
+      .people {
+        display: grid;
+        gap: 10px;
+      }
+      .person {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .person .who {
+        min-width: 0;
+        flex: 1;
+      }
+      .person .who small {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .person .rm {
+        border: 0;
+        background: none;
+        color: var(--muted);
+        cursor: pointer;
+        width: 26px;
+        height: 26px;
+        border-radius: var(--r-sm);
+        display: grid;
+        place-items: center;
+      }
+      .person .rm:hover {
+        background: var(--surface-2);
+        color: var(--text);
+      }
+      .grp-ico {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        display: grid;
+        place-items: center;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        color: var(--text-subtle);
+        flex: none;
+      }
+      .assign-row {
+        display: flex;
+        gap: 8px;
+      }
+      .assign-row .select-like {
+        flex: 1;
+      }
+      .sla {
+        display: grid;
+        gap: 14px;
+      }
+      .sla-item {
+        display: grid;
+        gap: 6px;
+      }
+      .sla-line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 13px;
+      }
+      .sla-line span:first-child {
+        color: var(--muted);
+      }
+      .met {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--st-res);
+        font-weight: 600;
+        font-size: 12.5px;
+      }
+      .bar {
+        height: 6px;
+        border-radius: var(--r-full);
+        background: var(--surface-3);
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        width: 52%;
+        border-radius: inherit;
+        background: var(--st-wait);
+      }
+      .sla-sub {
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      /* ---------- Login ---------- */
+      .login {
+        min-height: calc(100vh - 42px);
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      }
+      .login-brand {
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 32px;
+        padding: 40px 48px;
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+      .login-brand .brand {
+        color: inherit;
+        padding: 0;
+      }
+      .login-brand .brand-mark {
+        background: var(--on-accent);
+        color: var(--accent);
+      }
+      .login-brand h2 {
+        font-size: 34px;
+        line-height: 1.15;
+        letter-spacing: -0.025em;
+        font-weight: 700;
+        max-width: 14ch;
+      }
+      .login-brand p {
+        margin: 10px 0 0;
+        opacity: 0.85;
+        max-width: 38ch;
+        font-size: 15px;
+      }
+      .stubs {
+        display: grid;
+        gap: 12px;
+        max-width: 420px;
+      }
+      .stub {
+        --notch: 9px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 4px 12px;
+        align-items: center;
+        padding: 12px 16px;
+        border-radius: 12px;
+        color: var(--text);
+        background: var(--surface);
+        -webkit-mask:
+          radial-gradient(circle var(--notch) at 0 50%, transparent 98%, #000) left / 51% 100%
+            no-repeat,
+          radial-gradient(circle var(--notch) at 100% 50%, transparent 98%, #000) right / 51% 100%
+            no-repeat;
+        mask:
+          radial-gradient(circle var(--notch) at 0 50%, transparent 98%, #000) left / 51% 100%
+            no-repeat,
+          radial-gradient(circle var(--notch) at 100% 50%, transparent 98%, #000) right / 51% 100%
+            no-repeat;
+        box-shadow: var(--shadow-2);
+      }
+      .stub:nth-child(2) {
+        margin-left: 28px;
+        opacity: 0.92;
+      }
+      .stub:nth-child(3) {
+        margin-left: 56px;
+        opacity: 0.8;
+      }
+      .stub .t-title {
+        font-size: 13.5px;
+      }
+      .stub .row-meta {
+        grid-column: 1 / -1;
+      }
+      .login-brand small {
+        opacity: 0.75;
+        font-size: 12.5px;
+      }
+      .login-form {
+        display: grid;
+        place-items: center;
+        padding: 40px 24px;
+        background: var(--bg);
+      }
+      .login-card {
+        width: 100%;
+        max-width: 380px;
+        display: grid;
+        gap: 18px;
+      }
+      .login-card h1 {
+        font-size: 24px;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+      }
+      .login-card .lead {
+        margin: 4px 0 0;
+        color: var(--muted);
+      }
+      .field {
+        display: grid;
+        gap: 6px;
+      }
+      .field label {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .pw {
+        position: relative;
+      }
+      .pw .input {
+        padding-right: 64px;
+      }
+      .pw button {
+        position: absolute;
+        right: 4px;
+        top: 4px;
+        height: 28px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: var(--r-sm);
+        background: var(--surface-2);
+        color: var(--text-subtle);
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .login-card .btn.primary {
+        justify-content: center;
+        height: 40px;
+      }
+      .login-card .foot {
+        font-size: 12.5px;
+        color: var(--muted);
+        text-align: center;
+      }
+
+      /* ---------- Responsive ---------- */
+      @media (max-width: 1100px) {
+        .tiles {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .queues {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .split {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .side {
+          position: static;
+          grid-row: 1;
+          grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        }
+      }
+      @media (max-width: 860px) {
+        .app {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .sidebar {
+          position: fixed;
+          inset: 0 auto 0 0;
+          width: 272px;
+          z-index: 30;
+          transform: translateX(-100%);
+          transition: transform 0.2s;
+          box-shadow: var(--shadow-2);
+          padding-left: max(12px, env(safe-area-inset-left, 0px));
+        }
+        .app.nav-open .sidebar {
+          transform: none;
+        }
+        .scrim {
+          position: fixed;
+          inset: 0;
+          background: var(--overlay);
+          z-index: 25;
+        }
+        .menu-btn {
+          display: grid;
+        }
+        .topbar {
+          padding-left: max(12px, env(safe-area-inset-left, 0px));
+          padding-right: max(12px, env(safe-area-inset-right, 0px));
+        }
+        .user-meta {
+          display: none;
+        }
+        .content {
+          padding: 20px max(16px, env(safe-area-inset-right, 0px)) 40px
+            max(16px, env(safe-area-inset-left, 0px));
+        }
+        .queues {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .wide {
+          grid-column: auto;
+        }
+        .login {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .login-brand {
+          padding: 28px max(20px, env(safe-area-inset-left, 0px));
+        }
+        .stubs {
+          display: none;
+        }
+      }
+      @media (max-width: 560px) {
+        .tiles {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .t-head .actions,
+        .page-head .actions {
+          margin-left: 0;
+        }
+        .props > div {
+          grid-template-columns: 96px minmax(0, 1fr);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-ticket" viewBox="0 0 24 24">
+        <path
+          d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"
+        />
+        <path d="M14 5v2M14 11v2M14 17v2" />
+      </symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+      </symbol>
+      <symbol id="i-inbox" viewBox="0 0 24 24">
+        <path d="M22 12h-6l-2 3h-4l-2-3H2" />
+        <path
+          d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"
+        />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+      </symbol>
+      <symbol id="i-help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01" />
+      </symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24">
+        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="8" />
+        <path d="m21 21-4.3-4.3" />
+      </symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="i-sort" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5M7 9l5-5 5 5" /></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7" /></symbol>
+      <symbol id="i-p-urgent" viewBox="0 0 24 24">
+        <path d="m17 11-5-5-5 5M17 18l-5-5-5 5" />
+      </symbol>
+      <symbol id="i-p-high" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol>
+      <symbol id="i-p-medium" viewBox="0 0 24 24"><path d="M6 10h12M6 14h12" /></symbol>
+      <symbol id="i-p-low" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 6v6l4 2" />
+      </symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24">
+        <path
+          d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01"
+        />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24">
+        <circle cx="12" cy="8" r="4" />
+        <path d="M20 21a8 8 0 0 0-16 0" />
+      </symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+      </symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24">
+        <circle cx="5" cy="12" r="1" />
+        <circle cx="12" cy="12" r="1" />
+        <circle cx="19" cy="12" r="1" />
+      </symbol>
+      <symbol id="i-logout" viewBox="0 0 24 24">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+      </symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="3" y="11" width="18" height="11" rx="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24">
+        <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z" />
+      </symbol>
+      <symbol id="i-msg" viewBox="0 0 24 24">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7" /></symbol>
+      <symbol id="i-clip" viewBox="0 0 24 24">
+        <path
+          d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"
+        />
+      </symbol>
+      <symbol id="i-link" viewBox="0 0 24 24">
+        <path
+          d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
+        />
+      </symbol>
+      <symbol id="i-list" viewBox="0 0 24 24">
+        <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+      </symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6" /></symbol>
+    </svg>
+
+    <!-- Mockup controls: these are not part of Stubbi. -->
+    <div class="mock" role="region" aria-label="Mockup controls">
+      <strong>Mockup</strong>
+      <div class="mock-group">
+        <span>Screen</span>
+        <div class="seg" id="screenSeg">
+          <button type="button" data-go="dashboard">Dashboard</button>
+          <button type="button" data-go="tickets">Ticket list</button>
+          <button type="button" data-go="ticket">Ticket #115</button>
+          <button type="button" data-go="login">Login</button>
+        </div>
+      </div>
+      <div class="mock-group">
+        <span>Accent</span>
+        <button
+          type="button"
+          class="swatch"
+          data-accent="indigo"
+          style="background: #4f46e5"
+          aria-label="Indigo"
+          aria-pressed="true"
+        ></button>
+        <button
+          type="button"
+          class="swatch"
+          data-accent="teal"
+          style="background: #0f766e"
+          aria-label="Teal"
+          aria-pressed="false"
+        ></button>
+        <button
+          type="button"
+          class="swatch"
+          data-accent="blue"
+          style="background: #2456c7"
+          aria-label="Blue (today's)"
+          aria-pressed="false"
+        ></button>
+      </div>
+      <div class="mock-group">
+        <span>Font</span>
+        <div class="seg">
+          <button type="button" data-font="system" aria-pressed="true">System</button
+          ><button type="button" data-font="inter" aria-pressed="false">Inter</button>
+        </div>
+      </div>
+      <div class="mock-group">
+        <span>Theme</span>
+        <div class="seg" data-theme-seg>
+          <button type="button" data-set-theme="system" aria-pressed="true">System</button
+          ><button type="button" data-set-theme="light" aria-pressed="false">Light</button
+          ><button type="button" data-set-theme="dark" aria-pressed="false">Dark</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== APP ===================== -->
+    <div class="app" id="app">
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <a class="brand" href="#dashboard"
+          ><span class="brand-mark"
+            ><svg class="icon"><use href="#i-ticket" /></svg></span
+          >Stubbi</a
+        >
+        <a class="btn primary btn-new" href="#tickets"
+          ><svg class="icon"><use href="#i-plus" /></svg>New ticket</a
+        >
+        <nav class="nav">
+          <div class="nav-label">Work</div>
+          <a href="#dashboard" data-nav="dashboard"
+            ><svg class="icon"><use href="#i-grid" /></svg>Dashboard</a
+          >
+          <a href="#tickets" data-nav="tickets"
+            ><svg class="icon"><use href="#i-inbox" /></svg>Tickets<span class="count num"
+              >27</span
+            ></a
+          >
+          <a href="#tickets"
+            ><svg class="icon"><use href="#i-users" /></svg>Groups</a
+          >
+          <div class="nav-label">Knowledge</div>
+          <a href="#tickets"
+            ><svg class="icon"><use href="#i-help" /></svg>Help</a
+          >
+        </nav>
+        <div class="side-foot"><span class="dot"></span>API healthy</div>
+      </aside>
+      <div class="scrim" id="scrim" hidden></div>
+
+      <div class="main">
+        <header class="topbar">
+          <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open navigation">
+            <svg class="icon"><use href="#i-menu" /></svg>
+          </button>
+          <div class="crumbs" id="crumbs"></div>
+          <div class="top-actions">
+            <button class="icon-btn" type="button" aria-label="Notifications, 44 unread">
+              <svg class="icon"><use href="#i-bell" /></svg><span class="badge-count num">44</span>
+            </button>
+            <div class="menu-wrap">
+              <button
+                class="user-btn"
+                id="userBtn"
+                type="button"
+                aria-haspopup="true"
+                aria-expanded="false"
+              >
+                <span class="av a2">LH</span>
+                <span class="user-meta"><b>Lena Hofer</b><small>Support</small></span>
+                <svg class="icon sm"><use href="#i-chev" /></svg>
+              </button>
+              <div class="menu" id="userMenu" hidden>
+                <a href="#dashboard"
+                  ><svg class="icon"><use href="#i-user" /></svg>Profile</a
+                >
+                <hr />
+                <div class="theme-row">
+                  Theme
+                  <div class="seg" data-theme-seg>
+                    <button type="button" data-set-theme="system" aria-pressed="true">System</button
+                    ><button type="button" data-set-theme="light" aria-pressed="false">Light</button
+                    ><button type="button" data-set-theme="dark" aria-pressed="false">Dark</button>
+                  </div>
+                </div>
+                <hr />
+                <a href="#login"
+                  ><svg class="icon"><use href="#i-logout" /></svg>Log out</a
+                >
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <!-- ===== Dashboard ===== -->
+        <main class="content" data-view="dashboard">
+          <div class="page-head">
+            <div>
+              <h1>Dashboard</h1>
+              <p>Monday, 30 November · what needs you today</p>
+            </div>
+          </div>
+
+          <div class="tiles">
+            <a class="card tile" href="#tickets"
+              ><div class="tile-top">
+                <span class="tile-ico"
+                  ><svg class="icon"><use href="#i-user" /></svg
+                ></span>
+              </div>
+              <span class="label">Assigned to me</span><span class="value num">14</span
+              ><span class="hint">active, by name or through a group</span></a
+            >
+            <a class="card tile warn" href="#tickets"
+              ><div class="tile-top">
+                <span class="tile-ico"
+                  ><svg class="icon"><use href="#i-inbox" /></svg></span
+                ><span class="flag">Needs someone</span>
+              </div>
+              <span class="label">Unassigned</span><span class="value num">3</span
+              ><span class="hint">active tickets without anyone</span></a
+            >
+            <a class="card tile warn" href="#tickets"
+              ><div class="tile-top">
+                <span class="tile-ico"
+                  ><svg class="icon"><use href="#i-users" /></svg></span
+                ><span class="flag">Waiting</span>
+              </div>
+              <span class="label">My teams' queue</span><span class="value num">4</span
+              ><span class="hint">waiting for someone to take them</span></a
+            >
+            <a class="card tile" href="#tickets"
+              ><div class="tile-top">
+                <span class="tile-ico"
+                  ><svg class="icon"><use href="#i-ticket" /></svg
+                ></span>
+              </div>
+              <span class="label">Active tickets</span><span class="value num">27</span
+              ><span class="hint">new, in progress or waiting</span></a
+            >
+            <a class="card tile crit" href="#tickets"
+              ><div class="tile-top">
+                <span class="tile-ico"
+                  ><svg class="icon"><use href="#i-alert" /></svg></span
+                ><span class="flag">Overdue</span>
+              </div>
+              <span class="label">Overdue</span><span class="value num">4</span
+              ><span class="hint">past a response or resolution deadline</span></a
+            >
+          </div>
+
+          <div class="queues">
+            <section class="card">
+              <div class="card-head">
+                <h2>Assigned to me <span class="n num">14</span></h2>
+                <a href="#tickets">Show all</a>
+              </div>
+              <ul class="rows">
+                <li>
+                  <a class="row" href="#ticket"
+                    ><span class="row-title"
+                      ><span class="tid">#111</span>Label printer at loading dock prints blank
+                      labels</span
+                    ><span class="row-meta"
+                      ><span class="pill s-wait">Waiting on requester</span
+                      ><span class="prio p-urgent"
+                        ><svg class="icon sm"><use href="#i-p-urgent" /></svg>Urgent</span
+                      ><span class="sep"></span>3 h ago</span
+                    ></a
+                  >
+                </li>
+                <li>
+                  <a class="row" href="#ticket"
+                    ><span class="row-title"
+                      ><span class="tid">#120</span>Coffee spilled over laptop keyboard</span
+                    ><span class="row-meta"
+                      ><span class="pill s-new">New</span
+                      ><span class="prio p-high"
+                        ><svg class="icon sm"><use href="#i-p-high" /></svg>High</span
+                      ><span class="sep"></span>1 h ago</span
+                    ></a
+                  >
+                </li>
+                <li>
+                  <a class="row" href="#ticket"
+                    ><span class="row-title"
+                      ><span class="tid">#118</span>Laptop does not start after Windows update</span
+                    ><span class="row-meta"
+                      ><span class="pill s-new">New</span
+                      ><span class="prio p-high"
+                        ><svg class="icon sm"><use href="#i-p-high" /></svg>High</span
+                      ><span class="sep"></span>2 h ago</span
+                    ></a
+                  >
+                </li>
+                <li>
+                  <a class="row" href="#ticket"
+                    ><span class="row-title"
+                      ><span class="tid">#103</span>Account locked after password change</span
+                    ><span class="row-meta"
+                      ><span class="pill s-wait">Waiting on requester</span
+                      ><span class="prio p-high"
+                        ><svg class="icon sm"><use href="#i-p-high" /></svg>High</span
+                      ><span class="sep"></span>21 h ago</span
+                    ></a
+                  >
+                </li>
+                <li>
+                  <a class="row" href="#ticket"
+                    ><span class="row-title"
+                      ><span class="tid">#99</span>Remove access for colleague who left on
+                      Friday</span
+                    ><span class="row-meta"
+                      ><span class="pill s-prog">In progress</span
+                      ><span class="prio p-high"
+                        ><svg class="icon sm"><use href="#i-p-high" /></svg>High</span
+                      ><span class="sep"></span>18 h ago</span
+                    ></a
+                  >
+                </li>
+              </ul>
+            </section>
+            <section class="card">
+              <div class="card-head">
+                <h2>My teams' queue <span class="n num">4</span></h2>
+                <a href="#tickets">Show all</a>
+              </div>
+              <ul class="rows">
+                <li>
+                  <a class="row" href="#ticket"
+                    ><span class="row-title"
+                      ><span class="tid">#120</span>Coffee spilled over laptop keyboard</span
+                    ><span class="row-meta"
+                      ><span class="pill s-new">New</span
+                      ><span class="prio p-high"
+                        ><svg class="icon sm"><use href="#i-p-high" /></svg>High</span
+                      ><span class="sep"></span>created 1 h ago</span
+                    ></a
+                  >
+                </li>
+                <li>
+                  <a class="row" href="#ticket"
+                    ><span class="row-title"
+                      ><span class="tid">#116</span>Access to the Finance shared folder</span
+                    ><span class="row-meta"
+                      ><span class="pill s-new">New</span
+                      ><span class="prio p-medium"
+                        ><svg class="icon sm"><use href="#i-p-medium" /></svg>Medium</span
+                      ><span class="sep"></span>created 3 h ago</span
+                    ></a
+                  >
+                </li>
+                <li>
+                  <a class="row" href="#ticket"
+                    ><span class="row-title"
+                      ><span class="tid">#119</span>Webcam not working in Teams</span
+                    ><span class="row-meta"
+                      ><span class="pill s-new">New</span
+                      ><span class="prio p-medium"
+                        ><svg class="icon sm"><use href="#i-p-medium" /></svg>Medium</span
+                      ><span class="sep"></span>created 2 h ago</span
+                    ></a
+                  >
+                </li>
+                <li>
+                  <a class="row" href="#ticket"
+                    ><span class="row-title"
+                      ><span class="tid">#109</span>Laptop battery lasts only an hour</span
+                    ><span class="row-meta"
+                      ><span class="pill s-new">New</span
+                      ><span class="prio p-low"
+                        ><svg class="icon sm"><use href="#i-p-low" /></svg>Low</span
+                      ><span class="sep"></span>created 12 h ago</span
+                    ></a
+                  >
+                </li>
+              </ul>
+            </section>
+            <section class="card">
+              <div class="card-head">
+                <h2>Unassigned <span class="n num">3</span></h2>
+                <a href="#tickets">Show all</a>
+              </div>
+              <ul class="rows">
+                <li>
+                  <a class="row" href="#ticket"
+                    ><span class="row-title"
+                      ><span class="tid">#117</span>I clicked a link in a strange email</span
+                    ><span class="row-meta"
+                      ><span class="pill s-new">New</span><span class="pill s-over">Overdue</span
+                      ><span class="prio p-urgent"
+                        ><svg class="icon sm"><use href="#i-p-urgent" /></svg>Urgent</span
+                      ></span
+                    ></a
+                  >
+                </li>
+                <li>
+                  <a class="row" href="#ticket"
+                    ><span class="row-title"
+                      ><span class="tid">#113</span>Request: short Teams training for the sales
+                      team</span
+                    ><span class="row-meta"
+                      ><span class="pill s-new">New</span
+                      ><span class="prio p-low"
+                        ><svg class="icon sm"><use href="#i-p-low" /></svg>Low</span
+                      ><span class="sep"></span>created 6 h ago</span
+                    ></a
+                  >
+                </li>
+                <li>
+                  <a class="row" href="#ticket"
+                    ><span class="row-title"
+                      ><span class="tid">#107</span>Moving desks to the 3rd floor next week</span
+                    ><span class="row-meta"
+                      ><span class="pill s-new">New</span
+                      ><span class="prio p-low"
+                        ><svg class="icon sm"><use href="#i-p-low" /></svg>Low</span
+                      ><span class="sep"></span>created 14 h ago</span
+                    ></a
+                  >
+                </li>
+              </ul>
+            </section>
+            <section class="card wide">
+              <div class="card-head">
+                <h2>Oldest active tickets <span class="n num">27</span></h2>
+                <a href="#tickets">Show all</a>
+              </div>
+              <ul class="rows">
+                <li>
+                  <a class="row" href="#ticket"
+                    ><span class="row-title"
+                      ><span class="tid">#88</span>Scan to email does not arrive</span
+                    ><span class="row-meta"
+                      ><span class="pill s-prog">In progress</span
+                      ><span class="prio p-low"
+                        ><svg class="icon sm"><use href="#i-p-low" /></svg>Low</span
+                      ><span class="sep"></span>created 4 days ago</span
+                    ></a
+                  >
+                </li>
+                <li>
+                  <a class="row" href="#ticket"
+                    ><span class="row-title"
+                      ><span class="tid">#92</span>Network socket at my desk not working</span
+                    ><span class="row-meta"
+                      ><span class="pill s-wait">Waiting on requester</span
+                      ><span class="prio p-low"
+                        ><svg class="icon sm"><use href="#i-p-low" /></svg>Low</span
+                      ><span class="sep"></span>created 3 days ago</span
+                    ></a
+                  >
+                </li>
+                <li>
+                  <a class="row" href="#ticket"
+                    ><span class="row-title"
+                      ><span class="tid">#93</span>Which browser should we use?</span
+                    ><span class="row-meta"
+                      ><span class="pill s-wait">Waiting on requester</span
+                      ><span class="prio p-low"
+                        ><svg class="icon sm"><use href="#i-p-low" /></svg>Low</span
+                      ><span class="sep"></span>created 3 days ago</span
+                    ></a
+                  >
+                </li>
+              </ul>
+            </section>
+          </div>
+        </main>
+
+        <!-- ===== Ticket list ===== -->
+        <main class="content" data-view="tickets" hidden>
+          <div class="page-head">
+            <div>
+              <h1>Tickets</h1>
+              <p>120 tickets · 27 active</p>
+            </div>
+            <div class="actions">
+              <a class="btn" href="#tickets"
+                ><svg class="icon"><use href="#i-down" /></svg>Export CSV</a
+              >
+            </div>
+          </div>
+          <div class="tabs" role="tablist">
+            <button role="tab" aria-selected="true" type="button">
+              All <span class="c num">120</span>
+            </button>
+            <button role="tab" aria-selected="false" type="button">
+              Assigned to me <span class="c num">14</span>
+            </button>
+            <button role="tab" aria-selected="false" type="button">
+              Unassigned <span class="c num">3</span>
+            </button>
+            <button role="tab" aria-selected="false" type="button">
+              My teams' queue <span class="c num">4</span>
+            </button>
+          </div>
+          <div class="filters">
+            <div class="search">
+              <svg class="icon"><use href="#i-search" /></svg
+              ><input
+                class="input"
+                id="q"
+                type="search"
+                placeholder="Search title, text or #number"
+                aria-label="Search tickets"
+              />
+            </div>
+            <button class="chip on" type="button">
+              Status: Active <svg class="icon sm x"><use href="#i-x" /></svg>
+            </button>
+            <button class="chip" type="button">
+              <svg class="icon sm"><use href="#i-plus" /></svg>Priority
+            </button>
+            <button class="chip" type="button">
+              <svg class="icon sm"><use href="#i-plus" /></svg>Category
+            </button>
+            <button class="chip" type="button">
+              <svg class="icon sm"><use href="#i-plus" /></svg>Created
+            </button>
+            <label class="switch"><input type="checkbox" id="overdueOnly" />Overdue only</label>
+            <span class="spacer"></span>
+            <button class="btn ghost sm" type="button">Clear filters</button>
+          </div>
+          <section class="card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>
+                      <span class="sort"
+                        >#<svg class="icon sm"><use href="#i-sort" /></svg
+                      ></span>
+                    </th>
+                    <th>
+                      <span class="sort"
+                        >Title<svg class="icon sm"><use href="#i-sort" /></svg
+                      ></span>
+                    </th>
+                    <th>
+                      <span class="sort"
+                        >Status<svg class="icon sm"><use href="#i-sort" /></svg
+                      ></span>
+                    </th>
+                    <th>
+                      <span class="sort"
+                        >Priority<svg class="icon sm"><use href="#i-sort" /></svg
+                      ></span>
+                    </th>
+                    <th>
+                      <span class="sort"
+                        >Requester<svg class="icon sm"><use href="#i-sort" /></svg
+                      ></span>
+                    </th>
+                    <th>Assignees</th>
+                    <th class="sorted">
+                      <span class="sort"
+                        >Created<svg class="icon sm"><use href="#i-down" /></svg
+                      ></span>
+                    </th>
+                    <th>
+                      <span class="sort"
+                        >Updated<svg class="icon sm"><use href="#i-sort" /></svg
+                      ></span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody id="rows"></tbody>
+              </table>
+            </div>
+            <div class="table-foot">
+              <span class="num">Showing 1–8 of 27</span>
+              <div class="pager">
+                <button class="btn sm" type="button" disabled>Previous</button
+                ><button class="btn sm" type="button">Next</button>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <!-- ===== Ticket page ===== -->
+        <main class="content" data-view="ticket" hidden>
+          <a class="back" href="#tickets"
+            ><svg class="icon sm"><use href="#i-back" /></svg>Back to the tickets</a
+          >
+          <div class="t-head">
+            <div>
+              <h1><span class="tid">#115</span>Handheld scanners in warehouse B lose connection</h1>
+              <div class="sub">
+                <span class="pill s-prog">In progress</span
+                ><span class="prio p-urgent"
+                  ><svg class="icon sm"><use href="#i-p-urgent" /></svg>Urgent</span
+                ><span>Network</span
+                ><span
+                  class="sep"
+                  style="
+                    width: 3px;
+                    height: 3px;
+                    border-radius: 50%;
+                    background: var(--border-strong);
+                  "
+                ></span
+                ><span>opened by Julia Costa today at 11:35</span>
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn" type="button">
+                <svg class="icon"><use href="#i-edit" /></svg>Edit
+              </button>
+              <button class="btn" type="button">
+                <svg class="icon"><use href="#i-msg" /></svg>Ask requester
+              </button>
+              <button class="btn primary" type="button">
+                <svg class="icon"><use href="#i-check" /></svg>Resolve
+              </button>
+              <button class="btn" type="button" aria-label="More actions: Close as…">
+                <svg class="icon"><use href="#i-more" /></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="split">
+            <div class="stack-col">
+              <section class="card card-body">
+                <p class="prose">
+                  All handheld scanners in warehouse B dropped off the network at the start of the
+                  shift. We can't book incoming goods. 4 trucks waiting!
+                </p>
+              </section>
+
+              <section class="card card-body" style="display: grid; gap: 12px">
+                <div class="section-title">Files <span class="n">none yet</span></div>
+                <div class="drop">
+                  <span class="ico"
+                    ><svg class="icon"><use href="#i-upload" /></svg
+                  ></span>
+                  <div>
+                    <b>Drop files here</b> or <a href="#ticket">choose files</a><br /><span
+                      style="font-size: 12.5px"
+                      >Up to 5 files, 10 MB each: pictures, PDF, text, Office documents or ZIP</span
+                    >
+                  </div>
+                </div>
+              </section>
+
+              <div class="section-title">Activity <span class="n num">10</span></div>
+              <ol class="timeline">
+                <li class="ev">
+                  <div class="dotmark">
+                    <span
+                      ><svg class="icon"><use href="#i-plus" /></svg
+                    ></span>
+                  </div>
+                  <div class="sys"><b>Julia Costa</b> created the ticket <time>· 11:35</time></div>
+                </li>
+                <li class="ev">
+                  <div class="dotmark">
+                    <span
+                      ><svg class="icon"><use href="#i-users" /></svg
+                    ></span>
+                  </div>
+                  <div class="sys">
+                    The system assigned the group <b>Network &amp; Infrastructure</b>
+                    <time>· 11:35</time>
+                  </div>
+                </li>
+                <li class="ev">
+                  <div class="dotmark">
+                    <span
+                      ><svg class="icon"><use href="#i-user" /></svg
+                    ></span>
+                  </div>
+                  <div class="sys"><b>Sam Support</b> assigned themself <time>· 12:05</time></div>
+                </li>
+                <li class="ev">
+                  <div class="dotmark">
+                    <span
+                      ><svg class="icon"><use href="#i-arrow" /></svg
+                    ></span>
+                  </div>
+                  <div class="sys">
+                    <b>Sam Support</b> changed the status <span class="pill s-new">New</span
+                    ><svg class="icon sm"><use href="#i-arrow" /></svg
+                    ><span class="pill s-prog">In progress</span><time>· 12:06</time>
+                  </div>
+                </li>
+                <li class="ev">
+                  <span class="av lg a1">SS</span>
+                  <article class="bubble">
+                    <header><b>Sam Support</b><time>12:08</time></header>
+                    <p>We are on it, someone is checking the access points now.</p>
+                  </article>
+                </li>
+                <li class="ev">
+                  <span class="av lg a1">SS</span>
+                  <article class="bubble note">
+                    <header>
+                      <b>Sam Support</b><time>12:45</time
+                      ><span class="note-tag"
+                        ><svg class="icon sm"><use href="#i-lock" /></svg>Internal note · Support
+                        and Admin only</span
+                      >
+                    </header>
+                    <p>
+                      Steps from
+                      <a href="#ticket">Warehouse handheld scanners: restart the access points</a>.
+                      <span class="mention">@Jonas Berg</span> AP WH-B-03 shows disconnected.
+                    </p>
+                  </article>
+                </li>
+                <li class="ev">
+                  <span class="av lg a1">SS</span>
+                  <article class="bubble">
+                    <header><b>Sam Support</b><time>12:55</time></header>
+                    <p>I tested a fix on a spare laptop, it looks promising.</p>
+                  </article>
+                </li>
+                <li class="ev">
+                  <div class="dotmark">
+                    <span
+                      ><svg class="icon"><use href="#i-msg" /></svg
+                    ></span>
+                  </div>
+                  <div class="sys" style="display: block">
+                    <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px"
+                      ><b>Sam Support</b> asked the requester
+                      <span class="pill s-wait">Waiting on requester</span
+                      ><time>· 13:25</time></span
+                    >
+                    <p class="quote">Are the scanners in warehouse A working?</p>
+                  </div>
+                </li>
+                <li class="ev">
+                  <span class="av lg a4">JC</span>
+                  <article class="bubble">
+                    <header><b>Julia Costa</b><time>14:04</time></header>
+                    <p>Warehouse A is fine, only B.</p>
+                  </article>
+                </li>
+                <li class="ev">
+                  <div class="dotmark">
+                    <span
+                      ><svg class="icon"><use href="#i-arrow" /></svg
+                    ></span>
+                  </div>
+                  <div class="sys">
+                    <b>Julia Costa</b> answered, so the status went back to
+                    <span class="pill s-prog">In progress</span><time>· 14:04</time>
+                  </div>
+                </li>
+              </ol>
+
+              <section class="card composer" aria-label="Add a comment">
+                <div class="comp-tabs">
+                  <button class="t" type="button" aria-selected="true">Write</button>
+                  <button class="t" type="button" aria-selected="false">Preview</button>
+                  <div class="tools">
+                    <button type="button" aria-label="Heading">H</button>
+                    <button type="button" aria-label="Bold">B</button>
+                    <button type="button" aria-label="Italic"><i>I</i></button>
+                    <button type="button" aria-label="Code">
+                      <svg class="icon sm"><use href="#i-code" /></svg>
+                    </button>
+                    <button type="button" aria-label="Link">
+                      <svg class="icon sm"><use href="#i-link" /></svg>
+                    </button>
+                    <button type="button" aria-label="List">
+                      <svg class="icon sm"><use href="#i-list" /></svg>
+                    </button>
+                    <button type="button" aria-label="Attach files">
+                      <svg class="icon sm"><use href="#i-clip" /></svg>
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  id="comment"
+                  aria-label="Comment"
+                  placeholder="Write a reply… Type @ to mention someone"
+                ></textarea>
+                <div class="comp-foot">
+                  <label class="switch"><input type="checkbox" id="internal" />Internal note</label>
+                  <span class="hint">Markdown · Ctrl+Enter to send · drop files to attach</span>
+                  <div class="end">
+                    <button class="btn primary" type="button">Add comment</button>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <aside class="side">
+              <section class="card card-body">
+                <dl class="props">
+                  <div>
+                    <dt>Status</dt>
+                    <dd><span class="pill s-prog">In progress</span></dd>
+                  </div>
+                  <div>
+                    <dt>Priority</dt>
+                    <dd>
+                      <button class="select-like" type="button">
+                        <span class="prio p-urgent"
+                          ><svg class="icon sm"><use href="#i-p-urgent" /></svg>Urgent</span
+                        ><svg class="icon sm"><use href="#i-chev" /></svg>
+                      </button>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Category</dt>
+                    <dd>
+                      <button class="select-like" type="button">
+                        Network<svg class="icon sm"><use href="#i-chev" /></svg>
+                      </button>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Requester</dt>
+                    <dd class="cell-person"><span class="av xs a4">JC</span>Julia Costa</dd>
+                  </div>
+                  <div>
+                    <dt>Last updated</dt>
+                    <dd class="num">today, 14:04</dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section class="card">
+                <div class="card-head"><h2>Assignees</h2></div>
+                <div class="card-body people">
+                  <div class="person">
+                    <span class="av a1">SS</span>
+                    <div class="who">Sam Support<small>Support</small></div>
+                    <button class="rm" type="button" aria-label="Remove Sam Support">
+                      <svg class="icon sm"><use href="#i-x" /></svg>
+                    </button>
+                  </div>
+                  <div class="person">
+                    <span class="grp-ico"
+                      ><svg class="icon sm"><use href="#i-users" /></svg
+                    ></span>
+                    <div class="who">
+                      Network &amp; Infrastructure<small
+                        >Jonas Berg, Marco Bianchi, Sam Support</small
+                      >
+                    </div>
+                    <button class="rm" type="button" aria-label="Remove group">
+                      <svg class="icon sm"><use href="#i-x" /></svg>
+                    </button>
+                  </div>
+                  <div class="assign-row">
+                    <button class="select-like" type="button">
+                      Add a person or group<svg class="icon sm"><use href="#i-chev" /></svg>
+                    </button>
+                  </div>
+                  <button class="btn sm" type="button" style="justify-self: start">
+                    Assign to me
+                  </button>
+                </div>
+              </section>
+
+              <section class="card">
+                <div class="card-head">
+                  <h2>Deadlines</h2>
+                  <span class="pill s-closed" style="margin-left: auto">Urgent: 1 h / 8 h</span>
+                </div>
+                <div class="card-body sla">
+                  <div class="sla-item">
+                    <div class="sla-line">
+                      <span>First response</span
+                      ><span class="met"
+                        ><svg class="icon sm"><use href="#i-check" /></svg>Met at 12:08</span
+                      >
+                    </div>
+                    <div class="sla-sub">due 12:35</div>
+                  </div>
+                  <div class="sla-item">
+                    <div class="sla-line"><span>Resolution</span><b class="num">due 19:35</b></div>
+                    <div class="bar" role="img" aria-label="About half of the time used">
+                      <i></i>
+                    </div>
+                    <div class="sla-sub">4 hours left</div>
+                  </div>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <!-- ===== Login (no app shell) ===== -->
+    <div class="login" data-view="login" hidden>
+      <section class="login-brand">
+        <a class="brand" href="#dashboard"
+          ><span class="brand-mark"
+            ><svg class="icon"><use href="#i-ticket" /></svg></span
+          >Stubbi</a
+        >
+        <div>
+          <h2>Every request, from first message to solved.</h2>
+          <p>Log in to raise a ticket or follow one you already have.</p>
+        </div>
+        <div class="stubs" aria-hidden="true">
+          <div class="stub">
+            <span class="t-title"
+              ><span class="tid">#120</span> Coffee spilled over laptop keyboard</span
+            ><span class="pill s-new">New</span>
+          </div>
+          <div class="stub">
+            <span class="t-title"><span class="tid">#115</span> Scanners in warehouse B</span
+            ><span class="pill s-prog">In progress</span>
+          </div>
+          <div class="stub">
+            <span class="t-title"><span class="tid">#103</span> Account locked</span
+            ><span class="pill s-res">Resolved</span>
+          </div>
+        </div>
+      </section>
+      <section class="login-form">
+        <form class="login-card" id="loginForm">
+          <div>
+            <h1>Log in</h1>
+            <p class="lead">Use your work email address.</p>
+          </div>
+          <div class="field">
+            <label for="email">Email</label
+            ><input
+              class="input"
+              id="email"
+              type="email"
+              value="lena.hofer@brightwater.example"
+              autocomplete="off"
+            />
+          </div>
+          <div class="field">
+            <label for="pw">Password</label>
+            <div class="pw">
+              <input
+                class="input"
+                id="pw"
+                type="password"
+                value="example-only"
+                autocomplete="off"
+              /><button type="button" id="pwShow">Show</button>
+            </div>
+          </div>
+          <button class="btn primary" type="submit">Log in</button>
+          <p class="foot">Support and Admin enter a code from their authenticator app next.</p>
+        </form>
+      </section>
+    </div>
+
+    <script>
+      (function () {
+        var root = document.documentElement;
+
+        // ----- Ticket list rows (demo data) -----
+        var tickets = [
+          [
+            '120',
+            'Coffee spilled over laptop keyboard',
+            'Hardware',
+            's-new',
+            'New',
+            'high',
+            'High',
+            ['ME', 'a3', 'Mats Eriksson'],
+            [],
+            'Service Desk',
+            '1 h ago',
+            'today 14:31',
+          ],
+          [
+            '119',
+            'Webcam not working in Teams',
+            'Hardware',
+            's-new',
+            'New',
+            'medium',
+            'Medium',
+            ['FW', 'a5', 'Frank Weber'],
+            [],
+            'Service Desk',
+            '2 h ago',
+            'today 13:30',
+          ],
+          [
+            '118',
+            'Laptop does not start after Windows update',
+            'Hardware',
+            's-new',
+            'New',
+            'high',
+            'High',
+            ['GL', 'a4', 'Greta Lindqvist'],
+            [['SS', 'a1']],
+            'Service Desk',
+            '2 h ago',
+            'today 13:12',
+          ],
+          [
+            '117',
+            'I clicked a link in a strange email',
+            'Security',
+            's-new',
+            'New',
+            'urgent',
+            'Urgent',
+            ['ME', 'a3', 'Mats Eriksson'],
+            [],
+            '',
+            '2 h ago',
+            'today 13:02',
+            true,
+          ],
+          [
+            '116',
+            'Access to the Finance shared folder',
+            'Account & access',
+            's-new',
+            'New',
+            'medium',
+            'Medium',
+            ['FW', 'a5', 'Frank Weber'],
+            [],
+            'Service Desk',
+            '3 h ago',
+            'today 12:40',
+          ],
+          [
+            '115',
+            'Handheld scanners in warehouse B lose connection',
+            'Network',
+            's-prog',
+            'In progress',
+            'urgent',
+            'Urgent',
+            ['JC', 'a4', 'Julia Costa'],
+            [['SS', 'a1']],
+            'Network & Infrastructure',
+            '4 h ago',
+            'today 14:04',
+          ],
+          [
+            '111',
+            'Label printer at loading dock prints blank labels',
+            'Printing',
+            's-wait',
+            'Waiting on requester',
+            'urgent',
+            'Urgent',
+            ['TK', 'a2', 'Tobias Keller'],
+            [
+              ['LH', 'a2'],
+              ['PN', 'a3'],
+            ],
+            '',
+            '5 h ago',
+            'today 12:10',
+          ],
+          [
+            '103',
+            'Account locked after password change',
+            'Account & access',
+            's-wait',
+            'Waiting on requester',
+            'high',
+            'High',
+            ['AM', 'a5', 'Anna Meier'],
+            [['LH', 'a2']],
+            '',
+            'yesterday',
+            'yesterday 17:44',
+          ],
+        ];
+        var tb = document.getElementById('rows');
+        tb.innerHTML = tickets
+          .map(function (t) {
+            var who = t[7];
+            var people = t[8]
+              .map(function (p) {
+                return '<span class="av xs ' + p[1] + '">' + p[0] + '</span>';
+              })
+              .join('');
+            var assign =
+              (people ? '<span class="stack">' + people + '</span>' : '') +
+              (t[9]
+                ? '<span class="group-chip"><svg class="icon sm"><use href="#i-users"/></svg>' +
+                  t[9] +
+                  '</span>'
+                : '');
+            if (!assign) assign = '<span class="t-sub">Unassigned</span>';
+            var over = t[12] ? ' <span class="pill s-over">Overdue</span>' : '';
+            return (
+              '<tr onclick="location.hash=\'ticket\'">' +
+              '<td><span class="tid">#' +
+              t[0] +
+              '</span></td>' +
+              '<td><div class="t-title">' +
+              t[1] +
+              '</div><div class="t-sub">' +
+              t[2] +
+              '</div></td>' +
+              '<td><span class="cell-stack"><span class="pill ' +
+              t[3] +
+              '">' +
+              t[4] +
+              '</span>' +
+              over +
+              '</span></td>' +
+              '<td><span class="prio p-' +
+              t[5] +
+              '"><svg class="icon sm"><use href="#i-p-' +
+              t[5] +
+              '"/></svg>' +
+              t[6] +
+              '</span></td>' +
+              '<td><span class="cell-person"><span class="av xs ' +
+              who[1] +
+              '">' +
+              who[0] +
+              '</span>' +
+              who[2] +
+              '</span></td>' +
+              '<td><span class="cell-stack">' +
+              assign +
+              '</span></td>' +
+              '<td class="when" title="30/11/2026">' +
+              t[10] +
+              '</td>' +
+              '<td class="when">' +
+              t[11] +
+              '</td></tr>'
+            );
+          })
+          .join('');
+
+        // ----- Screens -----
+        var crumbs = {
+          dashboard: '<b>Dashboard</b>',
+          tickets: '<b>Tickets</b>',
+          ticket:
+            '<a href="#tickets">Tickets</a><svg class="icon sm"><use href="#i-back" transform="rotate(180 12 12)"/></svg><b>#115 Handheld scanners in warehouse B lose connection</b>',
+        };
+        function show() {
+          var v = location.hash.slice(1);
+          if (!/^(dashboard|tickets|ticket|login)$/.test(v)) v = 'dashboard';
+          document.querySelectorAll('[data-view]').forEach(function (el) {
+            el.hidden = el.dataset.view !== v;
+          });
+          document.getElementById('app').hidden = v === 'login';
+          document.querySelectorAll('[data-nav]').forEach(function (a) {
+            if (a.dataset.nav === v || (v === 'ticket' && a.dataset.nav === 'tickets'))
+              a.setAttribute('aria-current', 'page');
+            else a.removeAttribute('aria-current');
+          });
+          document.querySelectorAll('#screenSeg button').forEach(function (b) {
+            b.setAttribute('aria-pressed', String(b.dataset.go === v));
+          });
+          if (crumbs[v]) document.getElementById('crumbs').innerHTML = crumbs[v];
+          closeNav();
+          closeMenu();
+          window.scrollTo(0, 0);
+        }
+        document.querySelectorAll('#screenSeg button').forEach(function (b) {
+          b.addEventListener('click', function () {
+            location.hash = b.dataset.go;
+          });
+        });
+        window.addEventListener('hashchange', show);
+
+        // ----- Accent, font, theme -----
+        document.querySelectorAll('[data-accent]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            root.dataset.accent = b.dataset.accent;
+            document.querySelectorAll('[data-accent]').forEach(function (x) {
+              x.setAttribute('aria-pressed', String(x === b));
+            });
+          });
+        });
+        document.querySelectorAll('[data-font]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            root.dataset.font = b.dataset.font;
+            document.querySelectorAll('[data-font]').forEach(function (x) {
+              x.setAttribute('aria-pressed', String(x === b));
+            });
+          });
+        });
+        function setTheme(t) {
+          if (t === 'system') delete root.dataset.theme;
+          else root.dataset.theme = t;
+          document.querySelectorAll('[data-set-theme]').forEach(function (x) {
+            x.setAttribute('aria-pressed', String(x.dataset.setTheme === t));
+          });
+        }
+        document.querySelectorAll('[data-set-theme]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            setTheme(b.dataset.setTheme);
+          });
+        });
+
+        // ----- User menu -----
+        var userBtn = document.getElementById('userBtn'),
+          menu = document.getElementById('userMenu');
+        function closeMenu() {
+          menu.hidden = true;
+          userBtn.setAttribute('aria-expanded', 'false');
+        }
+        userBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          menu.hidden = !menu.hidden;
+          userBtn.setAttribute('aria-expanded', String(!menu.hidden));
+        });
+        menu.addEventListener('click', function (e) {
+          e.stopPropagation();
+        });
+        document.addEventListener('click', closeMenu);
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') {
+            closeMenu();
+            closeNav();
+          }
+        });
+
+        // ----- Phone navigation -----
+        var app = document.getElementById('app'),
+          scrim = document.getElementById('scrim');
+        function closeNav() {
+          app.classList.remove('nav-open');
+          scrim.hidden = true;
+        }
+        document.getElementById('menuBtn').addEventListener('click', function () {
+          app.classList.add('nav-open');
+          scrim.hidden = false;
+        });
+        scrim.addEventListener('click', closeNav);
+
+        // ----- Small demo interactions -----
+        document.querySelectorAll('.tabs [role=tab]').forEach(function (t) {
+          t.addEventListener('click', function () {
+            document.querySelectorAll('.tabs [role=tab]').forEach(function (x) {
+              x.setAttribute('aria-selected', String(x === t));
+            });
+          });
+        });
+        document.querySelectorAll('.comp-tabs .t').forEach(function (t) {
+          t.addEventListener('click', function () {
+            document.querySelectorAll('.comp-tabs .t').forEach(function (x) {
+              x.setAttribute('aria-selected', String(x === t));
+            });
+          });
+        });
+        var pw = document.getElementById('pw');
+        document.getElementById('pwShow').addEventListener('click', function () {
+          var shown = pw.type === 'text';
+          pw.type = shown ? 'password' : 'text';
+          this.textContent = shown ? 'Show' : 'Hide';
+        });
+        document.getElementById('loginForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          location.hash = 'dashboard';
+        });
+
+        show();
+      })();
+    </script>
+  </body>
+</html>

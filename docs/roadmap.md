@@ -20,9 +20,13 @@ flowchart TB
     subgraph finish["Finish"]
         s10["10. Quality and hardening"] --> s11["11. Demo setup and thesis deliverables"]
     end
+    subgraph polish["Polish"]
+        s12["12. Visual redesign"]
+    end
     s2 --> s3
     s6 --> s7
     s9 --> s10
+    s11 --> s12
 ```
 
 | Step | Name | Outcome | Status |
@@ -39,6 +43,7 @@ flowchart TB
 | 9 | SLA & advanced features | Simple SLA plus extras chosen with the author | ✅ |
 | 10 | Quality & hardening | E2E suite, security and accessibility review, performance, demo data | ✅ |
 | 11 | Demo setup & thesis deliverables | One-command laptop demo, guides, final docs, defence material | ✅ |
+| 12 | Visual redesign | A more modern look: tokens, font, sidebar, icons, redesigned pages ([ADR-011](adr/011-visual-redesign.md)) | ⬜ (waits for ADR-011) |
 
 **MVP = Steps 0–6.** After Step 6 the system meets the thesis abstract: tickets can be created, assigned, tracked and resolved with role-based access.
 
@@ -344,3 +349,19 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [x] Thesis support (2026-11-30)
 
 **Done when:** a fresh laptop with Docker runs the demo script without issues, and the docs describe the system as built.
+
+---
+
+## Step 12 — Visual redesign
+
+**Goal:** Stubbi looks modern and consistent, in both themes and at phone width, without changing what the pages do apart from the three behaviour changes the author chose ([ADR-011](adr/011-visual-redesign.md), [approved mockup](design/redesign-mockup.html)). Starts once ADR-011 is accepted.
+
+- [ ] Design tokens (indigo accent, slate neutrals, radii, shadows, type scale, status colours) and the Inter font, bundled
+- [ ] App shell: sidebar with icons and the active-ticket count, top bar with the avatar menu, phone navigation; own `Icon` component
+- [ ] Shared components: buttons, badges with a dot, priority arrows, stat tiles, file drop zone, avatars
+- [ ] Dashboard and ticket list: new tiles and rows; filters that apply at once; relative times in lists
+- [ ] Ticket page: two columns, timeline, deadlines panel, *Close as…* in a menu
+- [ ] Login page with the brand panel
+- [ ] Contrast checked in both themes, end-to-end tests green, user guide and architecture docs updated
+
+**Done when:** every page uses the new look in both themes and at phone width, the accessibility checks still pass, and the docs describe the new layout.
