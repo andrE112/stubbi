@@ -142,29 +142,40 @@ $sidebar-width: 15.5rem;
   gap: var(--space-2);
 }
 
-// The most used action, as a full-width primary button at the top.
+// The most used action, as a full-width button at the top in a soft indigo tint (indigo
+// text on it: 7.0:1 light, 6.4:1 dark).
+//
+// The words sit in the middle of the button and the plus just left of them. A grid of
+// three columns does that: the plus in the first (pushed to its right edge), the words
+// (the text itself, without an element of its own) in the middle one, and an empty third
+// column as wide as the first, so the middle one is exactly centred.
 .newTicket {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
+  column-gap: var(--space-2);
   height: 2.5rem;
   margin-bottom: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 22%, var(--color-primary-soft));
   border-radius: var(--radius-md);
   font-weight: var(--font-weight-semibold);
   text-decoration: none;
-  color: var(--color-on-primary);
-  background: var(--color-primary);
-  box-shadow: var(--shadow-sm);
+  color: var(--color-primary-hover);
+  background: var(--color-primary-soft);
 
-  &:hover {
-    background: var(--color-primary-hover);
+  > svg {
+    justify-self: end;
   }
 
-  // On its own page it gets a ring, so the sidebar still shows where you are.
+  &:hover {
+    border-color: var(--color-primary);
+  }
+
+  // On its own page it is filled, so the sidebar still shows where you are.
   &[aria-current='page'] {
-    outline: 2px solid var(--color-primary-soft);
-    outline-offset: 2px;
+    border-color: var(--color-primary);
+    color: var(--color-on-primary);
+    background: var(--color-primary);
   }
 }
 
