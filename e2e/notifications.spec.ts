@@ -162,5 +162,7 @@ test('no emails for someone who switched them off', async ({ page, request }) =>
   // Not even the confirmation email. Emails are sent a moment after the request, so
   // give one the time to arrive before looking.
   await page.waitForTimeout(1000);
-  expect(await emailSubjects(request, requester.email)).toEqual([]);
+  // (The only email is the one every new account gets, with its password link: ADR-012.)
+  const subjects = await emailSubjects(request, requester.email);
+  expect(subjects.filter((subject) => !subject.includes('choose your password'))).toEqual([]);
 });

@@ -3,10 +3,10 @@
 // change is allowed, performs it and writes the audit entry.
 import type {
   CreateUserRequest,
+  CreateUserResponse,
   Page,
   PaginationQuery,
   Role,
-  TemporaryPasswordResponse,
   UpdateUserRequest,
   User,
   UserListQuery,
@@ -16,8 +16,9 @@ import type {
 } from '@stubbi/shared';
 import { prisma } from '../../db.ts';
 import { recordAudit } from '../../lib/audit.ts';
-import { ConflictError, ForbiddenError, NotFoundError } from '../../lib/errors.ts';
-import { generateTemporaryPassword, hashPassword } from '../../lib/password.ts';
+import { ConflictError, ForbiddenError, HttpError, NotFoundError } from '../../lib/errors.ts';
+import { unusablePasswordHash } from '../../lib/password.ts';
+import { sendPasswordLink } from '../auth/password-links.service.ts';
 import { isUniqueConstraintError } from '../../lib/prisma-errors.ts';
 import { escapeLikePattern } from '../../lib/search.ts';
 import { revokeAllTokensForUser } from '../../lib/tokens.ts';
@@ -156,9 +157,7 @@ export async function getUser(id: number): Promise<User> {
 export async function createUser(
   actorId: number,
   input: CreateUserRequest,
-): Promise<TemporaryPasswordResponse> {
-  const temporaryPassword = generateTemporaryPassword();
-
+): Promise<CreateUserResponse> {
   let user: DbUser;
   try {
     user = await prisma.user.create({
@@ -166,8 +165,10 @@ export async function createUser(
         email: input.email,
         fullName: input.fullName,
         role: input.role,
-        passwordHash: hashPassword(temporaryPassword),
-        mustChangePassword: true,
+        // ADR-012: no password the admin could see. The person chooses one with the
+        // emailed link; until then nobody can log in to the account.
+        passwordHash: unusablePasswordHash(),
+        mustChangePassword: false,
       },
     });
   } catch (err: unknown) {
@@ -183,7 +184,16 @@ export async function createUser(
     details: { email: user.email, role: user.role },
   });
 
-  return { user: toUser(user), temporaryPassword };
+  // The account exists either way; if the email didn't go out, the admin can send a new
+  // link with *Reset password*.
+  let emailSent = true;
+  try {
+    await sendPasswordLink(user, 'NEW_ACCOUNT', actorId);
+  } catch {
+    emailSent = false;
+  }
+
+  return { user: toUser(user), emailSent };
 }
 
 // The fields an admin may change, used to work out which ones actually changed.
@@ -302,26 +312,37 @@ export async function updateUser(
 }
 
 /**
- * Sets a new temporary password for a user who forgot theirs (there is no reset by
- * email, docs/vision-and-features.md §9). The user must choose their own at the next
- * login, and every session they have ends now.
+ * An admin resets someone's password (ADR-012): the person gets an email with a link to
+ * choose a new one, and the admin never sees a password. First the email goes out; only
+ * if it did does the old password stop working and every session end (the author's
+ * choice: a reset usually means the password leaked). If the email can't be sent, nothing
+ * changes and the admin is told. Two-factor login is not touched.
  */
-export async function resetPassword(
-  actorId: number,
-  id: number,
-): Promise<TemporaryPasswordResponse> {
+export async function resetPassword(actorId: number, id: number): Promise<User> {
   const existing = await prisma.user.findUnique({ where: { id } });
   if (!existing) throw new NotFoundError('User not found.');
+  if (!existing.isActive) {
+    throw new ConflictError('This account is deactivated. Reactivate it first.');
+  }
 
-  const temporaryPassword = generateTemporaryPassword();
+  try {
+    await sendPasswordLink(existing, 'ADMIN_RESET', actorId);
+  } catch {
+    throw new HttpError(
+      502,
+      'EMAIL_NOT_SENT',
+      'The email with the link could not be sent, so nothing was changed. Try again later.',
+    );
+  }
+
   const updated = await prisma.user.update({
     where: { id },
-    data: { passwordHash: hashPassword(temporaryPassword), mustChangePassword: true },
+    data: { passwordHash: unusablePasswordHash(), mustChangePassword: false },
   });
-
+  await prisma.loginChallenge.deleteMany({ where: { userId: id } });
   await revokeAllTokensForUser(id);
-  // No details: the audit log must never hold a password, and nothing else changed.
+  // No details: the audit log must never hold a password or a link.
   await recordAudit({ actorId, action: 'USER_PASSWORD_RESET', entityType: 'User', entityId: id });
 
-  return { user: toUser(updated), temporaryPassword };
+  return toUser(updated);
 }

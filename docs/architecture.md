@@ -273,6 +273,7 @@ sequenceDiagram
 - A handler runs on its own: the request doesn't wait for it, and a failure in it (say, the mail server is down) is logged and never fails the request. The price is that a notification can, rarely, be lost if the server stops in that moment; the ticket and its history are never affected.
 - `notifications.events.ts` holds every rule about who is told (docs/vision-and-features.md §9 *Notifications*). Whatever the rules pick, the last step leaves out everyone who may not see the ticket (the same rule as `canView`), so a notification can never tell someone about a ticket they can't open. The sentence is stored with the notification, as it was written.
 - Emails are plain text and go through `lib/mailer.ts`. Without `SMTP_HOST` no emails are sent and everything else works, which is how the automated tests run.
+- **Password links** (ADR-012) are emails too, sent by `modules/auth/password-links.service.ts` straight away (not through the event bus), because the request has to know whether the email went out: an admin's reset changes nothing if it didn't.
 
 ### 5.2 Request lifecycle
 
@@ -625,6 +626,7 @@ erDiagram
     USER ||--o{ REFRESH_TOKEN : "has"
     USER ||--o{ RECOVERY_CODE : "has"
     USER ||--o{ LOGIN_CHALLENGE : "is logging in with"
+    USER ||--o{ PASSWORD_TOKEN : "may set a password with"
     USER ||--o{ TICKET : "requests"
     USER ||--o{ TICKET : "creates"
     TICKET ||--o{ TICKET_ASSIGNEE : "has"
@@ -837,10 +839,11 @@ Tables are added step by step, so each migration stays small:
 | 8 | No new tables: indexes on `Ticket.resolvedAt` and `Ticket.closedAt` for the reports |
 | 9 | `SlaTarget`, and the ticket columns `responseDueAt`, `resolutionDueAt`, `firstRespondedAt`; `Article`, and the full-text search indexes on tickets, comments and articles (see *Full-text search*); the ticket columns `rating` (with a database check for 1 to 5), `ratingComment`, `ratedAt` and the history type `RATED`; the category column `teamId` (team queues); the user columns `totpSecret`, `totpEnabledAt`, `totpLastStep` and the tables `RecoveryCode` and `LoginChallenge` (two-factor login) |
 | 10 | No new tables: indexes on `Comment(authorId, isInternal)` and `TicketEvent(actorId)` for the profile statistics (see *Performance*) |
+| 12 | `PasswordToken` and the enum `PasswordTokenKind` (`NEW_ACCOUNT`, `ADMIN_RESET`, `FORGOTTEN`): emailed one-time links to choose a password, stored as SHA-256 hashes with expiry, `usedAt`, `voidedAt` and who sent them (ADR-012) |
 
 ## 8. Authentication & authorization
 
-Tokens: [ADR-006](adr/006-authentication.md). Roles and authorization: [ADR-007](adr/007-roles-and-authorization.md).
+Tokens: [ADR-006](adr/006-authentication.md). Roles and authorization: [ADR-007](adr/007-roles-and-authorization.md). Passwords set through emailed one-time links: [ADR-012](adr/012-password-links-by-email.md) (`password-links.service.ts`; the pages `/forgot-password` and `/set-password`, which read the token after `#` and keep it while the form is sent).
 
 ```mermaid
 sequenceDiagram

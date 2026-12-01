@@ -59,10 +59,10 @@ flowchart LR
 
 ### Account lifecycle
 
-1. An admin creates the account (name, email, role) and sets a **temporary password**.
-2. On first login the user **must choose a new password** before doing anything else.
-3. Users can change their own password in their profile. Every new password must be **at least 8 characters** and contain an upper-case letter, a lower-case letter, a digit and a special character. The same rules apply to the temporary password an admin sets.
-4. If a user forgets their password, an admin sets a new temporary password (step 2 applies again).
+1. An admin creates the account (name, email, role). The person gets an **email with a link** to choose their password (valid 24 hours); the admin never sees a password ([ADR-012](adr/012-password-links-by-email.md)).
+2. Accounts that still have a temporary password from before ADR-012 (e.g. the seeded demo requester) **must choose a new password** at the first login before doing anything else.
+3. Users can change their own password in their profile. Every new password must be **at least 8 characters** and contain an upper-case letter, a lower-case letter, a digit and a special character.
+4. **Forgot your password?** on the login page emails a link (valid 1 hour); the old password keeps working until a new one is set. An admin can also reset a password: the old one stops at once and the person gets a link (valid 24 hours). Neither touches two-factor login.
 5. **Two-factor login** ([ADR-010](adr/010-two-factor-login.md)): Support and Admin must also set up a code from an authenticator app, right after their first password change and before anything else. Requesters may turn it on on their profile. If someone loses their phone and their recovery codes, an admin resets it and they set it up again.
 6. Admins **deactivate** accounts instead of deleting them, so ticket history stays intact. Deactivated users can't log in.
 
@@ -159,7 +159,7 @@ Priority uses MoSCoW: **Must** / **Should** / **Could**.
 |---|---|---|---|---|---|
 | F-01 | Authentication | Login, logout, sessions | Must | 3 | Done |
 | F-02 | Role-based access control | Role and ownership checks enforced in the API | Must | 3 | Done |
-| F-03 | Password management | Forced password change on first login, change own password, admin sets temporary password | Must | 3–4 | Done |
+| F-03 | Password management | Change own password; since [ADR-012](adr/012-password-links-by-email.md) (2026-12-01) a new account and an admin's reset email a one-time link to choose the password (the admin never sees one), and *Forgot your password?* on the login page emails one too; the old password keeps working until the new one is set. Two-factor login is never changed by it | Must | 3–4, 12 | Done |
 | F-04 | User management | Admin creates, edits and deactivates accounts and assigns roles | Must | 4 | Done |
 | F-05 | Categories | Admin manages ticket categories | Must | 4 | Done |
 | F-06 | Create ticket | Form with title, description, category and priority (the requester suggests one, default Medium; Support may change it later). Attachments come in Step 6 | Must | 5 | Done |
@@ -247,7 +247,7 @@ Follow-up decisions made in Step 1 for simplicity, accepted by the author togeth
 
 - **No teams/queues.** With one organisation and one Support role, every Support user sees all tickets. Teams can come back as a Step 9 candidate if needed.
 - **Five statuses** instead of six: the draft's *Open* status was dropped, because being assigned is already shown by the assignee field.
-- **No password reset by email.** Admins set a temporary password instead, which fits admin-managed accounts.
+- ~~**No password reset by email.** Admins set a temporary password instead, which fits admin-managed accounts.~~ Replaced on 2026-12-01 by [ADR-012](adr/012-password-links-by-email.md): passwords are set through emailed one-time links, admins never see a password, and the login page has *Forgot your password?*. Asking for a link changes nothing until the password is actually set, so nobody can be locked out by someone else asking.
 
 Decisions for Step 6 (comments and attachments), from the author (2026-11-03):
 

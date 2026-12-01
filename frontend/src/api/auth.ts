@@ -5,6 +5,8 @@ import type {
   LoginCodeRequest,
   LoginRequest,
   PublicUser,
+  ForgotPasswordRequest,
+  SetPasswordRequest,
 } from '@stubbi/shared';
 import { apiFetch, clearAccessToken, setAccessToken, setSessionLostHandler } from './client.ts';
 
@@ -82,6 +84,36 @@ export async function getCurrentUser(): Promise<PublicUser> {
   const user = await apiFetch('/auth/me', publicUserSchema);
   cachedUser = user;
   return user;
+}
+
+// A 204 answer has no body to check.
+const noContent = { parse: () => undefined };
+
+/**
+ * POST /api/auth/password-forgotten (ADR-012): asks for a link by email. The API answers
+ * the same whether or not the email belongs to an account.
+ */
+export function requestPasswordLink(data: ForgotPasswordRequest): Promise<void> {
+  return apiFetch<void>('/auth/password-forgotten', noContent, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+}
+
+/**
+ * POST /api/auth/password-token (ADR-012): chooses a password with an emailed link. Every
+ * session of the person ends, so this browser forgets its login too; the next login asks
+ * for the two-factor code as usual.
+ */
+export async function setPasswordWithLink(data: SetPasswordRequest): Promise<void> {
+  await apiFetch<void>('/auth/password-token', noContent, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  clearAccessToken();
+  cachedUser = null;
 }
 
 /** POST /api/auth/logout. Clears the local token and cached user even if the

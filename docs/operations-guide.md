@@ -34,7 +34,7 @@ flowchart LR
 | Address | What |
 |---|---|
 | http://localhost:8080 | Stubbi |
-| http://localhost:8026 | Mailpit: every email Stubbi sends, instead of delivering it |
+| http://localhost:8026 | Mailpit: every email Stubbi sends, instead of delivering it. New accounts' and reset passwords' **links to choose a password** arrive here too (ADR-012): open the email and click the link |
 
 Both are reachable from this computer only (`127.0.0.1`). The data lives in two Docker volumes: `pgdata` (the database) and `uploads` (attached files). They survive stopping, restarting and rebuilding the containers.
 

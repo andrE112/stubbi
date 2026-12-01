@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createAdmin, createSupport, logIn, logOut, uniqueName } from './helpers.ts';
+import {
+  createAdmin,
+  createSupport,
+  logIn,
+  logOut,
+  passwordLinkFor,
+  uniqueName,
+} from './helpers.ts';
 
 // End-to-end tests for the admin screens (Step 4): managing accounts and categories.
 // They log in with the demo accounts but only change accounts they create themselves.
@@ -10,7 +17,7 @@ function uniqueEmail(): string {
   return `e2e-${Date.now()}-${Math.floor(Math.random() * 1000)}@stubbi.local`;
 }
 
-test('an admin creates an account and the new user must set their own password', async ({
+test('an admin creates an account and the new user chooses their password from the email', async ({
   page,
   request,
 }) => {
@@ -27,33 +34,34 @@ test('an admin creates an account and the new user must set their own password',
   await page.getByLabel('Role', { exact: true }).selectOption('SUPPORT');
   await page.getByRole('button', { name: 'Create user' }).click();
 
-  // The temporary password is shown once, for the admin to pass on.
-  const passwordField = page.getByTestId('temporary-password');
-  await expect(passwordField).toBeVisible();
-  const temporaryPassword = (await passwordField.innerText()).trim();
-  expect(temporaryPassword.length).toBeGreaterThan(8);
-
-  await page
-    .getByRole('button', { name: /close|done/i })
-    .first()
-    .click();
+  // ADR-012: the admin sees no password, only that a link was emailed.
+  const created = page.getByRole('dialog', { name: 'User created' });
+  await expect(created.getByRole('status')).toContainText('We emailed Tess Tester');
+  await created.getByRole('button', { name: 'Done' }).click();
   // Found with the search: other tests' accounts can push it off the first page.
   await page.getByLabel('Search').fill(email);
   await page.getByRole('button', { name: 'Apply filters' }).click();
   await expect(page.getByRole('table').getByText(email)).toBeVisible();
-
-  // The new user can log in, and has to choose their own password first.
   await logOut(page);
-  await logInExpectingPasswordChange(page, email, temporaryPassword);
+
+  // The new user opens the link from the email, chooses a password and logs in; as
+  // Support they set up two-factor login first.
+  const { path } = await passwordLinkFor(request, email);
+  await choosePasswordWithLink(page, path, 'Tess!Tester9');
+  await page.getByRole('link', { name: 'Log in' }).click();
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill('Tess!Tester9');
+  await page.getByRole('button', { name: /log in/i }).click();
+  await expect(page).toHaveURL(/\/two-factor\/setup$/);
 });
 
-async function logInExpectingPasswordChange(page: Page, email: string, password: string) {
-  await page.goto('/login');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: /log in/i }).click();
-
-  await expect(page).toHaveURL(/\/change-password/);
+/** Opens the emailed link and chooses a password on its page (ADR-012). */
+async function choosePasswordWithLink(page: Page, path: string, password: string) {
+  await page.goto(path);
+  await page.getByLabel('New password', { exact: true }).fill(password);
+  await page.getByLabel('Repeat new password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Save password' }).click();
+  await expect(page.getByRole('heading', { name: 'Password saved' })).toBeVisible();
 }
 
 test('support staff cannot reach the admin pages', async ({ page, request }) => {

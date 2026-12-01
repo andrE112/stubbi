@@ -5,12 +5,13 @@ import {
   createAdmin,
   createRequester,
   createSupport,
-  createUserWithTemporaryPassword,
+  createUserThroughApi,
   enterCode,
   logIn,
   logOut,
   nextCode,
   openProfile,
+  passwordLinkFor,
   uniqueName,
 } from './helpers.ts';
 import type { E2EUser } from './helpers.ts';
@@ -42,22 +43,20 @@ test('a new Support account sets up two-factor login first, and can use a recove
   page,
   request,
 }) => {
-  const { email, temporaryPassword } = await createUserWithTemporaryPassword(
-    request,
-    'Tara Twofactor',
-    'SUPPORT',
-  );
+  const { email } = await createUserThroughApi(request, 'Tara Twofactor', 'SUPPORT');
   const user: E2EUser = { email, password: 'Two!Factor9' };
 
-  // 1. First login: a new password, then the setup page, before any other page.
-  await page.goto('/login');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(temporaryPassword);
-  await page.getByRole('button', { name: /log in/i }).click();
-  await page.getByLabel('Current password', { exact: true }).fill(temporaryPassword);
+  // 1. The password from the emailed link (ADR-012), then the first login goes to the setup
+  // page, before any other page.
+  const { path } = await passwordLinkFor(request, email);
+  await page.goto(path);
   await page.getByLabel('New password', { exact: true }).fill(user.password);
   await page.getByLabel('Repeat new password', { exact: true }).fill(user.password);
-  await page.getByRole('button', { name: /change password|save/i }).click();
+  await page.getByRole('button', { name: 'Save password' }).click();
+  await page.getByRole('link', { name: 'Log in' }).click();
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(user.password);
+  await page.getByRole('button', { name: /log in/i }).click();
   await expect(page).toHaveURL(/\/two-factor\/setup$/);
   await page.goto('/tickets');
   await expect(page).toHaveURL(/\/two-factor\/setup$/);

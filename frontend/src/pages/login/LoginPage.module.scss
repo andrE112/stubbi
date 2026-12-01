@@ -187,3 +187,9 @@
     @include mixins.focus-ring;
   }
 }
+
+// "Forgot your password?" under the form.
+.forgot {
+  align-self: flex-start;
+  font-size: var(--font-size-sm);
+}

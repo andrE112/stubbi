@@ -1,0 +1,16 @@
+.linkSent {
+  display: grid;
+  gap: var(--space-4);
+
+  p {
+    margin: 0;
+  }
+}
+
+// The email didn't go out: the warning colours, so it isn't missed.
+.warning {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+}

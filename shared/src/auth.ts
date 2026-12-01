@@ -43,6 +43,21 @@ export const changePasswordRequestSchema = z.object({
 });
 export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
 
+/** "Forgot your password?" on the login page (ADR-012): just the email address. */
+export const forgotPasswordRequestSchema = z.object({ email: emailSchema });
+export type ForgotPasswordRequest = z.infer<typeof forgotPasswordRequestSchema>;
+
+/**
+ * Choosing a password with an emailed link (ADR-012): the token from the link and the new
+ * password. A token is 43 characters (32 random bytes in base64url); anything far from
+ * that is refused before it reaches the database.
+ */
+export const setPasswordRequestSchema = z.object({
+  token: z.string().min(20, 'This link is not valid.').max(200, 'This link is not valid.'),
+  newPassword: passwordSchema,
+});
+export type SetPasswordRequest = z.infer<typeof setPasswordRequestSchema>;
+
 /** The parts of a user account that may be sent to the browser. Never the password hash. */
 export const publicUserSchema = z.object({
   id: z.number().int().positive(),

@@ -1,9 +1,13 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import {
   createAdmin,
-  createUserWithTemporaryPassword,
+  createRequester,
+  createSupport,
+  emailCountFor,
   enterCode,
   logOut,
+  passwordLinkFor,
   uniqueName,
 } from './helpers.ts';
 
@@ -48,24 +52,69 @@ test('logging out returns to the login page', async ({ page, request }) => {
   await logOut(page);
 });
 
-test('a new user must choose a password before using the app', async ({ page, request }) => {
-  const user = await createUserWithTemporaryPassword(request, 'Nina Newcomer');
+test('a forgotten password: the old one keeps working until a new one is set from the email', async ({
+  page,
+  request,
+}) => {
+  const person = await createRequester(request, uniqueName('Fiona'));
+  const before = await emailCountFor(request, person.email);
+
   await page.goto('/login');
-  await fillLogin(page, user.email, user.temporaryPassword);
+  await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible();
+  await page.getByLabel('Email').fill(person.email);
+  await page.getByRole('button', { name: 'Send link' }).click();
+  await expect(page.getByRole('status')).toContainText('If an account exists for this email');
+  await expect.poll(() => emailCountFor(request, person.email)).toBe(before + 1);
 
-  // The new account still has the temporary password.
-  await expect(page).toHaveURL(/\/change-password/);
+  // Someone else could have asked: nothing changed, the old password still works.
+  await page.goto('/login');
+  await fillLogin(page, person.email, person.password);
+  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+  await logOut(page);
 
-  // Trying to leave keeps the user on the change-password page.
-  await page.goto('/');
-  await expect(page).toHaveURL(/\/change-password/);
+  // Using the link sets the new password; the old one stops working.
+  const { path } = await passwordLinkFor(request, person.email);
+  await choosePasswordWithLink(page, path, 'Fresh!Start9');
+  await page.goto('/login');
+  await fillLogin(page, person.email, person.password);
+  await expect(page.getByRole('alert')).toBeVisible();
+  await fillLogin(page, person.email, 'Fresh!Start9');
+  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
 
-  const newPassword = 'Fresh!Start9';
-  await page.getByLabel('Current password', { exact: true }).fill(user.temporaryPassword);
-  await page.getByLabel('New password', { exact: true }).fill(newPassword);
-  await page.getByLabel('Repeat new password', { exact: true }).fill(newPassword);
-  await page.getByRole('button', { name: /change password|save/i }).click();
-
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText('Nina Newcomer')).toBeVisible();
+  // The link worked once.
+  await logOut(page);
+  await page.goto(path);
+  await page.getByLabel('New password', { exact: true }).fill('Third!Time9');
+  await page.getByLabel('Repeat new password', { exact: true }).fill('Third!Time9');
+  await page.getByRole('button', { name: 'Save password' }).click();
+  await expect(page.getByRole('alert')).toContainText('no longer valid');
 });
+
+test('after a password reset, two-factor login still asks for the code', async ({
+  page,
+  request,
+}) => {
+  const support = await createSupport(request, uniqueName('Sven'));
+  await request.post('/api/auth/password-forgotten', { data: { email: support.email } });
+
+  const { path } = await passwordLinkFor(request, support.email);
+  support.password = 'After!Reset9';
+  await choosePasswordWithLink(page, path, support.password);
+
+  await page.goto('/login');
+  await fillLogin(page, support.email, support.password);
+  // The authenticator code is still needed, from the same app as before.
+  await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
+  await enterCode(page, support);
+  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+});
+
+/** Opens the emailed link and chooses a password on its page (ADR-012). */
+async function choosePasswordWithLink(page: Page, path: string, password: string) {
+  await page.goto(path);
+  await page.getByLabel('New password', { exact: true }).fill(password);
+  await page.getByLabel('Repeat new password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Save password' }).click();
+  await expect(page.getByRole('heading', { name: 'Password saved' })).toBeVisible();
+}

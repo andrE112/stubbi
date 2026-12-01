@@ -21,6 +21,9 @@ import styles from './AppLayout.module.scss';
 // This is also where AuthProvider (frontend/src/auth/AuthContext.tsx) is mounted,
 // seeded with the root loader's result, so every page below can read the current
 // user with useAuth() instead of looking up route loader data by id.
+// The login page and the two password pages of ADR-012 bring their own frame.
+const PUBLIC_FRAME_PATHS = ['/login', '/forgot-password', '/set-password'];
+
 export function AppLayout() {
   const { user, notifications, activeTickets } = useLoaderData<typeof rootLoader>();
 
@@ -170,7 +173,7 @@ function AppShell({
 
   // The login page brings its own frame (the indigo panel with the name, and the theme
   // switch), so it gets the whole window (ADR-011).
-  if (!user && location.pathname === '/login') {
+  if (!user && PUBLIC_FRAME_PATHS.includes(location.pathname)) {
     return (
       <div className={styles.public}>
         {skipLink}

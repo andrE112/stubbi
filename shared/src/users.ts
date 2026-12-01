@@ -70,14 +70,15 @@ export const updateUserRequestSchema = z
 export type UpdateUserRequest = z.infer<typeof updateUserRequestSchema>;
 
 /**
- * Returned when an admin creates an account or sets a new temporary password.
- * The password is shown **once**, for the admin to pass on; only its hash is stored.
+ * Returned when an admin creates an account (ADR-012): the account, and whether the email
+ * with the person's "set your password" link went out. If it didn't, the admin can send a
+ * new link with *Reset password*. No password is ever sent to the admin.
  */
-export const temporaryPasswordResponseSchema = z.object({
+export const createUserResponseSchema = z.object({
   user: userSchema,
-  temporaryPassword: z.string(),
+  emailSent: z.boolean(),
 });
-export type TemporaryPasswordResponse = z.infer<typeof temporaryPasswordResponseSchema>;
+export type CreateUserResponse = z.infer<typeof createUserResponseSchema>;
 
 /**
  * A user as a choice in a dropdown, e.g. "assign to" or "create on behalf of".

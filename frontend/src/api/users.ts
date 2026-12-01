@@ -1,7 +1,7 @@
 import {
   DEFAULT_PAGE_SIZE,
   pageSchema,
-  temporaryPasswordResponseSchema,
+  createUserResponseSchema,
   userListItemSchema,
   userOptionSchema,
   userSchema,
@@ -10,7 +10,7 @@ import type {
   CreateUserRequest,
   Page,
   Role,
-  TemporaryPasswordResponse,
+  CreateUserResponse,
   UpdateUserRequest,
   User,
   UserOption,
@@ -58,9 +58,12 @@ export function listUsers(filters: UserFilters = {}): Promise<Page<UserListItem>
   return apiFetch(query ? `/users?${query}` : '/users', userPageSchema);
 }
 
-/** POST /api/users. The answer holds the temporary password, which the API shows only once. */
-export function createUser(data: CreateUserRequest): Promise<TemporaryPasswordResponse> {
-  return apiFetch('/users', temporaryPasswordResponseSchema, {
+/**
+ * POST /api/users. The person gets an email with a link to choose their password (ADR-012);
+ * the answer says whether it went out. No password is ever sent back.
+ */
+export function createUser(data: CreateUserRequest): Promise<CreateUserResponse> {
+  return apiFetch('/users', createUserResponseSchema, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -99,9 +102,12 @@ export function endUserSessions(id: number): Promise<void> {
   return apiFetch<void>(`/users/${id}/sessions`, noContent, { method: 'DELETE' });
 }
 
-/** POST /api/users/:id/password-reset. Sets a new temporary password, shown only once. */
-export function resetUserPassword(id: number): Promise<TemporaryPasswordResponse> {
-  return apiFetch(`/users/${id}/password-reset`, temporaryPasswordResponseSchema, {
+/**
+ * POST /api/users/:id/password-reset (ADR-012): emails the person a link to choose a new
+ * password; their old one and their sessions stop at once. Answers the user.
+ */
+export function resetUserPassword(id: number): Promise<User> {
+  return apiFetch(`/users/${id}/password-reset`, userSchema, {
     method: 'POST',
   });
 }

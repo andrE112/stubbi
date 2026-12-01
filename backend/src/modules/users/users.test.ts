@@ -4,17 +4,14 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-  authResponseSchema,
   pageSchema,
-  passwordSchema,
-  temporaryPasswordResponseSchema,
+  createUserResponseSchema,
   userListItemSchema,
   userSchema,
   type Role,
 } from '@stubbi/shared';
 import { prisma } from '../../db.ts';
 import { closeAllStreams } from '../notifications/notifications.stream.ts';
-import { verifyPassword } from '../../lib/password.ts';
 import {
   DEFAULT_PASSWORD,
   cleanUpTestData,
@@ -23,6 +20,10 @@ import {
   startTestServer,
   trackUser,
 } from '../../test-helpers.ts';
+
+// ADR-012: creating a user and resetting a password send an email with a link. No email
+// leaves the tests; password-links.test.ts reads the links and follows them.
+vi.mock('../../lib/mailer.ts', () => ({ sendEmail: vi.fn(() => Promise.resolve()) }));
 
 const app = startTestServer();
 
@@ -313,7 +314,7 @@ describe('GET /api/users/:id', () => {
 });
 
 describe('POST /api/users', () => {
-  it('creates a user whose temporary password works for logging in', async () => {
+  it('creates a user and emails them a link, never answering with a password', async () => {
     const admin = await createAdmin();
     const email = `New-${uniqueTag()}@Stubbi.local`;
 
@@ -324,52 +325,21 @@ describe('POST /api/users', () => {
     });
     expect(response.status).toBe(201);
 
-    const { user, temporaryPassword } = temporaryPasswordResponseSchema.parse(response.body);
+    const { user, emailSent } = createUserResponseSchema.parse(response.body);
     trackUser(user.id);
     expect(user).toMatchObject({
       email: email.toLowerCase(),
       fullName: 'New Person',
       role: 'ADMIN',
       isActive: true,
-      mustChangePassword: true,
+      mustChangePassword: false,
     });
-    // The generated password follows the same rules as a password a user chooses.
-    expect(passwordSchema.safeParse(temporaryPassword).success).toBe(true);
+    expect(emailSent).toBe(true);
+    // Nothing in the answer resembles a password (ADR-012).
+    expect(Object.keys(response.body as object).sort()).toEqual(['emailSent', 'user']);
 
-    // Only a hash is stored.
-    const stored = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
-    expect(stored.passwordHash).not.toContain(temporaryPassword);
-    expect(verifyPassword(temporaryPassword, stored.passwordHash)).toBe(true);
-
-    // The real login accepts it, and the session is limited until the password is changed.
-    const { response: loginResponse } = await app.login(user.email, temporaryPassword);
-    expect(loginResponse.status).toBe(200);
-    const auth = authResponseSchema.parse(loginResponse.body);
-    expect(auth.user.mustChangePassword).toBe(true);
-
-    const blocked = await app.request('GET', '/api/users', { token: auth.accessToken });
-    expectApiError(blocked, 403, 'PASSWORD_CHANGE_REQUIRED');
-  });
-
-  it('generates a different password every time', async () => {
-    const admin = await createAdmin();
-    const passwords = new Set<string>();
-
-    for (let i = 0; i < 3; i += 1) {
-      const response = await app.request('POST', '/api/users', {
-        token: admin.token,
-        body: {
-          email: `pw-${uniqueTag()}@stubbi.local`,
-          fullName: 'Password Person',
-          role: 'REQUESTER',
-        },
-      });
-      const { user, temporaryPassword } = temporaryPasswordResponseSchema.parse(response.body);
-      trackUser(user.id);
-      passwords.add(temporaryPassword);
-    }
-
-    expect(passwords.size).toBe(3);
+    // Nobody can log in until the person chooses a password with the link.
+    expect((await app.login(user.email, DEFAULT_PASSWORD)).response.status).toBe(401);
   });
 
   it('answers 409 CONFLICT for an email that is already used, whatever its case', async () => {
@@ -404,13 +374,13 @@ describe('POST /api/users', () => {
     expectApiError(missing, 400, 'VALIDATION_ERROR');
   });
 
-  it('writes an audit entry without the password', async () => {
+  it('writes an audit entry', async () => {
     const admin = await createAdmin();
     const response = await app.request('POST', '/api/users', {
       token: admin.token,
       body: { email: `audit-${uniqueTag()}@stubbi.local`, fullName: 'Audited', role: 'SUPPORT' },
     });
-    const { user, temporaryPassword } = temporaryPasswordResponseSchema.parse(response.body);
+    const { user } = createUserResponseSchema.parse(response.body);
     trackUser(user.id);
 
     const entries = await auditEntriesFor(user.id);
@@ -422,7 +392,6 @@ describe('POST /api/users', () => {
       entityId: user.id,
       details: { email: user.email, role: 'SUPPORT' },
     });
-    expect(JSON.stringify(entries[0])).not.toContain(temporaryPassword);
   });
 });
 
@@ -717,7 +686,7 @@ describe('last-admin guard', () => {
 });
 
 describe('POST /api/users/:id/password-reset', () => {
-  it('sets a new temporary password, forces a change and ends all sessions', async () => {
+  it('stops the old password and every session at once, and answers without a password', async () => {
     const admin = await createAdmin();
     // Without two-factor login, so the logins below sign in straight away.
     const target = await createTestUser({ role: 'SUPPORT', twoFactor: false });
@@ -727,46 +696,28 @@ describe('POST /api/users/:id/password-reset', () => {
       token: admin.token,
     });
     expect(response.status).toBe(200);
-    const { user, temporaryPassword } = temporaryPasswordResponseSchema.parse(response.body);
-    expect(user).toMatchObject({ id: target.id, mustChangePassword: true });
-    expect(passwordSchema.safeParse(temporaryPassword).success).toBe(true);
+    expect(userSchema.parse(response.body)).toMatchObject({ id: target.id });
 
-    // The old password and the old session are dead; the new password works but is temporary.
+    // The old password and the old session are dead; the emailed link is the way back in
+    // (password-links.test.ts).
     expect((await app.login(target.email, DEFAULT_PASSWORD)).response.status).toBe(401);
     expectApiError(
       await app.request('POST', '/api/auth/refresh', { refreshToken }),
       401,
       'UNAUTHENTICATED',
     );
-
-    const { response: loginResponse } = await app.login(target.email, temporaryPassword);
-    expect(loginResponse.status).toBe(200);
-    expect(authResponseSchema.parse(loginResponse.body).user.mustChangePassword).toBe(true);
   });
 
-  it('forces a change even for a user who had already chosen their own password', async () => {
-    const admin = await createAdmin();
-    const target = await createTestUser({ mustChangePassword: false });
-
-    await app.request('POST', `/api/users/${target.id}/password-reset`, { token: admin.token });
-
-    const stored = await prisma.user.findUniqueOrThrow({ where: { id: target.id } });
-    expect(stored.mustChangePassword).toBe(true);
-  });
-
-  it('writes an audit entry without the password', async () => {
+  it('writes an audit entry', async () => {
     const admin = await createAdmin();
     const target = await createTestUser();
 
-    const response = await app.request('POST', `/api/users/${target.id}/password-reset`, {
-      token: admin.token,
-    });
-    const { temporaryPassword } = temporaryPasswordResponseSchema.parse(response.body);
+    await app.request('POST', `/api/users/${target.id}/password-reset`, { token: admin.token });
 
     const entries = await auditEntriesFor(target.id);
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ actorId: admin.id, action: 'USER_PASSWORD_RESET' });
-    expect(JSON.stringify(entries[0])).not.toContain(temporaryPassword);
+    expect(entries[0]!.details).toBeNull();
   });
 
   it('answers 404 for an unknown user', async () => {

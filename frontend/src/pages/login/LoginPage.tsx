@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Form, redirect, useActionData, useNavigation } from 'react-router';
+import { Form, Link, redirect, useActionData, useNavigation } from 'react-router';
 import type { ActionFunctionArgs } from 'react-router';
 import { loginCodeRequestSchema, loginRequestSchema } from '@stubbi/shared';
 import { getCachedUser, login, loginWithCode } from '../../api/auth.ts';
@@ -147,6 +147,10 @@ export function LoginPage() {
           {submitting ? 'Logging in…' : 'Log in'}
         </Button>
       </Form>
+      {/* ADR-012: a link by email to choose a new password. */}
+      <Link to="/forgot-password" className={styles.forgot}>
+        Forgot your password?
+      </Link>
     </LoginFrame>
   );
 }
@@ -154,9 +158,10 @@ export function LoginPage() {
 /**
  * The login page's frame (ADR-011): an indigo panel with the name and what Stubbi is for,
  * next to the form (on a phone, above it). The app's header is left out on this page
- * (AppLayout.tsx), so the sun/moon button sits at the top of the form's side.
+ * (AppLayout.tsx), so the sun/moon button sits at the top of the form's side. The
+ * "Forgot your password?" and "Choose your password" pages use it too (ADR-012).
  */
-function LoginFrame({ children }: { children: ReactNode }) {
+export function LoginFrame({ children }: { children: ReactNode }) {
   return (
     <div className={styles.frame}>
       <section className={styles.brand} aria-label="Stubbi">

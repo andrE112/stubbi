@@ -97,11 +97,50 @@ export function asAdmin(): { Authorization: string } {
   return { Authorization: `Bearer ${adminToken()}` };
 }
 
+/** Mailpit, the mail catcher of the dev stack and CI: its web API lists the emails it got. */
+const MAILPIT = process.env.MAILPIT_URL ?? 'http://localhost:8025';
+
+/**
+ * The "choose your password" link of the newest email to this address (ADR-012), read
+ * from Mailpit as the person would open it: `/set-password#token=…`. Waits a little for
+ * the email to arrive.
+ */
+export async function passwordLinkFor(request: APIRequestContext, email: string) {
+  let link: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const search = await request.get(
+          `${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`,
+        );
+        const { messages } = (await search.json()) as { messages: { ID: string }[] };
+        if (messages.length === 0) return undefined;
+        // Newest first.
+        const message = await request.get(`${MAILPIT}/api/v1/message/${messages[0]!.ID}`);
+        const { Text } = (await message.json()) as { Text: string };
+        link = /https?:\/\/\S+\/set-password#token=[A-Za-z0-9_-]+/.exec(Text)?.[0];
+        return link;
+      },
+      { timeout: 10_000 },
+    )
+    .toBeTruthy();
+  const url = new URL(link!);
+  return { path: `${url.pathname}${url.hash}`, token: url.hash.slice('#token='.length) };
+}
+
+/** How many emails Mailpit got for this address so far. */
+export async function emailCountFor(request: APIRequestContext, email: string) {
+  const search = await request.get(
+    `${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`,
+  );
+  return ((await search.json()) as { messages: unknown[] }).messages.length;
+}
+
 /**
  * Creates a user through the API, as an admin would: a requester unless another role is
- * given. The account still has its temporary password, so the first login asks for a new one.
+ * given (ADR-012: the person gets an email with a link to choose their password).
  */
-export async function createUserWithTemporaryPassword(
+export async function createUserThroughApi(
   request: APIRequestContext,
   fullName: string,
   role: 'REQUESTER' | 'SUPPORT' | 'ADMIN' = 'REQUESTER',
@@ -113,11 +152,12 @@ export async function createUserWithTemporaryPassword(
     headers: asAdmin(),
   });
   expect(created.status()).toBe(201);
-  const { user, temporaryPassword } = (await created.json()) as {
+  const { user, emailSent } = (await created.json()) as {
     user: { id: number };
-    temporaryPassword: string;
+    emailSent: boolean;
   };
-  return { id: user.id, email, temporaryPassword };
+  expect(emailSent).toBe(true);
+  return { id: user.id, email };
 }
 
 /**
@@ -144,26 +184,23 @@ async function createReadyUser(
   fullName: string,
   role: 'REQUESTER' | 'SUPPORT' | 'ADMIN',
 ): Promise<E2EUser> {
-  const { id, email, temporaryPassword } = await createUserWithTemporaryPassword(
-    request,
-    fullName,
-    role,
-  );
+  const { id, email } = await createUserThroughApi(request, fullName, role);
 
-  const userLogin = await request.post('/api/auth/login', {
-    data: { email, password: temporaryPassword },
+  // The password, chosen with the emailed link (its own browser test is in auth.spec.ts).
+  const { token } = await passwordLinkFor(request, email);
+  const chosen = await request.post('/api/auth/password-token', {
+    data: { token, newPassword: NEW_PASSWORD },
   });
-  const user = (await userLogin.json()) as { accessToken: string };
-  const changed = await request.post('/api/auth/password', {
-    data: { currentPassword: temporaryPassword, newPassword: NEW_PASSWORD },
-    headers: { Authorization: `Bearer ${user.accessToken}` },
-  });
-  expect(changed.ok()).toBe(true);
+  expect(chosen.status()).toBe(204);
   if (role === 'REQUESTER') return { id, email, password: NEW_PASSWORD, fullName };
 
   // Support and Admin set up two-factor login before anything else, here through the API
   // as the setup page would (its own test is two-factor.spec.ts).
-  const { accessToken } = (await changed.json()) as { accessToken: string };
+  const userLogin = await request.post('/api/auth/login', {
+    data: { email, password: NEW_PASSWORD },
+  });
+  expect(userLogin.ok()).toBe(true);
+  const { accessToken } = (await userLogin.json()) as { accessToken: string };
   const headers = { Authorization: `Bearer ${accessToken}` };
   const setup = await request.post('/api/auth/two-factor/setup', {
     data: { password: NEW_PASSWORD },
