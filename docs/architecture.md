@@ -112,6 +112,11 @@ Charts are own components (§6 *Charts*): no chart library was needed for the da
   - Because that is outside the range those packages declare, it was verified, not assumed: with a deliberately broken probe file in place, ESLint checked **the same 107 files and reported exactly the same problems** before and after the change.
   - **When to remove it:** once ESLint and typescript-eslint depend on `minimatch` 11 themselves. Check with `npm view eslint dependencies.minimatch`.
 
+**Dependency update of 2026-12-01:** two new advisories made CI's `npm audit` fail.
+- `react-router` 8.4.0 → 8.5.3 (high: a denial of service during server-side rendering and prototype pollution in its data deserializer; Stubbi renders only in the browser, but the fix is a minor update within version 8). It adds no new packages.
+- `cross-spawn` 7.0.6 → 7.1.2 (critical: command injection on Windows when spawning batch files; used by ESLint and the Prisma CLI's tooling), a lockfile update inside the range they already allow.
+- **Result:** `npm audit` reports 0 vulnerabilities again; every check and the end-to-end tests pass with the new versions.
+
 ## 4. Repository layout
 
 ```text
