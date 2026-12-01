@@ -2,6 +2,7 @@ import {
   DEFAULT_PAGE_SIZE,
   pageSchema,
   temporaryPasswordResponseSchema,
+  userListItemSchema,
   userOptionSchema,
   userSchema,
 } from '@stubbi/shared';
@@ -14,6 +15,7 @@ import type {
   User,
   UserOption,
   UserSortField,
+  UserListItem,
 } from '@stubbi/shared';
 import { apiFetch } from './client.ts';
 
@@ -22,7 +24,8 @@ import { apiFetch } from './client.ts';
 
 // The list answer is an object with `items`, `page`, `pageSize` and `total`;
 // pageSchema() builds the matching schema for any item type.
-const userPageSchema = pageSchema(userSchema);
+// The list's items also say whether the person is online (F-27).
+const userPageSchema = pageSchema(userListItemSchema);
 
 /** The filters the user list understands. Anything left out is not filtered. */
 export type UserFilters = {
@@ -36,7 +39,7 @@ export type UserFilters = {
 };
 
 /** GET /api/users, e.g. `/users?q=ada&role=ADMIN&page=2`. */
-export function listUsers(filters: UserFilters = {}): Promise<Page<User>> {
+export function listUsers(filters: UserFilters = {}): Promise<Page<UserListItem>> {
   // URLSearchParams takes care of escaping, so a search text like "a&b" stays safe.
   const params = new URLSearchParams();
   if (filters.q) params.set('q', filters.q);
@@ -86,6 +89,14 @@ export function listUserOptions(roles: Role[]): Promise<UserOption[]> {
 /** DELETE /api/users/:id/two-factor: switches someone's two-factor login off (lost phone). */
 export function resetUserTwoFactor(id: number): Promise<User> {
   return apiFetch(`/users/${id}/two-factor`, userSchema, { method: 'DELETE' });
+}
+
+// A 204 answer has no body to check.
+const noContent = { parse: () => undefined };
+
+/** DELETE /api/users/:id/sessions: logs someone out everywhere (F-27). */
+export function endUserSessions(id: number): Promise<void> {
+  return apiFetch<void>(`/users/${id}/sessions`, noContent, { method: 'DELETE' });
 }
 
 /** POST /api/users/:id/password-reset. Sets a new temporary password, shown only once. */

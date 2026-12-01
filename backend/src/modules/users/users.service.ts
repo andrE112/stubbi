@@ -12,15 +12,17 @@ import type {
   UserListQuery,
   UserSortField,
   UserOption,
+  UserListItem,
 } from '@stubbi/shared';
 import { prisma } from '../../db.ts';
 import { recordAudit } from '../../lib/audit.ts';
-import { ConflictError, NotFoundError } from '../../lib/errors.ts';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../lib/errors.ts';
 import { generateTemporaryPassword, hashPassword } from '../../lib/password.ts';
 import { isUniqueConstraintError } from '../../lib/prisma-errors.ts';
 import { escapeLikePattern } from '../../lib/search.ts';
 import { revokeAllTokensForUser } from '../../lib/tokens.ts';
 import { recordMembershipChange } from '../groups/groups.service.ts';
+import { onlineUserIds } from '../notifications/notifications.stream.ts';
 import type { Prisma, User as DbUser } from '../../generated/prisma/client.ts';
 
 const EMAIL_TAKEN = 'A user with this email address already exists.';
@@ -59,7 +61,9 @@ function userOrder(
 }
 
 /** One page of users, filtered and sorted by the query (by full name unless asked otherwise). */
-export async function listUsers(query: PaginationQuery & UserListQuery): Promise<Page<User>> {
+export async function listUsers(
+  query: PaginationQuery & UserListQuery,
+): Promise<Page<UserListItem>> {
   const { page, pageSize, q, role, isActive, sort, order } = query;
 
   // A filter set to `undefined` is simply left out of the query by Prisma.
@@ -86,7 +90,44 @@ export async function listUsers(query: PaginationQuery & UserListQuery): Promise
     }),
   ]);
 
-  return { items: users.map(toUser), page, pageSize, total };
+  // F-27: who is online now, and when each was last active (their newest session token:
+  // one is made at login and at every refresh, about every 10 minutes while the app is open).
+  const online = onlineUserIds();
+  const lastTokens = await prisma.refreshToken.groupBy({
+    by: ['userId'],
+    where: { userId: { in: users.map((user) => user.id) } },
+    _max: { createdAt: true },
+  });
+  const lastActive = new Map(lastTokens.map((row) => [row.userId, row._max.createdAt]));
+
+  return {
+    items: users.map((user) => ({
+      ...toUser(user),
+      isOnline: online.has(user.id),
+      lastActiveAt: lastActive.get(user.id)?.toISOString() ?? null,
+    })),
+    page,
+    pageSize,
+    total,
+  };
+}
+
+/**
+ * Ends every session of another user (F-27), e.g. a lost laptop or a shared computer left
+ * logged in: their refresh tokens are revoked, so no page of theirs can renew its access.
+ * As with a deactivation, a page they still have open stops working when its short-lived
+ * access token runs out, within ACCESS_TOKEN_MINUTES (10 by default; ADR-006).
+ * Not for oneself: that is what *Log out* is for.
+ */
+export async function endSessions(actorId: number, id: number): Promise<void> {
+  if (actorId === id) {
+    throw new ForbiddenError("You can't end your own sessions here. Log out instead.");
+  }
+  const existing = await prisma.user.findUnique({ where: { id } });
+  if (!existing) throw new NotFoundError('User not found.');
+
+  await revokeAllTokensForUser(id);
+  await recordAudit({ actorId, action: 'USER_SESSIONS_ENDED', entityType: 'User', entityId: id });
 }
 
 /**

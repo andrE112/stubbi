@@ -2,16 +2,18 @@
 // with fetch against the test database. Every test creates its own users with unique
 // names and emails, and the suite deletes them again afterwards.
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   authResponseSchema,
   pageSchema,
   passwordSchema,
   temporaryPasswordResponseSchema,
+  userListItemSchema,
   userSchema,
   type Role,
 } from '@stubbi/shared';
 import { prisma } from '../../db.ts';
+import { closeAllStreams } from '../notifications/notifications.stream.ts';
 import { verifyPassword } from '../../lib/password.ts';
 import {
   DEFAULT_PASSWORD,
@@ -776,5 +778,120 @@ describe('POST /api/users/:id/password-reset', () => {
       });
       expectApiError(response, 404, 'NOT_FOUND');
     }
+  });
+});
+
+describe('presence in the list (F-27)', () => {
+  // The list entry of one user, found by their unique email.
+  async function entryOf(adminToken: string, email: string) {
+    const response = await app.request('GET', `/api/users?q=${encodeURIComponent(email)}`, {
+      token: adminToken,
+    });
+    expect(response.status).toBe(200);
+    const page = pageSchema(userListItemSchema).parse(response.body);
+    return page.items.find((item) => item.email === email)!;
+  }
+
+  it('says who has the app open right now, and when someone was last active', async () => {
+    const admin = await createAdmin();
+    // A requester: logs in with the password alone and may open the live stream at once.
+    const target = await createTestUser();
+
+    // Never logged in: offline, never active.
+    expect(await entryOf(admin.token, target.email)).toMatchObject({
+      isOnline: false,
+      lastActiveAt: null,
+    });
+
+    // A login makes a session: that is when they were last active.
+    const before = Date.now();
+    await app.login(target.email, target.password);
+    const afterLogin = await entryOf(admin.token, target.email);
+    expect(afterLogin.isOnline).toBe(false);
+    expect(Date.parse(afterLogin.lastActiveAt!)).toBeGreaterThanOrEqual(before - 1000);
+
+    // The app open in a tab (its live stream): online, until the tab goes away.
+    const controller = new AbortController();
+    const stream = await fetch(`${app.baseUrl}/api/notifications/stream`, {
+      headers: { Authorization: `Bearer ${target.token}` },
+      signal: controller.signal,
+    });
+    expect(stream.status).toBe(200);
+    await vi.waitFor(async () =>
+      expect((await entryOf(admin.token, target.email)).isOnline).toBe(true),
+    );
+    controller.abort();
+    await vi.waitFor(async () =>
+      expect((await entryOf(admin.token, target.email)).isOnline).toBe(false),
+    );
+    closeAllStreams();
+  });
+});
+
+describe('DELETE /api/users/:id/sessions (F-27)', () => {
+  it('ends every session of the user: their refresh tokens stop working', async () => {
+    const admin = await createAdmin();
+    const target = await createTestUser({ role: 'SUPPORT', twoFactor: false });
+    const first = await app.login(target.email, target.password);
+    const second = await app.login(target.email, target.password);
+
+    const response = await app.request('DELETE', `/api/users/${target.id}/sessions`, {
+      token: admin.token,
+    });
+    expect(response.status).toBe(204);
+
+    for (const { refreshToken } of [first, second]) {
+      expectApiError(
+        await app.request('POST', '/api/auth/refresh', { refreshToken }),
+        401,
+        'UNAUTHENTICATED',
+      );
+    }
+    // Nothing else changed: they can simply log in again.
+    expect((await app.login(target.email, target.password)).response.status).toBe(200);
+  });
+
+  it('writes an audit entry', async () => {
+    const admin = await createAdmin();
+    const target = await createTestUser();
+
+    await app.request('DELETE', `/api/users/${target.id}/sessions`, { token: admin.token });
+
+    const entries = await prisma.auditLog.findMany({
+      where: { action: 'USER_SESSIONS_ENDED', entityId: target.id },
+    });
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ actorId: admin.id, entityType: 'User' });
+  });
+
+  it("is not for one's own sessions, nor for anyone but admins", async () => {
+    const admin = await createAdmin();
+    expectApiError(
+      await app.request('DELETE', `/api/users/${admin.id}/sessions`, { token: admin.token }),
+      403,
+      'FORBIDDEN',
+    );
+
+    const support = await createTestUser({ role: 'SUPPORT' });
+    const target = await createTestUser();
+    expectApiError(
+      await app.request('DELETE', `/api/users/${target.id}/sessions`, { token: support.token }),
+      403,
+      'FORBIDDEN',
+    );
+    expectApiError(
+      await app.request('DELETE', `/api/users/${target.id}/sessions`),
+      401,
+      'UNAUTHENTICATED',
+    );
+  });
+
+  it('answers 404 for an unknown user', async () => {
+    const admin = await createAdmin();
+    expectApiError(
+      await app.request('DELETE', '/api/users/999999999/sessions', { token: admin.token }),
+      404,
+      'NOT_FOUND',
+    );
   });
 });
