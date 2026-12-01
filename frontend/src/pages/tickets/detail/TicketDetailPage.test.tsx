@@ -654,6 +654,12 @@ describe('TicketDetailPage', () => {
       return callsTo(fetchStub, 'PUT', '/api/tickets/12/assignees').map(([, init]) => bodyOf(init));
     }
 
+    // Opens "Add" in the assignees bar and gives back its dropdown (people and groups).
+    async function openAdd() {
+      fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+      return screen.getByLabelText('Person or group') as HTMLSelectElement;
+    }
+
     // The names on the chips of the assign control.
     function chips() {
       const list = screen.queryByRole('list', { name: 'Assignees' });
@@ -674,26 +680,55 @@ describe('TicketDetailPage', () => {
       });
       renderTicketPage();
 
-      const select = (await screen.findByLabelText('Add an assignee')) as HTMLSelectElement;
+      const select = await openAdd();
       expect(callsTo(fetchStub, 'GET', '/api/users/options')[0][0]).toBe(
         '/api/users/options?role=SUPPORT&role=ADMIN',
       );
       expect(chips()).toEqual(['Sam Support']);
       // Only who isn't assigned yet can be added.
       expect(Array.from(select.options).map((option) => option.text)).toEqual([
-        'Choose a person…',
+        'Choose…',
         'Ada Admin',
       ]);
-      expect((screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(
+      expect((screen.getByRole('button', { name: 'Assign' }) as HTMLButtonElement).disabled).toBe(
         true,
       );
 
-      fireEvent.change(select, { target: { value: '1' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      fireEvent.change(select, { target: { value: 'person:1' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
 
       await waitFor(() => expect(sentLists(fetchStub)).toHaveLength(1));
       // The complete new list, in order: the API replaces the old one with it.
       expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [3, 1], groupIds: [] });
+    });
+
+    it('shows the assignees bar before the details, and closes "Add" again', async () => {
+      await stubTicketApiAs(adminUser, {
+        'GET /api/tickets/12': () => Response.json(ticketWith(staffActions, { assignees: [sam] })),
+        'GET /api/users/options': assigneeOptions,
+        'GET /api/categories': categories,
+      });
+      renderTicketPage();
+
+      const bar = await screen.findByRole('form', { name: 'Assign ticket' });
+      const details = screen.getByRole('complementary', { name: 'Ticket details' });
+      // Right under the title: before the details (and the conversation) in the page.
+      expect(bar.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      const add = screen.getByRole('button', { name: 'Add' });
+      expect(add.getAttribute('aria-expanded')).toBe('false');
+      const select = await openAdd();
+      expect(add.getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(select);
+
+      // Escape closes it and gives the focus back to "Add"; so does Cancel.
+      fireEvent.keyDown(select, { key: 'Escape' });
+      expect(screen.queryByLabelText('Person or group')).toBeNull();
+      expect(document.activeElement).toBe(add);
+      await openAdd();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByLabelText('Person or group')).toBeNull();
+      expect(document.activeElement).toBe(add);
     });
 
     it('has an "Assign to me" button only for somebody not assigned yet', async () => {
@@ -714,11 +749,11 @@ describe('TicketDetailPage', () => {
       // The admin in these tests has the user id 1.
       expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [3, 1], groupIds: [] });
 
-      // The page loads again: Ada is assigned now, so the button is gone, and so is the
-      // dropdown (everybody is assigned).
+      // The page loads again: Ada is assigned now, so the button is gone, and so is "Add"
+      // (everybody is assigned, and there are no groups).
       await waitFor(() => expect(chips()).toEqual(['Sam Support', 'Ada Admin']));
       expect(screen.queryByRole('button', { name: 'Assign to me' })).toBeNull();
-      expect(screen.queryByLabelText('Add an assignee')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
     });
 
     it('removes one person and keeps the others', async () => {
@@ -765,7 +800,7 @@ describe('TicketDetailPage', () => {
       });
       renderTicketPage();
 
-      await screen.findByLabelText('Add an assignee');
+      await screen.findByRole('form', { name: 'Assign ticket' });
       expect(chips()).toEqual(['Sam Support']);
       expect(screen.queryByRole('button', { name: 'Remove Sam Support' })).toBeNull();
       expect(screen.getByText(/needs at least one assignee/)).toBeTruthy();
@@ -782,7 +817,7 @@ describe('TicketDetailPage', () => {
       });
       renderTicketPage();
 
-      await screen.findByLabelText('Add an assignee');
+      await screen.findByRole('form', { name: 'Assign ticket' });
       expect(chips()).toEqual(['Former Support', 'Sam Support']);
       expect(screen.getByRole('button', { name: 'Remove Former Support' })).toBeTruthy();
     });
@@ -821,12 +856,12 @@ describe('TicketDetailPage', () => {
         });
         renderTicketPage();
 
-        await screen.findByLabelText('Add a group');
+        await screen.findByRole('form', { name: 'Assign ticket' });
         expect(chips()).toEqual(['Sam Support']);
         // (The "×" is the remove button's sign.)
         expect(groupBoxes()).toEqual([
-          'Network team×Ada Admin, Bo Builder',
-          'Old teaminactive×No members yet',
+          'Network teamAda Admin, Bo Builder×',
+          'Old teaminactiveNo members yet×',
         ]);
         expect(screen.getByRole('button', { name: 'Remove Network team' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Remove Old team' })).toBeTruthy();
@@ -845,16 +880,21 @@ describe('TicketDetailPage', () => {
         });
         renderTicketPage();
 
-        const select = (await screen.findByLabelText('Add a group')) as HTMLSelectElement;
-        // Only active groups that aren't assigned yet.
-        expect(Array.from(select.options).map((option) => option.text)).toEqual([
-          'Choose a group…',
-          'Printers',
+        const select = await openAdd();
+        // Only people and active groups that aren't assigned yet, in two groups of options.
+        expect(
+          Array.from(select.querySelectorAll('optgroup')).map((group) => [
+            group.label,
+            Array.from(group.children).map((option) => option.textContent),
+          ]),
+        ).toEqual([
+          ['People', ['Ada Admin']],
+          ['Groups', ['Printers']],
         ]);
-        const add = screen.getByRole('button', { name: 'Add group' }) as HTMLButtonElement;
+        const add = screen.getByRole('button', { name: 'Assign' }) as HTMLButtonElement;
         expect(add.disabled).toBe(true);
 
-        fireEvent.change(select, { target: { value: '8' } });
+        fireEvent.change(select, { target: { value: 'group:8' } });
         fireEvent.click(add);
 
         await waitFor(() => expect(sentLists(fetchStub)).toHaveLength(1));
@@ -872,10 +912,8 @@ describe('TicketDetailPage', () => {
         });
         renderTicketPage();
 
-        fireEvent.change(await screen.findByLabelText('Add an assignee'), {
-          target: { value: '1' },
-        });
-        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        fireEvent.change(await openAdd(), { target: { value: 'person:1' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
 
         await waitFor(() => expect(sentLists(fetchStub)).toHaveLength(1));
         expect(sentLists(fetchStub)[0]).toEqual({ assigneeIds: [3, 1], groupIds: [7] });
@@ -908,7 +946,7 @@ describe('TicketDetailPage', () => {
         renderTicketPage();
 
         // Only the group is left: it can't be removed, and nobody is "missing".
-        await screen.findByLabelText('Add a group');
+        await screen.findByRole('form', { name: 'Assign ticket' });
         expect(screen.queryByRole('button', { name: 'Remove Network team' })).toBeNull();
         expect(screen.getByText(/needs at least one assignee/)).toBeTruthy();
         expect(screen.queryByText('Nobody is assigned yet.')).toBeNull();
@@ -941,8 +979,8 @@ describe('TicketDetailPage', () => {
         });
         renderTicketPage();
 
-        fireEvent.change(await screen.findByLabelText('Add a group'), { target: { value: '7' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Add group' }));
+        fireEvent.change(await openAdd(), { target: { value: 'group:7' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
         const form = within(screen.getByRole('form', { name: 'Assign ticket' }));
         expect((await form.findByRole('alert')).textContent).toBe(
           'This group has been deactivated.',

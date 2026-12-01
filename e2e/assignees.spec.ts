@@ -31,8 +31,11 @@ test('several assignees, and mentioning a participant in a comment', async ({ pa
   await page.goto(ticketUrl);
   await page.getByRole('button', { name: 'Assign to me' }).click();
   await expect(page.getByRole('button', { name: `Remove ${support.fullName}` })).toBeVisible();
-  await page.getByLabel('Add an assignee').selectOption({ label: 'Ada Admin' });
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  // "Add" in the assignees bar opens one dropdown with people and groups.
+  const assignBar = page.getByRole('form', { name: 'Assign ticket' });
+  await assignBar.getByRole('button', { name: 'Add', exact: true }).click();
+  await assignBar.getByLabel('Person or group').selectOption({ label: 'Ada Admin' });
+  await assignBar.getByRole('button', { name: 'Assign', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Remove Ada Admin' })).toBeVisible();
 
   // Starting work adds nobody else; the history says who started it.
@@ -42,10 +45,10 @@ test('several assignees, and mentioning a participant in a comment', async ({ pa
   await expect(activity).toContainText(
     `${support.fullName} changed the status from New to In progress`,
   );
-  // Support and Admin see the assignees in the Assign box (the details don't repeat them).
-  const assignBox = page.getByRole('form', { name: 'Assign ticket' });
-  await expect(assignBox).toContainText(support.fullName!);
-  await expect(assignBox).toContainText('Ada Admin');
+  // Support and Admin see the assignees in the bar under the title (the details don't
+  // repeat them).
+  await expect(assignBar).toContainText(support.fullName!);
+  await expect(assignBar).toContainText('Ada Admin');
 
   // Typing @ suggests the ticket's participants; Tab picks the highlighted one.
   const comment = page.getByLabel('Comment', { exact: true });

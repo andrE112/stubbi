@@ -49,7 +49,8 @@ test('a ticket goes from New to Closed, and only the people involved can see it'
   await page.getByRole('link', { name: title }).click();
 
   await changeStatus(page, 'Start work');
-  // Support and Admin see the assignees in the Assign box (the details don't repeat them).
+  // Support and Admin see the assignees in the bar under the title (the details don't
+  // repeat them).
   const assignBox = page.getByRole('form', { name: 'Assign ticket' });
   await expect(assignBox.getByText(support.fullName!)).toBeVisible();
   await expect(page.getByRole('heading', { name: title }).locator('..')).toContainText(
