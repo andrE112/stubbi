@@ -4,6 +4,7 @@ import { Link, useLoaderData, useSearchParams } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import {
   ACTIVE_STATUSES,
+  DEFAULT_PAGE_SIZE,
   idQuerySchema,
   TICKET_PRIORITIES,
   TICKET_SEARCH_MAX_LENGTH,
@@ -25,9 +26,10 @@ import { requireUser } from '../../../auth/guards.ts';
 import { Avatar } from '../../../components/Avatar/Avatar.tsx';
 import { Button } from '../../../components/Button/Button.tsx';
 import { Icon } from '../../../components/Icon/Icon.tsx';
-import { Pagination } from '../../../components/Pagination/Pagination.tsx';
+import { LoadMore } from '../../../components/LoadMore/LoadMore.tsx';
 import { Table } from '../../../components/Table/Table.tsx';
 import type { TableColumn } from '../../../components/Table/Table.tsx';
+import { loadPages, PAGES_PARAM, readPageCount } from '../../../lists/pages.ts';
 import { readSort, sortForApi, useUrlSort, writeSort } from '../../../lists/sorting.ts';
 import type { Sort } from '../../../lists/sorting.ts';
 import { TicketPriorityBadge } from '../../../components/TicketPriorityBadge/TicketPriorityBadge.tsx';
@@ -41,7 +43,8 @@ import { PRIORITY_LABELS, STATUS_LABELS } from '../../../tickets/labels.ts';
 import styles from './TicketsPage.module.scss';
 
 // The filters as the address bar holds them, e.g.
-//   /tickets?assignee=me&status=NEW&q=printer&sort=priority&order=desc&page=2
+//   /tickets?assignee=me&status=NEW&q=printer&sort=priority&order=desc&pages=2
+// (`pages` is how many pages of the list are shown: lists/pages.ts.)
 // Everything is a string here (an empty string means "no filter"), because that is what
 // the text boxes and the dropdowns work with. Keeping the filters in the URL means a
 // reload, the back button and a shared link all show the same list (same idea as UsersPage).
@@ -59,7 +62,6 @@ type Filters = {
   createdTo: string;
   /** Only tickets past an SLA deadline (staff only; F-18). */
   overdue: boolean;
-  page: number;
 };
 
 /**
@@ -68,9 +70,9 @@ type Filters = {
  */
 type StatusFilter = TicketStatus | 'ACTIVE' | '';
 
-// What the filter bar is holding: the same as the filters, minus the tab and the page.
+// What the filter bar is holding: the same as the filters, minus the tab.
 // (The sort is chosen by clicking a column heading: lists/sorting.ts.)
-type Draft = Omit<Filters, 'assignee' | 'page'>;
+type Draft = Omit<Filters, 'assignee'>;
 
 // How long the search waits after the last key press before it searches (ADR-011: filters
 // apply at once, the search after a short pause in typing, or at once with Enter).
@@ -144,8 +146,6 @@ function toDay(value: string | null): string {
 }
 
 function readFilters(params: URLSearchParams, isStaff: boolean): Filters {
-  const page = Number(params.get('page'));
-
   return {
     // Requesters only ever see their own tickets, so they have no view tabs to read.
     assignee: isStaff ? toView(params.get('assignee')) : '',
@@ -158,7 +158,6 @@ function readFilters(params: URLSearchParams, isStaff: boolean): Filters {
     createdTo: toDay(params.get('createdTo')),
     // Requesters don't see deadlines, so they have no such filter either.
     overdue: isStaff && params.get('overdue') === 'true',
-    page: Number.isInteger(page) && page > 0 ? page : 1,
   };
 }
 
@@ -194,20 +193,26 @@ export async function ticketsLoader({ request }: LoaderFunctionArgs): Promise<Ti
 
   const params = new URL(request.url).searchParams;
   const filters = readFilters(params, isStaff);
+  const sort = sortForApi(readSort(params, TICKET_SORT), TICKET_SORT);
   const [tickets, categories] = await Promise.all([
-    listTickets({
-      assignee: filters.assignee || undefined,
-      q: filters.q || undefined,
-      // "Active" is not a status of its own: it asks for the three that are.
-      status: filters.status === 'ACTIVE' ? ACTIVE_STATUSES : filters.status || undefined,
-      priority: filters.priority || undefined,
-      categoryId: filters.categoryId ? Number(filters.categoryId) : undefined,
-      createdFrom: filters.createdFrom || undefined,
-      createdTo: filters.createdTo || undefined,
-      overdue: filters.overdue || undefined,
-      ...sortForApi(readSort(params, TICKET_SORT), TICKET_SORT),
-      page: filters.page,
-    }),
+    // As many pages as the address asks for (`pages`), as one list: it grows while the
+    // person scrolls (LoadMore).
+    loadPages(readPageCount(params), DEFAULT_PAGE_SIZE, (page, pageSize) =>
+      listTickets({
+        assignee: filters.assignee || undefined,
+        q: filters.q || undefined,
+        // "Active" is not a status of its own: it asks for the three that are.
+        status: filters.status === 'ACTIVE' ? ACTIVE_STATUSES : filters.status || undefined,
+        priority: filters.priority || undefined,
+        categoryId: filters.categoryId ? Number(filters.categoryId) : undefined,
+        createdFrom: filters.createdFrom || undefined,
+        createdTo: filters.createdTo || undefined,
+        overdue: filters.overdue || undefined,
+        ...sort,
+        page,
+        pageSize,
+      }),
+    ),
     // Staff may filter by a deactivated category too: older tickets keep their category.
     listCategories({ includeInactive: isStaff }),
   ]);
@@ -320,10 +325,10 @@ export function TicketsPage() {
     setSearchParams(next);
   }
 
-  // The address a view tab points to: the current filters with another tab, on page 1.
+  // The address a view tab points to: the current filters with another tab, from the top.
   function viewSearch(view: View): string {
     const next = new URLSearchParams(searchParams);
-    next.delete('page');
+    next.delete(PAGES_PARAM);
     if (view) {
       next.set('assignee', view);
     } else {
@@ -340,16 +345,6 @@ export function TicketsPage() {
       next.delete('order');
     }
     return next.toString();
-  }
-
-  function changePage(page: number) {
-    const next = new URLSearchParams(searchParams);
-    if (page > 1) {
-      next.set('page', String(page));
-    } else {
-      next.delete('page');
-    }
-    setSearchParams(next);
   }
 
   const heading = isStaff ? 'Tickets' : 'My tickets';
@@ -585,12 +580,8 @@ export function TicketsPage() {
         ))}
       </Table>
 
-      <Pagination
-        page={tickets.page}
-        pageSize={tickets.pageSize}
-        total={tickets.total}
-        onPageChange={changePage}
-      />
+      {/* More tickets load by themselves near the end of the list. */}
+      <LoadMore shown={tickets.items.length} total={tickets.total} noun="tickets" />
     </div>
   );
 }

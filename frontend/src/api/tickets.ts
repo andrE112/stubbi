@@ -1,4 +1,9 @@
-import { pageSchema, ticketDetailSchema, ticketListItemSchema } from '@stubbi/shared';
+import {
+  DEFAULT_PAGE_SIZE,
+  pageSchema,
+  ticketDetailSchema,
+  ticketListItemSchema,
+} from '@stubbi/shared';
 import type {
   ChangeStatusRequest,
   RateTicketRequest,
@@ -63,7 +68,10 @@ export function listTickets(filters: TicketFilters = {}): Promise<Page<TicketLis
   if (filters.order) params.set('order', filters.order);
   // Page 1 is what the API assumes when `page` is missing, so it is left out.
   if (filters.page && filters.page > 1) params.set('page', String(filters.page));
-  if (filters.pageSize) params.set('pageSize', String(filters.pageSize));
+  // The usual page size is what the API assumes when it is missing, so it is left out too.
+  if (filters.pageSize && filters.pageSize !== DEFAULT_PAGE_SIZE) {
+    params.set('pageSize', String(filters.pageSize));
+  }
   if (filters.overdue) params.set('overdue', 'true');
 
   const query = params.toString();

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useFetcher, useLoaderData, useSearchParams } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
-import { ROLES, USER_SORT, roleSchema } from '@stubbi/shared';
+import { DEFAULT_PAGE_SIZE, ROLES, USER_SORT, roleSchema } from '@stubbi/shared';
 import type { Page, Role, User } from '@stubbi/shared';
 import { listUsers } from '../../../api/users.ts';
 import { requireRole, requireUser } from '../../../auth/guards.ts';
@@ -10,7 +10,8 @@ import { ROLE_LABELS } from '../../../auth/roles.ts';
 import { Badge } from '../../../components/Badge/Badge.tsx';
 import { Button } from '../../../components/Button/Button.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
-import { Pagination } from '../../../components/Pagination/Pagination.tsx';
+import { LoadMore } from '../../../components/LoadMore/LoadMore.tsx';
+import { loadPages, readPageCount } from '../../../lists/pages.ts';
 import { Select } from '../../../components/Select/Select.tsx';
 import { Table } from '../../../components/Table/Table.tsx';
 import type { TableColumn } from '../../../components/Table/Table.tsx';
@@ -23,7 +24,8 @@ import { UserFormDialog } from './UserFormDialog.tsx';
 import type { usersAction } from './usersAction.ts';
 import styles from './UsersPage.module.scss';
 
-// The filters as the address bar holds them: /admin/users?q=ada&role=ADMIN&isActive=true&page=2
+// The filters as the address bar holds them: /admin/users?q=ada&role=ADMIN&isActive=true
+// (plus `pages`, how many pages of the list are shown: lists/pages.ts)
 // Everything is a string here (an empty string means "no filter"), because that is what
 // the text box and the dropdowns work with. Keeping the filters in the URL means a
 // reload, the back button and a shared link all show the same list.
@@ -31,12 +33,11 @@ type Filters = {
   q: string;
   role: Role | '';
   isActive: 'true' | 'false' | '';
-  page: number;
 };
 
-// What the filter form is holding: the same as the filters, minus the page.
+// What the filter form is holding: the same as the filters.
 // (The sort is chosen by clicking a column heading: lists/sorting.ts.)
-type Draft = Omit<Filters, 'page'>;
+type Draft = Filters;
 
 // The table's columns; all but "Actions" sort the list (a field of USER_SORT).
 const COLUMNS: TableColumn[] = [
@@ -61,13 +62,10 @@ function toIsActive(value: string | null): Filters['isActive'] {
 }
 
 function readFilters(params: URLSearchParams): Filters {
-  const page = Number(params.get('page'));
-
   return {
     q: params.get('q')?.trim() ?? '',
     role: toRole(params.get('role')),
     isActive: toIsActive(params.get('isActive')),
-    page: Number.isInteger(page) && page > 0 ? page : 1,
   };
 }
 
@@ -91,13 +89,17 @@ export async function usersLoader({ request }: LoaderFunctionArgs): Promise<User
 
   const params = new URL(request.url).searchParams;
   const filters = readFilters(params);
-  const users = await listUsers({
-    q: filters.q || undefined,
-    role: filters.role || undefined,
-    isActive: filters.isActive === '' ? undefined : filters.isActive === 'true',
-    ...sortForApi(readSort(params, USER_SORT), USER_SORT),
-    page: filters.page,
-  });
+  // As many pages as the address asks for, as one list that grows while scrolling.
+  const users = await loadPages(readPageCount(params), DEFAULT_PAGE_SIZE, (page, pageSize) =>
+    listUsers({
+      q: filters.q || undefined,
+      role: filters.role || undefined,
+      isActive: filters.isActive === '' ? undefined : filters.isActive === 'true',
+      ...sortForApi(readSort(params, USER_SORT), USER_SORT),
+      page,
+      pageSize,
+    }),
+  );
   return { users, filters, currentUserId: user.id };
 }
 
@@ -116,7 +118,7 @@ function formatDate(isoDate: string): string {
 
 export function UsersPage() {
   const { users, filters, currentUserId } = useLoaderData<typeof usersLoader>();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [, setSearchParams] = useSearchParams();
   // The column the list is sorted by, and what a click on a heading does (lists/sorting.ts).
   const { sort, onSort } = useUrlSort(USER_SORT);
   const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
@@ -162,16 +164,6 @@ export function UsersPage() {
     // The sort is not a filter, so it stays.
     const next = new URLSearchParams();
     writeSort(next, sort, USER_SORT);
-    setSearchParams(next);
-  }
-
-  function changePage(page: number) {
-    const next = new URLSearchParams(searchParams);
-    if (page > 1) {
-      next.set('page', String(page));
-    } else {
-      next.delete('page');
-    }
     setSearchParams(next);
   }
 
@@ -301,12 +293,7 @@ export function UsersPage() {
         ))}
       </Table>
 
-      <Pagination
-        page={users.page}
-        pageSize={users.pageSize}
-        total={users.total}
-        onPageChange={changePage}
-      />
+      <LoadMore shown={users.items.length} total={users.total} noun="users" />
 
       {/* A dialog only exists while it is open, so each opening starts from scratch.
           `key` makes React treat editing two different users as two separate dialogs. */}

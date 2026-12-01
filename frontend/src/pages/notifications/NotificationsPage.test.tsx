@@ -65,21 +65,22 @@ describe('NotificationsPage', () => {
     expect(links[0]!.textContent).toMatch(/^Unread: Sam Support replied on #41 Printer 1/);
   });
 
-  it('asks the API for the page in the address', async () => {
+  it('shows as many pages as the address says, and loads more at the end', async () => {
     const fetchStub = await stubApiAs(requesterUser, {
-      'GET /api/notifications': ({ url }) =>
-        Response.json(list({ page: Number(url.searchParams.get('page')), total: 45 })),
+      'GET /api/notifications': () => Response.json(list({ total: 45 })),
     });
-    renderAt('/notifications?page=2');
+    renderAt('/notifications?pages=2');
 
-    expect(await screen.findByText('Page 2 of 3')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(await screen.findByText('Page 3 of 3')).toBeTruthy();
+    expect(await screen.findByText('Showing 2 of 45 notifications')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    await waitFor(() => expect(callsTo(fetchStub, 'GET', '/api/notifications')).toHaveLength(2));
 
-    const pages = callsTo(fetchStub, 'GET', '/api/notifications').map(([input]) =>
-      new URL(input, 'http://localhost').searchParams.get('page'),
-    );
-    expect(pages).toEqual(['2', '3']);
+    // Two pages of 20, then three, each asked for at once from the start.
+    const asked = callsTo(fetchStub, 'GET', '/api/notifications').map(([input]) => {
+      const params = new URL(input, 'http://localhost').searchParams;
+      return `${params.get('page')}/${params.get('pageSize')}`;
+    });
+    expect(asked).toEqual(['1/40', '1/60']);
   });
 
   it('"Mark all as read" tells the API and shows the list again', async () => {
@@ -136,6 +137,6 @@ describe('NotificationsPage', () => {
     renderAt('/notifications');
 
     expect(await screen.findByText(/You have no notifications yet/)).toBeTruthy();
-    expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
 });

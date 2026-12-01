@@ -1,12 +1,13 @@
-import { Form, Link, useLoaderData, useNavigation, useSearchParams } from 'react-router';
+import { Form, Link, useLoaderData, useNavigation } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import { SEARCH_MAX_LENGTH } from '@stubbi/shared';
 import type { ArticleListItem } from '@stubbi/shared';
 import { articlePath, listArticles } from '../../api/articles.ts';
 import { requireUser } from '../../auth/guards.ts';
 import { Button } from '../../components/Button/Button.tsx';
-import { Pagination } from '../../components/Pagination/Pagination.tsx';
+import { LoadMore, useLoadingMore } from '../../components/LoadMore/LoadMore.tsx';
 import { TextField } from '../../components/TextField/TextField.tsx';
+import { loadPages, readPageCount } from '../../lists/pages.ts';
 import { ArticleBadges } from './ArticleBadges.tsx';
 import styles from './HelpPage.module.scss';
 
@@ -14,17 +15,15 @@ import styles from './HelpPage.module.scss';
 const PAGE_SIZE = 100;
 
 // Every role may read the knowledge base; the API decides which articles each one gets.
-// The search and the page number live in the address (/help?q=printer&page=2).
+// The search and how many pages are shown live in the address (/help?q=printer&pages=2);
+// the list grows while scrolling (lists/pages.ts).
 export async function helpLoader({ request }: LoaderFunctionArgs) {
   const user = await requireUser(request);
   const params = new URL(request.url).searchParams;
   const q = params.get('q')?.trim().slice(0, SEARCH_MAX_LENGTH) ?? '';
-  const page = Number(params.get('page'));
-  const articles = await listArticles({
-    q: q || undefined,
-    page: Number.isInteger(page) && page > 0 ? page : 1,
-    pageSize: PAGE_SIZE,
-  });
+  const articles = await loadPages(readPageCount(params), PAGE_SIZE, (page, pageSize) =>
+    listArticles({ q: q || undefined, page, pageSize }),
+  );
   return { articles, q, isStaff: user.role !== 'REQUESTER' };
 }
 
@@ -35,16 +34,10 @@ export async function helpLoader({ request }: LoaderFunctionArgs) {
  */
 export function HelpPage() {
   const { articles, q, isStaff } = useLoaderData<typeof helpLoader>();
-  // While another search loads, the old results stay, dimmed.
-  const loading = useNavigation().state === 'loading';
-  const [searchParams, setSearchParams] = useSearchParams();
-
-  function changePage(page: number) {
-    const next = new URLSearchParams(searchParams);
-    if (page > 1) next.set('page', String(page));
-    else next.delete('page');
-    setSearchParams(next);
-  }
+  // While another search loads, the old results stay, dimmed (but not while more of the
+  // same list loads at its end).
+  const loadingMore = useLoadingMore();
+  const loading = useNavigation().state === 'loading' && !loadingMore;
 
   return (
     <div className={styles.page}>
@@ -100,14 +93,7 @@ export function HelpPage() {
         )}
       </div>
 
-      {articles.total > articles.pageSize && (
-        <Pagination
-          page={articles.page}
-          pageSize={articles.pageSize}
-          total={articles.total}
-          onPageChange={changePage}
-        />
-      )}
+      <LoadMore shown={articles.items.length} total={articles.total} noun="articles" />
     </div>
   );
 }
