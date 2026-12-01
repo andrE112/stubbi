@@ -72,10 +72,12 @@ test('Support closes a duplicate, and afterwards nobody can change the ticket', 
 
   await logIn(page, support);
   await page.goto(ticketUrl);
+  // Closing without a solution waits in the "…" menu of the ticket's actions.
   await page
     .getByRole('group', { name: 'Ticket actions' })
-    .getByRole('button', { name: 'Close as…' })
+    .getByRole('button', { name: 'More actions' })
     .click();
+  await page.getByRole('button', { name: 'Close as…' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Reason').selectOption('DUPLICATE');
   await dialog.getByLabel(/^Comment/).fill('Same as the VPN ticket from this morning.');

@@ -43,7 +43,7 @@ flowchart TB
 | 9 | SLA & advanced features | Simple SLA plus extras chosen with the author | ✅ |
 | 10 | Quality & hardening | E2E suite, security and accessibility review, performance, demo data | ✅ |
 | 11 | Demo setup & thesis deliverables | One-command laptop demo, guides, final docs, defence material | ✅ |
-| 12 | Visual redesign | A more modern look: tokens, font, sidebar, icons, redesigned pages ([ADR-011](adr/011-visual-redesign.md)) | 🟨 (4 of 7 items) |
+| 12 | Visual redesign | A more modern look: tokens, font, sidebar, icons, redesigned pages ([ADR-011](adr/011-visual-redesign.md)) | 🟨 (5 of 7 items) |
 
 **MVP = Steps 0–6.** After Step 6 the system meets the thesis abstract: tickets can be created, assigned, tracked and resolved with role-based access.
 
@@ -360,7 +360,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [x] App shell: sidebar with icons and the active-ticket count, top bar with the avatar menu, phone navigation; own `Icon` component (2026-11-30: also `Avatar` and the *System / Light / Dark* theme choice in the account menu; below 1024 px the sidebar is a drawer)
 - [x] Shared components: buttons, badges with a dot and a fixed colour per status, priority arrows, stat tiles, file drop zone, avatars (2026-11-30: the avatars came with the app shell; *In progress* got its own violet; the dashboard's tiles show an icon and a small label instead of an orange fill)
 - [x] Dashboard and ticket list: new tiles and rows; filters that apply at once; relative times in lists (2026-11-30: the Category column stays a column, so the list can still be sorted by it)
-- [ ] Ticket page: two columns, timeline, deadlines panel, *Close as…* in a menu
+- [x] Ticket page: two columns, timeline, deadlines panel, *Close as…* in a menu (2026-11-30: the deadlines stay in the details box, each running one with a bar of the time used; *Delete* went into the menu too)
 - [ ] Login page with the brand panel
 - [ ] Contrast checked in both themes, end-to-end tests green, user guide and architecture docs updated
 

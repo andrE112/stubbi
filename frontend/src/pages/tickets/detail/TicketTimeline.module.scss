@@ -1,52 +1,127 @@
-.list {
+// The timeline (ADR-011): a thin vertical line on the left, with a small icon for each
+// change and the author's avatar for each comment. Both sit in a 2rem column on the line.
+.section {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
+
+  // The line, through the middle of the 2rem column.
+  &::before {
+    content: '';
+    position: absolute;
+    top: var(--space-2);
+    bottom: var(--space-2);
+    left: calc(1rem - 1px);
+    width: 2px;
+    background: var(--color-border);
+  }
 }
 
 // A change from the history: a quiet line, so the conversation stands out.
 .event {
-  padding: var(--space-2) var(--space-4);
-  border-left: 3px solid var(--color-border);
+  position: relative;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+// The round icon on the line; its ring in the page's colour cuts the line around it.
+.marker {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 0.125rem;
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
+  box-shadow: 0 0 0 3px var(--color-surface-muted);
+}
+
+.eventText {
+  min-width: 0;
+  padding-top: 0.25rem;
+}
+
+// The sentence and its time on one line, wrapping when narrow.
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
 }
 
 .sentence {
   margin: 0;
-  font-weight: var(--font-weight-medium);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-subtle);
 }
 
 .time {
-  font-size: var(--font-size-sm);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-regular);
   color: var(--color-text-muted);
 }
 
 // The note written with a change. `pre-wrap` keeps the author's line breaks.
 .eventComment {
   margin: var(--space-2) 0 0;
-  padding-left: var(--space-3);
-  border-left: 3px solid var(--color-border);
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-warning);
+  border-radius: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  background: var(--color-surface);
 }
 
-// A comment: a card, like the description.
+// A comment: the avatar on the line, the card next to it.
+.entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+
+  // The avatar's ring in the page's colour cuts the line around it.
+  > span:first-child {
+    box-shadow: 0 0 0 3px var(--color-surface-muted);
+  }
+}
+
 .comment {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
   padding: var(--space-3) var(--space-4);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 
-// An internal note: a tinted card with a thick edge, plus the "Internal note" badge, so
-// it is told apart from a public comment by more than its colour.
+// An internal note: a tinted card with an amber edge, plus the "Internal note" badge with
+// a lock, so it is told apart from a public comment by more than its colour.
 .internal {
   background: var(--color-warning-bg);
   border-color: var(--color-warning);
-  border-left-width: 4px;
 }
 
 .commentHeader {
@@ -57,7 +132,7 @@
 }
 
 .author {
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-semibold);
 }
 
 .body {

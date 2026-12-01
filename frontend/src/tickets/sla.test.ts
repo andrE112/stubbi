@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deadlineState, formatTimeUntil, isOverdue, overdueReason } from './sla.ts';
+import { deadlineState, formatTimeUntil, isOverdue, overdueReason, timeUsed } from './sla.ts';
 
 const now = new Date('2026-11-15T12:00:00Z');
 
@@ -63,5 +63,22 @@ describe('isOverdue and overdueReason', () => {
     expect(overdueReason({ ...sla, responseOverdue: true, resolutionOverdue: true })).toBe(
       'Past the response and the resolution deadline',
     );
+  });
+});
+
+describe('timeUsed', () => {
+  const created = '2026-11-30T08:00:00.000Z';
+  const due = '2026-11-30T16:00:00.000Z';
+
+  it('is the share of the time since creation, from 0 to 1', () => {
+    expect(timeUsed(created, due, new Date('2026-11-30T08:00:00.000Z'))).toBe(0);
+    expect(timeUsed(created, due, new Date('2026-11-30T12:00:00.000Z'))).toBe(0.5);
+    expect(timeUsed(created, due, new Date('2026-11-30T14:00:00.000Z'))).toBe(0.75);
+  });
+
+  it('stays between 0 and 1, also for a clock that is off or a deadline without time', () => {
+    expect(timeUsed(created, due, new Date('2026-11-30T07:00:00.000Z'))).toBe(0);
+    expect(timeUsed(created, due, new Date('2026-11-30T20:00:00.000Z'))).toBe(1);
+    expect(timeUsed(created, created)).toBe(1);
   });
 });

@@ -57,6 +57,18 @@ export function deadlineState(
   return { kind: 'running', label: `due ${formatTimeUntil(dueAt, now)}` };
 }
 
+/**
+ * How much of a deadline's time is used, from 0 to 1: the time since `from` (when the
+ * ticket was created, where both deadlines start) out of the whole time until `dueAt`.
+ * For the bar under a running deadline on the ticket page.
+ */
+export function timeUsed(from: string, dueAt: string, now = new Date()): number {
+  const start = Date.parse(from);
+  const total = Date.parse(dueAt) - start;
+  if (total <= 0) return 1;
+  return Math.min(1, Math.max(0, (now.getTime() - start) / total));
+}
+
 /** Is the ticket past any deadline right now? For the list's "Overdue" badge. */
 export function isOverdue(sla: TicketSla | null): boolean {
   return sla !== null && (sla.responseOverdue || sla.resolutionOverdue);

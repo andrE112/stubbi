@@ -72,12 +72,19 @@ function renderTicketPage(id = 12) {
   return router;
 }
 
-// The buttons in the row of ticket actions (not the ones inside dialogs or forms).
+// The buttons in the row of ticket actions (not the ones inside dialogs or forms), by their
+// text, or by their label for the "…" button that shows only an icon.
 function actionButtons() {
   const group = screen.getByRole('group', { name: 'Ticket actions' });
   return within(group)
     .getAllByRole('button')
-    .map((button) => button.textContent);
+    .map((button) => button.textContent || button.getAttribute('aria-label'));
+}
+
+/** Opens the "…" menu and clicks one of the actions in it. */
+async function chooseMoreAction(name: string) {
+  fireEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+  fireEvent.click(screen.getByRole('button', { name }));
 }
 
 /** The texts of the ticket's details (requester, assignees, …), each value as a whole. */
@@ -177,7 +184,10 @@ describe('TicketDetailPage', () => {
     renderTicketPage();
 
     await screen.findByRole('heading', { level: 1 });
-    expect(actionButtons()).toEqual(['Edit ticket', 'Ask requester', 'Resolve', 'Close as…']);
+    // Closing without a solution waits in the "…" menu.
+    expect(actionButtons()).toEqual(['Edit ticket', 'Ask requester', 'Resolve', 'More actions']);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('button', { name: 'Close as…' })).toBeTruthy();
   });
 
   it('offers Take it while no one is assigned, and sends it', async () => {
@@ -230,7 +240,8 @@ describe('TicketDetailPage', () => {
     renderTicketPage();
 
     await screen.findByRole('heading', { level: 1 });
-    expect(actionButtons()).toEqual(['Edit ticket', 'Delete']);
+    // Delete waits in the "…" menu.
+    expect(actionButtons()).toEqual(['Edit ticket', 'More actions']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit ticket' }));
     await screen.findByRole('dialog', { name: 'Edit ticket' });
@@ -500,7 +511,7 @@ describe('TicketDetailPage', () => {
       });
       renderTicketPage();
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Close as…' }));
+      await chooseMoreAction('Close as…');
       const dialog = await screen.findByRole('dialog', { name: 'Close as…' });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Close as…' }));
       expect(await screen.findByText('Choose why the ticket is closed.')).toBeTruthy();
@@ -795,7 +806,7 @@ describe('TicketDetailPage', () => {
           : [];
       }
 
-      it('shows each assigned group with its members, and in the details', async () => {
+      it('shows each assigned group with its members', async () => {
         await stubTicketApiAs(adminUser, {
           'GET /api/tickets/12': () =>
             Response.json(
@@ -819,9 +830,8 @@ describe('TicketDetailPage', () => {
         ]);
         expect(screen.getByRole('button', { name: 'Remove Network team' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Remove Old team' })).toBeTruthy();
-        expect(detailValues()).toContain(
-          'Sam Support, Network team (Ada Admin, Bo Builder), Old team',
-        );
+        // Staff see the assignees in this box only; the details don't repeat them.
+        expect(screen.queryByText('Assignees', { selector: 'dt' })).toBeNull();
       });
 
       it('adds a group, sending both complete lists', async () => {
@@ -971,7 +981,7 @@ describe('TicketDetailPage', () => {
       });
       const router = renderTicketPage();
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      await chooseMoreAction('Delete');
       await screen.findByRole('dialog', { name: 'Delete ticket' });
       // Nothing has been sent yet: the admin has to confirm.
       expect(callsTo(fetchStub, 'DELETE', '/api/tickets/12')).toHaveLength(0);
