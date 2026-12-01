@@ -50,6 +50,8 @@
   --shadow-primary: var(--shadow-sm);
   --fill-new-ticket: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
   --fill-new-ticket-hover: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
+  // New ticket's text: the main buttons' (a colour theme may give it its own, F-26).
+  --color-on-new-ticket: var(--color-on-fill-primary);
   --shadow-new-ticket: 0 6px 18px -6px rgb(99 102 241 / 70%);
   --shadow-new-ticket-hover: 0 10px 24px -6px rgb(124 58 237 / 75%);
   --fill-brand: var(--color-primary);

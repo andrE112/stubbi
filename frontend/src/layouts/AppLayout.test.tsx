@@ -139,6 +139,24 @@ describe('AppLayout navigation', () => {
     expect(localStorage.getItem('stubbi-theme')).toBeNull();
   });
 
+  it('offers the colour themes in the account menu', async () => {
+    await renderLayout(admin);
+    fireEvent.click(screen.getByRole('button', { name: 'Account: Ada Admin, Admin' }));
+    const colours = within(screen.getByRole('group', { name: 'Colours' }));
+    expect(colours.getAllByRole('radio')).toHaveLength(7);
+    expect(
+      (colours.getByRole('radio', { name: 'Legacy Lavender' }) as HTMLInputElement).checked,
+    ).toBe(true);
+
+    fireEvent.click(colours.getByRole('radio', { name: 'Deep Sea' }));
+    expect(document.documentElement.dataset.palette).toBe('deep-sea');
+    expect(localStorage.getItem('stubbi-palette')).toBe('deep-sea');
+    // Back to the app's own colours: nothing set, nothing stored.
+    fireEvent.click(colours.getByRole('radio', { name: 'Legacy Lavender' }));
+    expect(document.documentElement.dataset.palette).toBeUndefined();
+    expect(localStorage.getItem('stubbi-palette')).toBeNull();
+  });
+
   it('shows the notification bell to whoever is logged in, with the unread count', async () => {
     await renderLayout(null);
     expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull();

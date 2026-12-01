@@ -1,6 +1,8 @@
 // Imported once in main.tsx. Loads the design tokens, then a small reset
 // and base element styles that apply to the whole app.
 @use './tokens';
+// The colour themes (F-26): after the tokens, so a chosen theme replaces their colours.
+@use './palettes';
 @use './mixins';
 
 // Inter, the app's font (ADR-011), from the official release (assets/fonts/, with its

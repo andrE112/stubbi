@@ -4,6 +4,7 @@ import type { PublicUser } from '@stubbi/shared';
 import { ROLE_LABELS } from '../auth/roles.ts';
 import { Avatar } from '../components/Avatar/Avatar.tsx';
 import { Icon } from '../components/Icon/Icon.tsx';
+import { PaletteChoice } from '../components/PaletteChoice/PaletteChoice.tsx';
 import { ThemeChoice } from '../components/ThemeChoice/ThemeChoice.tsx';
 import styles from './AccountMenu.module.scss';
 
@@ -81,6 +82,7 @@ export function AccountMenu({ user, onLogout }: AccountMenuProps) {
           </Link>
           <div className={styles.section}>
             <ThemeChoice />
+            <PaletteChoice />
           </div>
           <button type="button" className={styles.item} onClick={onLogout}>
             <Icon name="logout" />

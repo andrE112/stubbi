@@ -1,0 +1,77 @@
+@use '../../styles/mixins';
+
+.choice {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.legend {
+  padding: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+// The themes one under the other, each a row with its colours and its name.
+.options {
+  display: grid;
+  gap: 2px;
+}
+
+.option {
+  // The real radio button sits inside, invisible; the row is what is drawn and clicked.
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-subtle);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-surface-subtle);
+  }
+
+  // The chosen one: a tinted row with a ring around its colours.
+  &:has(.radio:checked) {
+    color: var(--color-text);
+    font-weight: var(--font-weight-medium);
+    background: var(--color-surface-subtle);
+
+    .swatch {
+      box-shadow:
+        0 0 0 2px var(--color-surface),
+        0 0 0 4px var(--color-primary);
+    }
+  }
+
+  // Keyboard focus is on the hidden radio button, so the row shows the ring.
+  &:has(.radio:focus-visible) {
+    @include mixins.focus-ring;
+  }
+}
+
+// Three colours side by side in a small rounded box.
+.swatch {
+  display: inline-flex;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+
+  > span {
+    width: 0.75rem;
+    height: 1.125rem;
+  }
+}
+
+// Hidden from sight but still there for the keyboard and screen readers.
+.radio {
+  @include mixins.visually-hidden;
+}

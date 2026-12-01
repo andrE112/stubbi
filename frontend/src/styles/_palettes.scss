@@ -1,0 +1,321 @@
+@use 'sass:color';
+@use 'sass:map';
+
+// Colour themes (F-26): the person picks one in the account menu; theme/palette.ts puts
+// `data-palette="<id>"` on <html> (public/theme-init.js does it before the page is drawn).
+// Without the attribute the app keeps its own colours from _tokens.scss, "Legacy Lavender".
+//
+// Each theme has a light and a dark set, so it works with the light/dark choice (F-20):
+// the dark set wins whenever the dark theme shows, the same way as in _tokens.scss.
+// Only the colours that carry the theme change: backgrounds, borders, the accent (buttons,
+// links, the selected item, New ticket, the login panel) and the tint at the top. Text and
+// the status colours stay as they are, so they keep their meaning and contrast.
+//
+// Every pair was checked against WCAG AA (2026-12-01): text and the faint text on every
+// background and on the top tint at least 4.5:1, links at least 4.5:1, text on buttons,
+// New ticket and the login panel at least 4.5:1, form fields' edges at least 3:1. Change
+// a colour here only after checking its pairs again.
+$palettes: (
+  // Blue Serenity
+  'blue-serenity': (
+      light: (
+        page: #e2eafc,
+        surface: #f7f9fe,
+        sidebar: #edf2fb,
+        border: #ccdbfd,
+        border-strong: #737b8d,
+        primary: #2f55d4,
+        primary-hover: #2343b0,
+        on-primary: #ffffff,
+        primary-soft: #d7e3fc,
+        fill-from: #2f55d4,
+        fill-to: #2343b0,
+        on-fill: #ffffff,
+        new-from: #2f55d4,
+        new-to: #2343b0,
+        on-new: #ffffff,
+        tint: #c1d3fe,
+      ),
+      dark: (
+        page: #0e1424,
+        surface: #161e33,
+        sidebar: #121a2c,
+        border: #24304d,
+        border-strong: #6f7788,
+        primary: #abc4ff,
+        primary-hover: #c1d3fe,
+        on-primary: #0e1424,
+        primary-soft: #22305a,
+        fill-from: #abc4ff,
+        fill-to: #8fb0ff,
+        on-fill: #0e1424,
+        new-from: #abc4ff,
+        new-to: #8fb0ff,
+        on-new: #0e1424,
+        tint: #1c2848,
+      ),
+    ),
+  // Berry Twilight
+  'berry-twilight': (
+      light: (
+        page: #ede9f1,
+        surface: #fbf9fc,
+        sidebar: #f4f0f6,
+        border: #ddd3e3,
+        border-strong: #737b8d,
+        primary: #52366f,
+        primary-hover: #1d356d,
+        on-primary: #ffffff,
+        primary-soft: #ece1ee,
+        fill-from: #52366f,
+        fill-to: #1d356d,
+        on-fill: #ffffff,
+        new-from: #c23e73,
+        new-to: #86396e,
+        on-new: #ffffff,
+        tint: #e7d2e4,
+      ),
+      dark: (
+        page: #0f1a36,
+        surface: #1a2b55,
+        sidebar: #152447,
+        border: #2c3f74,
+        border-strong: #6f7788,
+        primary: #e58bb0,
+        primary-hover: #f2b3cc,
+        on-primary: #0f1a36,
+        primary-soft: #3b2d5c,
+        fill-from: #c23e73,
+        fill-to: #86396e,
+        on-fill: #ffffff,
+        new-from: #c23e73,
+        new-to: #86396e,
+        on-new: #ffffff,
+        tint: #2a2f63,
+      ),
+    ),
+  // Cool Coastal Vibes
+  'cool-coastal-vibes': (
+      light: (
+        page: #e6ebee,
+        surface: #fbfcfd,
+        sidebar: #f2f5f7,
+        border: #d5dbe1,
+        border-strong: #737b8d,
+        primary: #c00325,
+        primary-hover: #9e021e,
+        on-primary: #ffffff,
+        primary-soft: #fde3e7,
+        fill-from: #c00325,
+        fill-to: #9e021e,
+        on-fill: #ffffff,
+        new-from: #c00325,
+        new-to: #9e021e,
+        on-new: #ffffff,
+        tint: #d7dde8,
+      ),
+      dark: (
+        page: #1d1f2e,
+        surface: #2b2d42,
+        sidebar: #25273a,
+        border: #3d405a,
+        border-strong: #7a8299,
+        primary: #ff6b7d,
+        primary-hover: #ff8f9c,
+        on-primary: #1d1f2e,
+        primary-soft: #4a2a38,
+        fill-from: #d90429,
+        fill-to: #b00321,
+        on-fill: #ffffff,
+        new-from: #d90429,
+        new-to: #b00321,
+        on-new: #ffffff,
+        tint: #33364f,
+      ),
+    ),
+  // Dusk Harbor
+  'dusk-harbor': (
+      light: (
+        page: #e2eff1,
+        surface: #f7fbfb,
+        sidebar: #edf5f6,
+        border: #cbdde1,
+        border-strong: #737b8d,
+        primary: #555273,
+        primary-hover: #3f3d57,
+        on-primary: #ffffff,
+        primary-soft: #e3e2ee,
+        fill-from: #555273,
+        fill-to: #3f3d57,
+        on-fill: #ffffff,
+        new-from: #cf2f48,
+        new-to: #b5263d,
+        on-new: #ffffff,
+        tint: #cfe3e6,
+      ),
+      dark: (
+        page: #1f1e2b,
+        surface: #2c2a3d,
+        sidebar: #262536,
+        border: #403e57,
+        border-strong: #6f7788,
+        primary: #9eb0cf,
+        primary-hover: #c3d0e3,
+        on-primary: #1f1e2b,
+        primary-soft: #3a3a55,
+        fill-from: #cf2f48,
+        fill-to: #b5263d,
+        on-fill: #ffffff,
+        new-from: #cf2f48,
+        new-to: #b5263d,
+        on-new: #ffffff,
+        tint: #34334c,
+      ),
+    ),
+  // Deep Sea
+  'deep-sea': (
+      light: (
+        page: #e0e1dd,
+        surface: #f7f7f5,
+        sidebar: #ecedea,
+        border: #cfd2cf,
+        border-strong: #737b8d,
+        primary: #415a77,
+        primary-hover: #1b263b,
+        on-primary: #ffffff,
+        primary-soft: #dde3ea,
+        fill-from: #415a77,
+        fill-to: #1b263b,
+        on-fill: #ffffff,
+        new-from: #415a77,
+        new-to: #1b263b,
+        on-new: #ffffff,
+        tint: #c9d1db,
+      ),
+      dark: (
+        page: #0d1b2a,
+        surface: #1b263b,
+        sidebar: #142033,
+        border: #2a3a52,
+        border-strong: #6f7788,
+        primary: #9fb0c6,
+        primary-hover: #c3cfdc,
+        on-primary: #0d1b2a,
+        primary-soft: #263650,
+        fill-from: #415a77,
+        fill-to: #2d4260,
+        on-fill: #ffffff,
+        new-from: #415a77,
+        new-to: #2d4260,
+        on-new: #ffffff,
+        tint: #1b2c44,
+      ),
+    ),
+  // Vintage Vibes
+  'vintage-vibes': (
+      light: (
+        page: #ece3da,
+        surface: #fbf7f2,
+        sidebar: #f4ede5,
+        border: #dccfc2,
+        border-strong: #737b8d,
+        primary: #474973,
+        primary-hover: #161b33,
+        on-primary: #ffffff,
+        primary-soft: #e4e0ec,
+        fill-from: #474973,
+        fill-to: #161b33,
+        on-fill: #ffffff,
+        new-from: #474973,
+        new-to: #161b33,
+        on-new: #ffffff,
+        tint: #f1dac4,
+      ),
+      dark: (
+        page: #0d0c1d,
+        surface: #161b33,
+        sidebar: #121629,
+        border: #2b2f4f,
+        border-strong: #6f7788,
+        primary: #c9bfd0,
+        primary-hover: #f1dac4,
+        on-primary: #0d0c1d,
+        primary-soft: #2c2d4f,
+        fill-from: #f1dac4,
+        fill-to: #d9bfa6,
+        on-fill: #161b33,
+        new-from: #f1dac4,
+        new-to: #d9bfa6,
+        on-new: #161b33,
+        tint: #232848,
+      ),
+    )
+);
+
+// The tokens of one set. The in-between shades are mixed from the theme's colours:
+// a subtle area between the page and a card, a hover between the border and a card
+// (closer to the card in the dark set, so the faint text keeps 4.5:1 on it).
+@mixin palette-colors($c, $hover-mix) {
+  --color-primary: #{map.get($c, primary)};
+  --color-primary-hover: #{map.get($c, primary-hover)};
+  --color-on-primary: #{map.get($c, on-primary)};
+  --color-primary-soft: #{map.get($c, primary-soft)};
+  --color-surface: #{map.get($c, surface)};
+  --color-surface-muted: #{map.get($c, page)};
+  --color-surface-sidebar: #{map.get($c, sidebar)};
+  --color-surface-subtle: #{color.mix(map.get($c, page), map.get($c, surface), 70%)};
+  --color-surface-strong: #{color.mix(map.get($c, border), map.get($c, surface), $hover-mix)};
+  --color-border: #{map.get($c, border)};
+  --color-border-strong: #{map.get($c, border-strong)};
+
+  // Main buttons, New ticket and the login panel: gradients of the theme's accent.
+  --fill-primary: linear-gradient(
+    135deg,
+    #{map.get($c, fill-from)} 0%,
+    #{map.get($c, fill-to)} 100%
+  );
+  --fill-primary-hover: #{map.get($c, fill-to)};
+  --color-on-fill-primary: #{map.get($c, on-fill)};
+  --shadow-primary: 0 4px 14px -6px #{color.change(map.get($c, fill-from), $alpha: 0.7)};
+  --fill-new-ticket: linear-gradient(
+    135deg,
+    #{map.get($c, new-from)} 0%,
+    #{map.get($c, new-to)} 100%
+  );
+  --fill-new-ticket-hover: #{map.get($c, new-to)};
+  --color-on-new-ticket: #{map.get($c, on-new)};
+  --shadow-new-ticket: 0 6px 18px -6px #{color.change(map.get($c, new-from), $alpha: 0.75)};
+  --shadow-new-ticket-hover: 0 10px 24px -6px #{color.change(map.get($c, new-from), $alpha: 0.85)};
+  --fill-brand: radial-gradient(
+    130% 115% at 0% 0%,
+    #{map.get($c, fill-from)} 0%,
+    #{map.get($c, fill-to)} 100%
+  );
+  --color-on-brand: #{map.get($c, on-fill)};
+  --color-brand-detail: #{map.get($c, fill-to)};
+
+  // The tint at the top of the window, fainter on the sidebar.
+  --fill-page: linear-gradient(180deg, #{map.get($c, tint)} 0%, transparent 60%);
+  --fill-sidebar: linear-gradient(
+    180deg,
+    #{color.mix(map.get($c, tint), map.get($c, sidebar), 45%)} 0%,
+    transparent 50%
+  );
+}
+
+@each $id, $sets in $palettes {
+  :root[data-palette='#{$id}'] {
+    @include palette-colors(map.get($sets, light), 80%);
+  }
+
+  // Dark: chosen, or following a computer set to dark (as in _tokens.scss).
+  :root[data-palette='#{$id}'][data-theme='dark'] {
+    @include palette-colors(map.get($sets, dark), 50%);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root[data-palette='#{$id}']:not([data-theme='light']) {
+      @include palette-colors(map.get($sets, dark), 50%);
+    }
+  }
+}
