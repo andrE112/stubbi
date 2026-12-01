@@ -126,8 +126,18 @@
   align-items: flex-end;
 
   // The category choice (the Select's wrapper) takes the room; the button stays its size.
+  // A form field leaves space below itself for the next field; here the button is next to
+  // it, so the space goes and both line up at the bottom (as on the Reports page).
   > div {
     flex: 1 1 14rem;
+    margin-bottom: 0;
+  }
+
+  // As tall as the button next to it (the same height as on the Reports page).
+  select {
+    box-sizing: border-box;
+    height: 2.375rem;
+    padding-block: 0;
   }
 }
 
