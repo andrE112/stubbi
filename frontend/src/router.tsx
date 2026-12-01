@@ -39,6 +39,12 @@ import { newTicketAction } from './pages/tickets/new/newTicketAction.ts';
 import { TicketDetailPage, ticketLoader } from './pages/tickets/detail/TicketDetailPage.tsx';
 import { ticketAction } from './pages/tickets/detail/ticketAction.ts';
 import { ForbiddenPage } from './pages/forbidden/ForbiddenPage.tsx';
+import {
+  ForgotPasswordPage,
+  forgotPasswordAction,
+  forgotPasswordLoader,
+} from './pages/login/ForgotPasswordPage.tsx';
+import { SetPasswordPage, setPasswordAction } from './pages/login/SetPasswordPage.tsx';
 import { LoginPage, loginAction, loginLoader } from './pages/login/LoginPage.tsx';
 import { NotFoundPage } from './pages/not-found/NotFoundPage.tsx';
 import {
@@ -133,6 +139,20 @@ export const routes: RouteObject[] = [
             loader: loginLoader,
             action: loginAction,
             handle: { title: 'Log in' },
+          },
+          {
+            // ADR-012: "Forgot your password?" and the page the emailed link opens.
+            path: 'forgot-password',
+            element: <ForgotPasswordPage />,
+            loader: forgotPasswordLoader,
+            action: forgotPasswordAction,
+            handle: { title: 'Forgot your password?' },
+          },
+          {
+            path: 'set-password',
+            element: <SetPasswordPage />,
+            action: setPasswordAction,
+            handle: { title: 'Choose your password' },
           },
           {
             path: 'change-password',

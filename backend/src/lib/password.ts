@@ -1,7 +1,7 @@
 // Password hashing with Argon2id, built into Node.js 24 (ADR-006, ADR-002).
 // Parameters follow the OWASP Password Storage Cheat Sheet: 19 MiB of memory,
 // 2 passes, 1 thread. Hashing one password takes roughly 20 ms.
-import { argon2Sync, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { argon2Sync, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const ALGORITHM = 'argon2id';
 const MEMORY_KIB = 19456;
@@ -102,35 +102,11 @@ export function hashDummyPassword(): void {
 
 // Characters a temporary password is built from. Look-alikes (0/O, 1/l/I) are left
 // out, because an admin usually reads this password out or copies it by hand.
-const UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const LOWER = 'abcdefghijkmnopqrstuvwxyz';
-const DIGITS = '23456789';
-const SPECIAL = '!@#$%&*?';
-
-function pick(characters: string): string {
-  // randomInt from node:crypto is a cryptographically strong random number, unlike
-  // Math.random(), which would make generated passwords predictable.
-  return characters[randomInt(characters.length)]!;
-}
-
 /**
- * Builds a password for a new account, or for an admin resetting someone's password.
- * One character of each kind is included first, so the result always satisfies the
- * password rules in shared/src/auth.ts, then the rest is filled in and shuffled.
+ * A password hash nobody can log in with (ADR-012): the hash of 32 random bytes that are
+ * thrown away at once. For a new account until its owner chooses a password with the
+ * emailed link, and after an admin's reset, so the old password stops working at once.
  */
-export function generateTemporaryPassword(length = 14): string {
-  const everything = UPPER + LOWER + DIGITS + SPECIAL;
-  const characters = [pick(UPPER), pick(LOWER), pick(DIGITS), pick(SPECIAL)];
-
-  while (characters.length < length) {
-    characters.push(pick(everything));
-  }
-
-  // Shuffle, so the guaranteed characters aren't always in the same positions.
-  for (let i = characters.length - 1; i > 0; i -= 1) {
-    const j = randomInt(i + 1);
-    [characters[i], characters[j]] = [characters[j]!, characters[i]!];
-  }
-
-  return characters.join('');
+export function unusablePasswordHash(): string {
+  return hashPassword(randomBytes(32).toString('base64url'));
 }

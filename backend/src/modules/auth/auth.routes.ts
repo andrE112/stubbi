@@ -8,17 +8,21 @@ import type {
   ApiError,
   AuthResponse,
   LoginCodeRequest,
+  ForgotPasswordRequest,
   PasswordAndCodeRequest,
   PublicUser,
   RecoveryCodes,
+  SetPasswordRequest,
   TwoFactorSetupRequest,
 } from '@stubbi/shared';
 import {
   changePasswordRequestSchema,
   enableTwoFactorRequestSchema,
+  forgotPasswordRequestSchema,
   loginCodeRequestSchema,
   loginRequestSchema,
   passwordAndCodeRequestSchema,
+  setPasswordRequestSchema,
   twoFactorSetupRequestSchema,
 } from '@stubbi/shared';
 import { config } from '../../config.ts';
@@ -29,8 +33,10 @@ import {
   requireNewPassword,
   requirePasswordChanged,
 } from '../../middleware/require-auth.ts';
+import { logger } from '../../lib/logger.ts';
 import { validate } from '../../middleware/validate.ts';
 import * as authService from './auth.service.ts';
+import * as passwordLinks from './password-links.service.ts';
 import * as twoFactorService from './two-factor.service.ts';
 
 export const authRouter = Router();
@@ -182,6 +188,66 @@ authRouter.post('/auth/refresh', async (req, res) => {
   setRefreshCookie(res, result.refreshToken, result.refreshTokenExpiresAt);
   sendAuthResponse(res, 200, result);
 });
+
+// "Forgot your password?" (ADR-012). Every request counts here, whatever the answer,
+// with counters of its own: many requests for one email never block that person's login.
+// Per email: a few links per quarter hour are plenty; per IP address: a little more.
+const forgotEmailLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipInTest,
+  keyGenerator: (req: Request) =>
+    typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : 'unknown',
+  handler: tooManyRequests,
+});
+const forgotIpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipInTest,
+  handler: tooManyRequests,
+});
+
+// Always 204, whether the email belongs to an account or not, so nobody can find out
+// which emails have accounts. Asking changes nothing about the account.
+//
+// The answer goes out at once and the link is made and emailed afterwards, in the
+// background: otherwise a real account would answer noticeably later (a database write
+// and the mail server), and timing the answers would tell which emails have accounts.
+authRouter.post(
+  '/auth/password-forgotten',
+  forgotIpLimiter,
+  forgotEmailLimiter,
+  validate(forgotPasswordRequestSchema),
+  (req, res) => {
+    const { email } = req.body as ForgotPasswordRequest;
+    res.status(204).end();
+    passwordLinks.requestForgottenPassword(email).catch((err: unknown) => {
+      logger.error('forgot-password request failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+  },
+);
+
+// Choosing a password with an emailed link (ADR-012). Failed attempts count against the
+// IP address, like failed logins. Doesn't log the person in: the next login still asks
+// for their two-factor code.
+const setPasswordIpLimiter = failedLoginsPerIp();
+
+authRouter.post(
+  '/auth/password-token',
+  setPasswordIpLimiter,
+  validate(setPasswordRequestSchema),
+  async (req, res) => {
+    const { token, newPassword } = req.body as SetPasswordRequest;
+    await passwordLinks.setPasswordWithLink(token, newPassword);
+    res.status(204).end();
+  },
+);
 
 authRouter.post('/auth/logout', async (req, res) => {
   const presentedToken = req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;

@@ -9,7 +9,7 @@ import { Dialog } from '../../../components/Dialog/Dialog.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
 import { Select } from '../../../components/Select/Select.tsx';
 import { TextField } from '../../../components/TextField/TextField.tsx';
-import { TemporaryPassword } from './TemporaryPassword.tsx';
+import { LinkSent } from './LinkSent.tsx';
 import type { usersAction } from './usersAction.ts';
 import styles from './UserFormDialog.module.scss';
 
@@ -38,17 +38,17 @@ export function UserFormDialog({ user, onClose }: UserFormDialogProps) {
   const isEdit = user !== undefined;
 
   // After a successful edit there is nothing left to show, so the dialog closes.
-  // (After a successful create it stays open to show the temporary password.)
+  // (After a successful create it stays open to say the link was emailed, ADR-012.)
   useEffect(() => {
-    if (result?.ok && !result.temporaryPassword) {
+    if (result?.ok && !result.linkSent) {
       onClose();
     }
   }, [result, onClose]);
 
-  if (result?.temporaryPassword) {
+  if (result?.linkSent) {
     return (
       <Dialog open onClose={onClose} title="User created">
-        <TemporaryPassword {...result.temporaryPassword} onDone={onClose} />
+        <LinkSent {...result.linkSent} onDone={onClose} />
       </Dialog>
     );
   }

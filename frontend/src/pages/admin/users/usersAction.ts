@@ -19,20 +19,18 @@ export type UsersActionResult = {
   /** Messages for single fields, by field name: { email: "Enter a valid email address." } */
   fieldErrors: FieldErrors;
   /**
-   * Set after creating a user or resetting a password. The API shows this password
-   * only once, so the page shows it once too and keeps it nowhere else.
+   * Set after creating a user or resetting a password (ADR-012): to whom the email with
+   * the "choose your password" link went, and whether it went out. Never a password.
    */
-  temporaryPassword: { fullName: string; email: string; password: string } | null;
+  linkSent: { fullName: string; email: string; emailSent: boolean } | null;
 };
 
-function success(
-  temporaryPassword: UsersActionResult['temporaryPassword'] = null,
-): UsersActionResult {
-  return { ok: true, generalError: null, fieldErrors: {}, temporaryPassword };
+function success(linkSent: UsersActionResult['linkSent'] = null): UsersActionResult {
+  return { ok: true, generalError: null, fieldErrors: {}, linkSent };
 }
 
 function failure(generalError: string | null, fieldErrors: FieldErrors = {}): UsersActionResult {
-  return { ok: false, generalError, fieldErrors, temporaryPassword: null };
+  return { ok: false, generalError, fieldErrors, linkSent: null };
 }
 
 // Reads one text field from the submitted form (a missing field becomes '').
@@ -66,7 +64,7 @@ export async function usersAction({ request }: ActionFunctionArgs): Promise<User
         return success({
           fullName: created.user.fullName,
           email: created.user.email,
-          password: created.temporaryPassword,
+          emailSent: created.emailSent,
         });
       }
 
@@ -102,12 +100,10 @@ export async function usersAction({ request }: ActionFunctionArgs): Promise<User
       }
 
       case 'reset-password': {
-        const reset = await resetUserPassword(id);
-        return success({
-          fullName: reset.user.fullName,
-          email: reset.user.email,
-          password: reset.temporaryPassword,
-        });
+        // ADR-012: an email with a link; the API refuses (and changes nothing) if it can't
+        // be sent.
+        const user = await resetUserPassword(id);
+        return success({ fullName: user.fullName, email: user.email, emailSent: true });
       }
 
       default:

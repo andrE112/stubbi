@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { UserListItem } from '@stubbi/shared';
@@ -331,16 +331,14 @@ describe('UsersPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Create user' }));
     }
 
-    it('shows the temporary password once, with a Copy button', async () => {
-      const writeText = vi.fn(() => Promise.resolve());
-      vi.stubGlobal('navigator', { clipboard: { writeText } });
+    it('says the person was emailed a link, never showing a password (ADR-012)', async () => {
       const fetchStub = await stubApiAs(adminUser, {
         'GET /api/users': () => usersPage([ada]),
         'POST /api/users': () =>
           Response.json(
             {
               user: { ...ada, id: 9, email: 'carl@example.com', fullName: 'Carl Newhire' },
-              temporaryPassword: 'Temp-Pass-123!',
+              emailSent: true,
             },
             { status: 201 },
           ),
@@ -350,11 +348,11 @@ describe('UsersPage', () => {
       await openNewUserForm();
       fillNewUserForm();
 
-      // The password and the warning appear in the same dialog.
-      expect(await screen.findByText('Temp-Pass-123!')).toBeTruthy();
-      expect(screen.getByRole('dialog', { name: 'User created' })).toBeTruthy();
-      expect(screen.getByText(/only once/)).toBeTruthy();
-      expect(screen.getByText(/must change it/)).toBeTruthy();
+      const dialog = within(await screen.findByRole('dialog', { name: 'User created' }));
+      expect(dialog.getByRole('status').textContent).toMatch(
+        /We emailed Carl Newhire at carl@example\.com a link to choose their password/,
+      );
+      expect(dialog.queryByText(/temporary password/i)).toBeNull();
 
       // The API got the trimmed, lower-cased email from the shared schema.
       expect(bodyOf(callsTo(fetchStub, 'POST', '/api/users')[0][1])).toEqual({
@@ -363,26 +361,41 @@ describe('UsersPage', () => {
         role: 'SUPPORT',
       });
 
-      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
-      expect(await screen.findByText('Copied to the clipboard.')).toBeTruthy();
-      expect(writeText).toHaveBeenCalledWith('Temp-Pass-123!');
-
-      // Closing the dialog removes the password from the page for good.
-      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-      await waitFor(() => expect(screen.queryByText('Temp-Pass-123!')).toBeNull());
+      fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'User created' })).toBeNull(),
+      );
     });
 
-    it('refreshes the list after a user was created', async () => {
-      const fetchStub = await stubApiAs(adminUser, {
+    it('says so when the email could not be sent, and how to send a new link', async () => {
+      await stubApiAs(adminUser, {
         'GET /api/users': () => usersPage([ada]),
         'POST /api/users': () =>
-          Response.json({ user: { ...ada, id: 9 }, temporaryPassword: 'Temp-Pass-123!' }),
+          Response.json(
+            { user: { ...ada, id: 9, fullName: 'Carl Newhire' }, emailSent: false },
+            { status: 201 },
+          ),
       });
       renderUsersPage();
 
       await openNewUserForm();
       fillNewUserForm();
-      await screen.findByText('Temp-Pass-123!');
+
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toMatch(/could not be sent/);
+      expect(alert.textContent).toMatch(/Reset password/);
+    });
+
+    it('refreshes the list after a user was created', async () => {
+      const fetchStub = await stubApiAs(adminUser, {
+        'GET /api/users': () => usersPage([ada]),
+        'POST /api/users': () => Response.json({ user: { ...ada, id: 9 }, emailSent: true }),
+      });
+      renderUsersPage();
+
+      await openNewUserForm();
+      fillNewUserForm();
+      await screen.findByRole('dialog', { name: 'User created' });
 
       await waitFor(() => expect(callsTo(fetchStub, 'GET', '/api/users')).toHaveLength(2));
     });
@@ -490,11 +503,10 @@ describe('UsersPage', () => {
   });
 
   describe('resetting a password', () => {
-    it('asks first, then shows the new temporary password once', async () => {
+    it('asks first, then emails a link and says so (ADR-012)', async () => {
       const fetchStub = await stubApiAs(adminUser, {
         'GET /api/users': () => usersPage([ada, bob]),
-        'POST /api/users/3/password-reset': () =>
-          Response.json({ user: bob, temporaryPassword: 'Reset-Pass-456!' }),
+        'POST /api/users/3/password-reset': () => Response.json(bob),
       });
       renderUsersPage();
 
@@ -503,14 +515,35 @@ describe('UsersPage', () => {
           name: 'Reset password of Bob Support',
         }),
       );
-      await screen.findByRole('dialog', { name: 'Reset password' });
+      const dialog = within(await screen.findByRole('dialog', { name: 'Reset password' }));
+      expect(dialog.getByText(/two-factor login stays as it is/)).toBeTruthy();
       // Nothing has been sent yet: the admin has to confirm.
       expect(callsTo(fetchStub, 'POST', '/api/users/3/password-reset')).toHaveLength(0);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Reset password' }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Send link' }));
 
-      expect(await screen.findByText('Reset-Pass-456!')).toBeTruthy();
-      expect(screen.getByText(/only once/)).toBeTruthy();
+      const done = within(await screen.findByRole('dialog', { name: 'Password reset' }));
+      expect(done.getByRole('status').textContent).toMatch(/We emailed Bob Support/);
+    });
+
+    it('shows why nothing changed when the email could not be sent', async () => {
+      await stubApiAs(adminUser, {
+        'GET /api/users': () => usersPage([ada, bob]),
+        'POST /api/users/3/password-reset': () =>
+          apiError(502, 'EMAIL_NOT_SENT', 'The email with the link could not be sent.'),
+      });
+      renderUsersPage();
+
+      fireEvent.click(
+        (await openPanel('Bob Support')).getByRole('button', {
+          name: 'Reset password of Bob Support',
+        }),
+      );
+      const dialog = within(await screen.findByRole('dialog', { name: 'Reset password' }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Send link' }));
+      expect((await dialog.findByRole('alert')).textContent).toBe(
+        'The email with the link could not be sent.',
+      );
     });
   });
 });

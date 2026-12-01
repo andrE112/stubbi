@@ -3,7 +3,7 @@ import type { User } from '@stubbi/shared';
 import { Button } from '../../../components/Button/Button.tsx';
 import { Dialog } from '../../../components/Dialog/Dialog.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
-import { TemporaryPassword } from './TemporaryPassword.tsx';
+import { LinkSent } from './LinkSent.tsx';
 import type { usersAction } from './usersAction.ts';
 import styles from './ResetPasswordDialog.module.scss';
 
@@ -13,18 +13,19 @@ type ResetPasswordDialogProps = {
 };
 
 /**
- * Asks for confirmation, then sets a new temporary password for the user (the lost
- * password flow in docs/vision-and-features.md §3) and shows it once.
+ * Asks for confirmation, then emails the person a link to choose a new password (ADR-012).
+ * The admin never sees a password. Their old password and sessions stop at once; their
+ * two-factor login stays as it is.
  */
 export function ResetPasswordDialog({ user, onClose }: ResetPasswordDialogProps) {
   const fetcher = useFetcher<typeof usersAction>();
   const result = fetcher.data;
   const saving = fetcher.state !== 'idle';
 
-  if (result?.temporaryPassword) {
+  if (result?.linkSent) {
     return (
       <Dialog open onClose={onClose} title="Password reset">
-        <TemporaryPassword {...result.temporaryPassword} onDone={onClose} />
+        <LinkSent {...result.linkSent} onDone={onClose} />
       </Dialog>
     );
   }
@@ -38,13 +39,14 @@ export function ResetPasswordDialog({ user, onClose }: ResetPasswordDialogProps)
         {result?.generalError && <FormError>{result.generalError}</FormError>}
 
         <p>
-          Create a new temporary password for <strong>{user.fullName}</strong>? Their current
-          password stops working, and they must choose a new one the next time they log in.
+          Email <strong>{user.fullName}</strong> a link to choose a new password? Their current
+          password stops working at once and they are logged out everywhere. Their two-factor login
+          stays as it is.
         </p>
 
         <div className={styles.actions}>
           <Button type="submit" disabled={saving}>
-            {saving ? 'Resetting…' : 'Reset password'}
+            {saving ? 'Sending…' : 'Send link'}
           </Button>
           <Button variant="secondary" onClick={onClose}>
             Cancel

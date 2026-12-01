@@ -54,6 +54,7 @@ model User {
   auditEntries    AuditLog[]
   recoveryCodes   RecoveryCode[]
   loginChallenges LoginChallenge[]
+  passwordTokens  PasswordToken[]
 
   // Tickets are linked to users in three different ways, so each link has a name.
   requestedTickets    Ticket[]              @relation("TicketRequester")
@@ -73,6 +74,37 @@ model User {
 
 /// One row per issued refresh token (ADR-006). Only the hash of the token is stored,
 /// so a database leak gives nobody a usable token.
+/// Why a "set your password" link was sent (ADR-012).
+enum PasswordTokenKind {
+  /// A new account: the person chooses their first password.
+  NEW_ACCOUNT
+  /// An admin reset the password: the old one stopped working at once.
+  ADMIN_RESET
+  /// The person asked on the login page: nothing changed until the link is used.
+  FORGOTTEN
+}
+
+/// One emailed "set your password" link (ADR-012). Only the SHA-256 hash of the token is
+/// stored, like a refresh token's. A link works once, until it expires or is voided.
+model PasswordToken {
+  id   Int  @id @default(autoincrement())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  userId      Int
+  kind        PasswordTokenKind
+  tokenHash   String            @unique
+  expiresAt   DateTime
+  /// Set when a password was chosen with it.
+  usedAt      DateTime?
+  /// Set when a newer link or a new password made it useless.
+  voidedAt    DateTime?
+  /// The admin who sent it; null when the person asked themselves.
+  createdById Int?
+  createdAt   DateTime          @default(now())
+
+  @@index([userId])
+}
+
 model RefreshToken {
   id   Int  @id @default(autoincrement())
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

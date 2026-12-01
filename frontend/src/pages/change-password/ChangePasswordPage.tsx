@@ -16,7 +16,7 @@ import styles from './ChangePasswordPage.module.scss';
 
 // Explained in plain words instead of just listing the regex rules (shared/src/auth.ts
 // `passwordSchema`), so a user without a technical background understands what to type.
-const PASSWORD_RULES_TEXT =
+export const PASSWORD_RULES_TEXT =
   'Your new password must be at least 8 characters long and include an upper-case letter, ' +
   'a lower-case letter, a digit and a special character.';
 

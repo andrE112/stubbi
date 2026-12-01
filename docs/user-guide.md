@@ -13,10 +13,10 @@ This guide explains how to use Stubbi, one role at a time. It describes what you
 
 ## 1. Logging in
 
-There is no sign-up page: an **admin creates every account** and tells you your email address and a temporary password.
+There is no sign-up page: an **admin creates every account**. You get an **email with a link** to choose your password (it works once, for 24 hours). A password needs at least 8 characters, with an upper-case letter, a lower-case letter, a digit and a special character.
 
 1. Open Stubbi and enter your email and password.
-2. **First login:** you must choose a new password before anything else. It needs at least 8 characters, with an upper-case letter, a lower-case letter, a digit and a special character.
+2. **An older account with a temporary password** (e.g. the demo requester) must choose a new password at the first login, before anything else.
 3. **Support and Admin** set up **two-factor login** next (requesters may turn it on later on their *Profile*):
    1. Enter your password again.
    2. Scan the QR code with an authenticator app on your phone (Microsoft Authenticator, Google Authenticator, Aegis, a password manager…), or type the key shown under it.
@@ -24,7 +24,7 @@ There is no sign-up page: an **admin creates every account** and tells you your 
    4. Save the **10 recovery codes** (*Save as a text file*). Each one logs you in once without your phone.
 4. From then on, every login asks for the password and then the current code from the app (or one recovery code). The code step has 5 minutes and 5 tries; after that, start again with the password.
 
-**Forgot your password, or lost your phone and your recovery codes?** Ask an admin. They set a new temporary password, or reset your two-factor login so you set it up again.
+**Forgot your password?** Use *Forgot your password?* on the login page: you get an email with a link to choose a new one (it works for 1 hour). Until you use it, your old password keeps working, so if you didn't ask for the email, just ignore it. Choosing a new password logs you out everywhere; your two-factor login stays as it is, so the next login still asks for your code. **Lost your phone and your recovery codes?** Ask an admin to reset your two-factor login; you set it up again.
 
 Your name at the top right opens the **account menu**: your *Profile*, the **theme** (*System* follows your computer, or choose *Light* or *Dark*), the **colours** (seven colour themes as round swatches on one line, each showing its whole palette; point at one for its name; *Blue Serenity* until you choose) and *Log out*, which ends your session. The theme and the colours are remembered in this browser, also on the login page. Before you log in, the sun/moon button at the top right of the login page switches the theme.
 
@@ -130,10 +130,10 @@ Support solves tickets. You see **all** tickets, including internal notes.
 
 An admin can do everything Support can, plus run the system. The dashboard adds **All tickets now**: the open tickets by status, priority, category and person.
 
-**Users.** *Users* → *New user*: name, email, role and a temporary password. Tell the person their password; they change it at the first login. The list shows each person's role, whether they are **online** right now (the app open in their browser) or when they were last active, and whether the account is deactivated; it refreshes itself every 30 seconds. **Click a person** to open their panel on the right, with their details and what you can do:
+**Users.** *Users* → *New user*: name, email and role. The person gets an email with a link to choose their password; you never see a password. If the email couldn't be sent, you're told, and *Reset password* sends a new link. The list shows each person's role, whether they are **online** right now (the app open in their browser) or when they were last active, and whether the account is deactivated; it refreshes itself every 30 seconds. **Click a person** to open their panel on the right, with their details and what you can do:
 
 - **Edit** the name, email or role;
-- **Reset password**: a new temporary password (forgotten password);
+- **Reset password**: emails them a link to choose a new password; their old password stops working at once and they are logged out everywhere, their two-factor login stays (if the email can't be sent, nothing changes);
 - **Reset two-factor** (lost phone, never your own): they are logged out and set it up again;
 - **End all sessions** (never your own): logs them out on every device, e.g. after a lost laptop; a page they still have open stops working within 10 minutes, and they can log in again with their password;
 - **Deactivate** the account instead of deleting it, so the ticket history stays complete;
