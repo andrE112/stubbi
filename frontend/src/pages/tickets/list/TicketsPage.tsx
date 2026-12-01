@@ -90,16 +90,21 @@ function RelativeTime({ iso }: { iso: string }) {
 
 // The table's columns. Those with a `sortKey` (a field of TICKET_SORT) sort the list when
 // their heading is clicked. Assignees sorts by the first name in the cell.
+//
+// When the list is narrower than the whole table, the columns with a `className` fold away
+// one by one (Updated first, then Category, Created and Requester) and show as a grey line
+// under the title instead; on a phone every row becomes a card. The widths are in
+// TicketsPage.module.scss, so the list never needs a sideways scroll bar.
 const COLUMNS: TableColumn[] = [
   { label: '#', sortKey: 'id' },
   { label: 'Title', sortKey: 'title' },
   { label: 'Status', sortKey: 'status' },
   { label: 'Priority', sortKey: 'priority' },
-  { label: 'Category', sortKey: 'category' },
-  { label: 'Requester', sortKey: 'requester' },
+  { label: 'Category', sortKey: 'category', className: styles.colCategory },
+  { label: 'Requester', sortKey: 'requester', className: styles.colRequester },
   { label: 'Assignees', sortKey: 'assignees' },
-  { label: 'Created', sortKey: 'createdAt' },
-  { label: 'Updated', sortKey: 'updatedAt' },
+  { label: 'Created', sortKey: 'createdAt', className: styles.colCreated },
+  { label: 'Updated', sortKey: 'updatedAt', className: styles.colUpdated },
 ];
 
 const VIEW_TABS: { view: View; label: string }[] = [
@@ -358,7 +363,8 @@ export function TicketsPage() {
         : 'You have not created any tickets yet.';
 
   return (
-    <div className={styles.page}>
+    // In the queue the columns fold a little earlier: it has the "Take it" column too.
+    <div className={inQueue ? `${styles.page} ${styles.queue}` : styles.page}>
       <h1>{heading}</h1>
 
       {/* The view tabs are only for Support and Admin. They are plain links, so the
@@ -530,6 +536,20 @@ export function TicketsPage() {
               <Link to={`/tickets/${ticket.id}`} className={styles.title}>
                 {ticket.title}
               </Link>
+              {/* What the folded columns hold, each piece shown only while its column is
+                  hidden (so a screen reader never hears it twice). */}
+              <span className={styles.meta}>
+                <span className={styles.metaCategory}>{ticket.category.name}</span>
+                <span className={styles.metaRequester}>
+                  <UserName user={ticket.requester} />
+                </span>
+                <span className={styles.metaCreated}>
+                  Created <RelativeTime iso={ticket.createdAt} />
+                </span>
+                <span className={styles.metaUpdated}>
+                  Updated <RelativeTime iso={ticket.updatedAt} />
+                </span>
+              </span>
             </td>
             <td>
               <span className={styles.badges}>
@@ -540,8 +560,8 @@ export function TicketsPage() {
             <td>
               <TicketPriorityBadge priority={ticket.priority} />
             </td>
-            <td>{ticket.category.name}</td>
-            <td>
+            <td className={styles.colCategory}>{ticket.category.name}</td>
+            <td className={styles.colRequester}>
               <span className={styles.person}>
                 <Avatar name={ticket.requester.fullName} id={ticket.requester.id} size="sm" />
                 <UserName user={ticket.requester} />
@@ -550,10 +570,10 @@ export function TicketsPage() {
             <td>
               <AssigneeCell assignees={ticket.assignees} groups={ticket.groups} />
             </td>
-            <td className={styles.when}>
+            <td className={`${styles.when} ${styles.colCreated}`}>
               <RelativeTime iso={ticket.createdAt} />
             </td>
-            <td className={styles.when}>
+            <td className={`${styles.when} ${styles.colUpdated}`}>
               <RelativeTime iso={ticket.updatedAt} />
             </td>
             {inQueue && (

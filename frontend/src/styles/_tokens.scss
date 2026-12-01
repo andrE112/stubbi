@@ -85,8 +85,9 @@
   // has its own value.
   // 16.3:1 on a card, 14.2:1 on the page.
   --color-text: var(--color-neutral-900);
-  // The faintest text colour: 6.0:1 on a card, 5.3:1 on the page, 4.8:1 on a hover.
-  --color-text-muted: #565e6e;
+  // The faintest text colour: 7.1:1 on a card, 6.2:1 on the page, 5.6:1 on a hover, and
+  // 5.0:1 where the page's top tint (--fill-page) is deepest.
+  --color-text-muted: #4c5464;
   // Between the two: text on a subtle surface, e.g. a grey badge.
   --color-text-subtle: var(--color-neutral-700);
   // Cards, the top bar, tables, inputs: a faint lavender white.
@@ -95,6 +96,12 @@
   --color-surface-muted: #e6e6f2;
   // The sidebar: between the two.
   --color-surface-sidebar: #eeeef8;
+  // A soft lavender tint at the top of the window that fades out about halfway down
+  // (the author's choice, 2026-12-01), laid over the page's and the sidebar's colours as
+  // a `background-image`. It stays at the top while the page scrolls
+  // (`background-attachment: fixed`). The sidebar's is fainter.
+  --fill-page: linear-gradient(180deg, #d1ccfb 0%, #dbd8f8 25%, transparent 60%);
+  --fill-sidebar: linear-gradient(180deg, #e5e5f7 0%, #ebebf8 25%, transparent 50%);
   // A small grey area on a surface: code, a chip, a button's hover.
   --color-surface-subtle: #e8e8f4;
   // A hover on a subtle area.
@@ -223,6 +230,9 @@
   --color-surface-muted: #0f1116;
   // The sidebar is a surface like the cards in the dark theme.
   --color-surface-sidebar: #171a21;
+  // A faint indigo tint at the top (see --fill-page above). Text on it: 6.4:1 or more.
+  --fill-page: linear-gradient(180deg, #1a1c3c 0%, #141628 25%, transparent 50%);
+  --fill-sidebar: linear-gradient(180deg, #1d2036 0%, #191c2a 25%, transparent 50%);
   --color-surface-subtle: #22262f;
   --color-surface-strong: #2d323d;
   --color-border: #2a2f3a;

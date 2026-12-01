@@ -1,8 +1,12 @@
 import type { ReactNode } from 'react';
 import styles from './Table.module.scss';
 
-/** A column heading. With a `sortKey`, clicking the heading sorts the list by it. */
-export type TableColumn = { label: string; sortKey?: string };
+/**
+ * A column heading. With a `sortKey`, clicking the heading sorts the list by it. A
+ * `className` goes on the heading, so a page can style a column (e.g. hide it on a narrow
+ * screen, together with the column's cells, which the page writes itself).
+ */
+export type TableColumn = { label: string; sortKey?: string; className?: string };
 
 export type SortOrder = 'asc' | 'desc';
 
@@ -61,10 +65,10 @@ export function Table({
           <tr>
             {columns.map((entry) => {
               const column = typeof entry === 'string' ? { label: entry } : entry;
-              const { label, sortKey } = column;
+              const { label, sortKey, className } = column;
               if (sortKey === undefined || !onSort) {
                 return (
-                  <th key={label} scope="col">
+                  <th key={label} scope="col" className={className}>
                     {label}
                   </th>
                 );
@@ -72,7 +76,12 @@ export function Table({
               const active = sort?.key === sortKey;
               const direction = sort?.order === 'asc' ? 'ascending' : 'descending';
               return (
-                <th key={label} scope="col" aria-sort={active ? direction : 'none'}>
+                <th
+                  key={label}
+                  scope="col"
+                  className={className}
+                  aria-sort={active ? direction : 'none'}
+                >
                   <button
                     type="button"
                     className={active ? `${styles.sortButton} ${styles.active}` : styles.sortButton}

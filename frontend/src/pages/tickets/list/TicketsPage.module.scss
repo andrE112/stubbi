@@ -1,6 +1,9 @@
 @use '../../../styles/mixins';
 
 .page {
+  // The list's own width decides which columns fit (the container queries at the end),
+  // whether the sidebar is there or not.
+  container: tickets / inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -117,11 +120,16 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  // Never wider than the bar: on a phone the two days get narrower instead.
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 0 var(--space-1) 0 var(--space-3);
   font-weight: var(--font-weight-medium);
 }
 
 .date {
+  flex: 1 1 auto;
+  min-width: 0;
   height: 1.875rem;
   padding: 0 var(--space-1);
   border: 0;
@@ -183,6 +191,11 @@
 // The title's cell keeps a readable width; a word longer than that still wraps.
 .titleCell {
   min-width: 14rem;
+
+  // The title on its own line, the grey line (.meta) under it.
+  .title {
+    display: block;
+  }
 }
 
 .title {
@@ -318,4 +331,170 @@
 
 .action {
   white-space: nowrap;
+}
+
+// ---------------------------------------------------------------------------
+// A narrower list: the columns fold away instead of scrolling sideways
+// ---------------------------------------------------------------------------
+// Each width is about what the table needs without the columns folded before it
+// (measured with the demo data): all nine columns need 1,240px, without Updated 1,130px,
+// also without Category 1,040px, also without Created 930px, also without Requester 780px.
+// What a hidden column held shows in the grey line under the title (.meta). Below 780px
+// every row becomes a card. The table keeps its sideways scroll as a last resort (e.g. a
+// very long name in the queue's extra column).
+
+// The grey line under the title, and its pieces: hidden while their columns show.
+.meta,
+.metaCategory,
+.metaRequester,
+.metaCreated,
+.metaUpdated {
+  display: none;
+}
+
+.meta {
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+// The widths for the normal list; the queue has one more column ("Take it", about 70px
+// wide), so its columns fold 120px earlier. Sass writes one container query per width
+// from this list.
+$folds: (
+  'Updated': 1250px,
+  'Category': 1130px,
+  'Created': 1040px,
+  'Requester': 930px,
+);
+$cards-below: 780px;
+$queue-extra: 120px;
+
+@each $name, $width in $folds {
+  @container tickets (width < #{$width}) {
+    .page:not(.queue) {
+      .col#{$name} {
+        display: none;
+      }
+
+      .meta {
+        display: flex;
+      }
+
+      .meta#{$name} {
+        display: inline;
+      }
+    }
+  }
+
+  @container tickets (width < #{$width + $queue-extra}) {
+    .queue {
+      .col#{$name} {
+        display: none;
+      }
+
+      .meta {
+        display: flex;
+      }
+
+      .meta#{$name} {
+        display: inline;
+      }
+    }
+  }
+}
+
+// Cards: each row a block with the number and title on top, the grey line under the
+// title, then the status, priority, assignees (and "Take it" in the queue) on a line that
+// wraps. The column headings stay as a row of "sort by" buttons above the cards, every
+// column's included.
+@mixin cards {
+  table,
+  thead,
+  tbody {
+    display: block;
+  }
+
+  thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface-muted);
+
+    &::before {
+      content: 'Sort by';
+      font-size: 0.8125rem;
+      color: var(--color-text-muted);
+    }
+  }
+
+  // (`[scope]` makes this stronger than the rules above that hide a folded column's
+  // heading: as a "sort by" button every column is back.)
+  thead th[scope] {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  // A heading that can't sort (the queue's "Action") has nothing to do there.
+  thead th:not([aria-sort]) {
+    display: none;
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    > td {
+      padding: 0;
+      border: 0;
+    }
+
+    > .colCategory,
+    > .colRequester,
+    > .colCreated,
+    > .colUpdated {
+      display: none;
+    }
+
+    // The hover tint goes on the card, not on its cells.
+    &:hover {
+      background: var(--color-surface-subtle);
+
+      td {
+        background: none;
+      }
+    }
+  }
+
+  // The title takes the rest of the first line, so the badges start a new one, under it.
+  .titleCell {
+    flex: 1 1 0;
+    min-width: calc(100% - 3.5rem);
+  }
+}
+
+@container tickets (width < #{$cards-below}) {
+  .page:not(.queue) {
+    @include cards;
+  }
+}
+
+@container tickets (width < #{$cards-below + $queue-extra}) {
+  .queue {
+    @include cards;
+  }
 }
