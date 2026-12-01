@@ -1,0 +1,25 @@
+.priority {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+// Text colours with at least 4.5:1 on the surfaces in both themes.
+.urgent {
+  color: var(--color-danger);
+}
+
+.high {
+  color: var(--color-warning);
+}
+
+.medium {
+  color: var(--color-text-subtle);
+}
+
+.low {
+  color: var(--color-text-muted);
+}

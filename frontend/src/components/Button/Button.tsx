@@ -1,7 +1,9 @@
 import type { ButtonHTMLAttributes } from 'react';
 import styles from './Button.module.scss';
 
-type ButtonVariant = 'primary' | 'secondary';
+// ADR-011: primary (the main action, filled indigo), secondary (a normal button: white
+// with a border) and quiet (no border, for small extra actions such as "Clear filters").
+type ButtonVariant = 'primary' | 'secondary' | 'quiet';
 
 // Extends the native <button> element's own props (onClick, type, disabled,
 // ...), so callers can use Button exactly like a <button>, plus `variant`.
@@ -17,7 +19,7 @@ export function Button({
   className,
   ...nativeProps
 }: ButtonProps) {
-  const variantClass = variant === 'secondary' ? styles.secondary : styles.primary;
+  const variantClass = styles[variant];
   const classes = [styles.button, variantClass, className].filter(Boolean).join(' ');
 
   return <button type={type} className={classes} {...nativeProps} />;

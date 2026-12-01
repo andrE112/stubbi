@@ -18,13 +18,6 @@
   gap: var(--space-3);
 }
 
-// A tile that asks for attention (something waits, tickets without anyone).
-.attention > * {
-  height: 100%;
-  border-color: var(--color-warning);
-  background: var(--color-warning-bg);
-}
-
 .links {
   display: flex;
   flex-wrap: wrap;

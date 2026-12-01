@@ -79,7 +79,7 @@ A requester is an employee who needs help. You see only your own tickets.
 
 **Open a ticket.** *New ticket* → a title, a description, a category and the priority you suggest (Medium unless it's more urgent). While you type the title, *Maybe this helps* may suggest help articles; they open in a new tab, so nothing you typed is lost. You can attach files (section 7). *Create ticket* sends it, and an email confirms it arrived.
 
-**Follow your tickets.** The *Dashboard* shows how many of your tickets are open and which ones **wait for your answer** (highlighted). *My tickets* lists all of them, with a search box, filters and sortable columns (click a heading, click again for the other direction).
+**Follow your tickets.** The *Dashboard* shows how many of your tickets are open and which ones **wait for your answer** (marked *Your turn*). *My tickets* lists all of them, with a search box, filters and sortable columns (click a heading, click again for the other direction).
 
 **Answer a question.** When Support needs something from you, the ticket is *Waiting on Requester*. Write a comment: your reply moves the ticket back to *In Progress* automatically.
 

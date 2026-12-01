@@ -134,15 +134,20 @@ function RequesterView({ dashboard }: { dashboard: RequesterDashboard }) {
   return (
     <>
       <div className={styles.tiles}>
-        <StatTile label="Open tickets" value={open.total} hint="everything not closed yet" />
-        {/* The one number that asks something of the requester: highlighted when not 0. */}
-        <div className={waiting.total > 0 ? styles.attention : undefined}>
-          <StatTile
-            label="Waiting on you"
-            value={waiting.total}
-            hint={waiting.total > 0 ? 'Support asked you something' : 'nothing to answer'}
-          />
-        </div>
+        <StatTile
+          icon="tickets"
+          label="Open tickets"
+          value={open.total}
+          hint="everything not closed yet"
+        />
+        {/* The one number that asks something of the requester: marked when not 0. */}
+        <StatTile
+          icon="sla"
+          label="Waiting on you"
+          value={waiting.total}
+          hint={waiting.total > 0 ? 'Support asked you something' : 'nothing to answer'}
+          attention={waiting.total > 0 ? { label: 'Your turn', tone: 'warning' } : undefined}
+        />
       </div>
 
       <p className={styles.links}>
@@ -181,44 +186,48 @@ function StaffView({ dashboard, isAdmin }: { dashboard: StaffDashboard; isAdmin:
     <>
       <div className={styles.tiles}>
         <StatTile
+          icon="users"
           label="Assigned to me"
           value={assigned.total}
           hint="active, by name or through a group"
         />
-        {/* Tickets nobody looks after: highlighted when there are any. */}
-        <div className={unassigned.total > 0 ? styles.attention : undefined}>
-          <StatTile
-            label="Unassigned"
-            value={unassigned.total}
-            hint={
-              unassigned.total > 0 ? 'active tickets without anyone' : 'every ticket has someone'
-            }
-          />
-        </div>
-        {/* Waiting in my teams' queue (F-24): highlighted when there are any. */}
-        <div className={queue.total > 0 ? styles.attention : undefined}>
-          <StatTile
-            label="My teams' queue"
-            value={queue.total}
-            hint={queue.total > 0 ? 'waiting for someone to take them' : 'nothing waiting'}
-          />
-        </div>
-        <StatTile label="Active tickets" value={oldest.total} hint="new, in progress or waiting" />
-        {/* Past an SLA deadline (F-18): highlighted when there are any. */}
+        {/* Tickets nobody looks after: marked when there are any. */}
+        <StatTile
+          icon="tickets"
+          label="Unassigned"
+          value={unassigned.total}
+          hint={unassigned.total > 0 ? 'active tickets without anyone' : 'every ticket has someone'}
+          attention={unassigned.total > 0 ? { label: 'Needs someone', tone: 'warning' } : undefined}
+        />
+        {/* Waiting in my teams' queue (F-24): marked when there are any. */}
+        <StatTile
+          icon="groups"
+          label="My teams' queue"
+          value={queue.total}
+          hint={queue.total > 0 ? 'waiting for someone to take them' : 'nothing waiting'}
+          attention={queue.total > 0 ? { label: 'Waiting', tone: 'warning' } : undefined}
+        />
+        <StatTile
+          icon="dashboard"
+          label="Active tickets"
+          value={oldest.total}
+          hint="new, in progress or waiting"
+        />
+        {/* Past an SLA deadline (F-18): marked in red when there are any. */}
         {overdue && (
-          <div className={overdue.total > 0 ? styles.attention : undefined}>
-            <StatTile
-              label="Overdue"
-              value={overdue.total}
-              hint={
-                overdue.total > 0 ? (
-                  <Link to="/tickets?overdue=true">{overdueHint(overview)}</Link>
-                ) : (
-                  'every deadline is being kept'
-                )
-              }
-            />
-          </div>
+          <StatTile
+            icon="alert"
+            label="Overdue"
+            value={overdue.total}
+            hint={
+              overdue.total > 0 ? (
+                <Link to="/tickets?overdue=true">{overdueHint(overview)}</Link>
+              ) : (
+                'every deadline is being kept'
+              )
+            }
+            attention={overdue.total > 0 ? { label: 'Act now', tone: 'danger' } : undefined}
+          />
         )}
       </div>
 
