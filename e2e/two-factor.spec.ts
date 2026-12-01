@@ -99,13 +99,19 @@ test('an admin resets the two-factor login of someone who lost their phone', asy
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' }).click();
   await page.getByLabel('Search').fill(support.email);
   await page.getByRole('button', { name: 'Apply filters' }).click();
-  const row = page.getByRole('row', { name: new RegExp(support.email) });
-  await expect(row.getByRole('cell', { name: 'On', exact: true })).toBeVisible();
+  // A click on the row opens the person's panel with the details and the actions.
+  await page
+    .getByRole('row', { name: new RegExp(support.email) })
+    .getByRole('button')
+    .first()
+    .click();
+  const panel = page.getByRole('region', { name: /^Lou Lostphone/ });
+  await expect(panel.getByText('On', { exact: true })).toBeVisible();
 
-  await row.getByRole('button', { name: /^Reset two-factor login of/ }).click();
+  await panel.getByRole('button', { name: /^Reset two-factor login of/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Reset two-factor login' });
   await dialog.getByRole('button', { name: 'Reset two-factor login' }).click();
-  await expect(row.getByRole('cell', { name: 'Off', exact: true })).toBeVisible();
+  await expect(panel.getByText('Off', { exact: true })).toBeVisible();
   await logOut(page);
 
   // At the next login Lou is asked to set it up again.

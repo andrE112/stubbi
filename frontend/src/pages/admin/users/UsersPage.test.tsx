@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import type { User } from '@stubbi/shared';
+import type { UserListItem } from '@stubbi/shared';
 import {
   adminUser,
   apiError,
@@ -19,7 +19,7 @@ afterEach(async () => {
   await resetApiStub();
 });
 
-const ada: User = {
+const ada: UserListItem = {
   id: 1,
   email: 'admin@example.com',
   fullName: 'Ada Admin',
@@ -28,9 +28,11 @@ const ada: User = {
   mustChangePassword: false,
   twoFactorEnabled: false,
   createdAt: '2026-01-15T09:00:00.000Z',
+  isOnline: false,
+  lastActiveAt: '2026-11-30T09:00:00.000Z',
 };
 
-const bob: User = {
+const bob: UserListItem = {
   id: 3,
   email: 'bob@example.com',
   fullName: 'Bob Support',
@@ -39,9 +41,11 @@ const bob: User = {
   mustChangePassword: false,
   twoFactorEnabled: false,
   createdAt: '2026-02-01T09:00:00.000Z',
+  isOnline: false,
+  lastActiveAt: null,
 };
 
-function usersPage(items: User[], total = items.length) {
+function usersPage(items: UserListItem[], total = items.length) {
   return Response.json({ items, page: 1, pageSize: 20, total });
 }
 
@@ -59,16 +63,22 @@ function renderUsersPage(url = '/admin/users') {
   return router;
 }
 
+// Opens a person's panel with a click on their row, and gives back the panel.
+async function openPanel(fullName: string) {
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${fullName}`) }));
+  return within(await screen.findByRole('region', { name: fullName }));
+}
+
 describe('UsersPage', () => {
   it("shows who has two-factor login, and lets an admin reset someone else's", async () => {
-    const carl: User = {
+    const carl: UserListItem = {
       ...bob,
       id: 4,
       fullName: 'Carl Careful',
       isActive: true,
       twoFactorEnabled: true,
     };
-    const me: User = { ...ada, twoFactorEnabled: true };
+    const me: UserListItem = { ...ada, twoFactorEnabled: true };
     let list = [me, carl];
     const fetchStub = await stubApiAs(adminUser, {
       'GET /api/users': () => usersPage(list),
@@ -79,14 +89,13 @@ describe('UsersPage', () => {
     });
     renderUsersPage();
 
-    const carlRow = (await screen.findByText('Carl Careful')).closest('tr')!;
-    expect(within(carlRow).getByText('On')).toBeTruthy();
     // Never one's own (Ada is the admin looking at the list).
-    expect(
-      screen.queryByRole('button', { name: 'Reset two-factor login of Ada Admin' }),
-    ).toBeNull();
+    const mine = await openPanel('Ada Admin');
+    expect(mine.queryByRole('button', { name: 'Reset two-factor login of Ada Admin' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset two-factor login of Carl Careful' }));
+    const panel = await openPanel('Carl Careful');
+    expect(panel.getByText('On')).toBeTruthy();
+    fireEvent.click(panel.getByRole('button', { name: 'Reset two-factor login of Carl Careful' }));
     const dialog = await screen.findByRole('dialog', { name: 'Reset two-factor login' });
     expect(within(dialog).getByText(/must set it up again at their next login/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Reset two-factor login' }));
@@ -94,30 +103,90 @@ describe('UsersPage', () => {
     await waitFor(() =>
       expect(callsTo(fetchStub, 'DELETE', '/api/users/4/two-factor')).toHaveLength(1),
     );
-    await waitFor(() =>
-      expect(within(screen.getByText('Carl Careful').closest('tr')!).getByText('Off')).toBeTruthy(),
-    );
+    // The list loads again; the open panel shows the new state.
+    await waitFor(() => expect(panel.getByText('Off')).toBeTruthy());
     expect(
-      screen.queryByRole('button', { name: 'Reset two-factor login of Carl Careful' }),
+      panel.queryByRole('button', { name: 'Reset two-factor login of Carl Careful' }),
     ).toBeNull();
   });
 
-  it('lists the users in a table', async () => {
-    await stubApiAs(adminUser, { 'GET /api/users': () => usersPage([ada, bob]) });
+  it('lists the users in a table, with who is online', async () => {
+    const carl: UserListItem = {
+      ...bob,
+      id: 4,
+      email: 'carl@example.com',
+      fullName: 'Carl Careful',
+      isOnline: true,
+    };
+    await stubApiAs(adminUser, { 'GET /api/users': () => usersPage([ada, bob, carl]) });
     renderUsersPage();
 
     expect(await screen.findByText('Ada Admin')).toBeTruthy();
     // Looked up inside the table, because the filter dropdowns also say "Support".
     const table = within(screen.getByRole('table', { name: 'Users' }));
     expect(table.getByText('bob@example.com')).toBeTruthy();
-    expect(table.getByText('Support')).toBeTruthy();
-    expect(table.getByText('Active')).toBeTruthy();
-    expect(table.getByText('Deactivated')).toBeTruthy();
+    expect(table.getAllByText('Support')).toHaveLength(2);
+    expect(table.getAllByText('Deactivated')).toHaveLength(2);
     // One heading row plus one row per user.
-    expect(table.getAllByRole('row')).toHaveLength(3);
-    // A deactivated user can be reactivated, an active one deactivated.
-    expect(screen.getByRole('button', { name: 'Deactivate Ada Admin' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Reactivate Bob Support' })).toBeTruthy();
+    expect(table.getAllByRole('row')).toHaveLength(4);
+
+    const rowOf = (name: string) => within(table.getByText(name).closest('tr')!);
+    expect(rowOf('Carl Careful').getByText('Online')).toBeTruthy();
+    expect(rowOf('Bob Support').getByText('Never logged in')).toBeTruthy();
+    // The admin looking at the list is online, even before their own live stream is open.
+    expect(rowOf('Ada Admin').getByText('Online')).toBeTruthy();
+  });
+
+  it('opens a panel with the details and the actions when a row is clicked', async () => {
+    await stubApiAs(adminUser, { 'GET /api/users': () => usersPage([ada, bob]) });
+    renderUsersPage();
+
+    const row = await screen.findByRole('button', { name: /^Bob Support/ });
+    expect(row.getAttribute('aria-expanded')).toBe('false');
+    const panel = await openPanel('Bob Support');
+    expect(row.getAttribute('aria-expanded')).toBe('true');
+    // The focus moves to the person's name in the panel.
+    expect(document.activeElement).toBe(panel.getByRole('heading', { name: 'Bob Support' }));
+    expect(panel.getByText('Never logged in')).toBeTruthy();
+    expect(panel.getByRole('link', { name: 'View statistics' }).getAttribute('href')).toBe(
+      '/users/3',
+    );
+    // A deactivated user can be reactivated; their sessions can be ended.
+    expect(panel.getByRole('button', { name: 'Reactivate Bob Support' })).toBeTruthy();
+    expect(panel.getByRole('button', { name: 'End all sessions of Bob Support' })).toBeTruthy();
+
+    // Escape puts it away and gives the focus back to the row.
+    fireEvent.keyDown(panel.getByRole('heading', { name: 'Bob Support' }), { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'Bob Support' })).toBeNull();
+    expect(document.activeElement).toBe(row);
+
+    // Not one's own sessions (that is Log out), and an active account can be deactivated.
+    const mine = await openPanel('Ada Admin');
+    expect(mine.queryByRole('button', { name: /^End all sessions/ })).toBeNull();
+    expect(mine.getByRole('button', { name: 'Deactivate Ada Admin' })).toBeTruthy();
+  });
+
+  it('ends all sessions of a user after asking', async () => {
+    const fetchStub = await stubApiAs(adminUser, {
+      'GET /api/users': () => usersPage([ada, bob]),
+      'DELETE /api/users/3/sessions': () => new Response(null, { status: 204 }),
+    });
+    renderUsersPage();
+
+    const panel = await openPanel('Bob Support');
+    fireEvent.click(panel.getByRole('button', { name: 'End all sessions of Bob Support' }));
+    const dialog = await screen.findByRole('dialog', { name: 'End all sessions' });
+    expect(within(dialog).getByText(/within 10 minutes/)).toBeTruthy();
+    // Nothing has been sent yet: the admin has to confirm.
+    expect(callsTo(fetchStub, 'DELETE', '/api/users/3/sessions')).toHaveLength(0);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'End all sessions' }));
+    await waitFor(() =>
+      expect(callsTo(fetchStub, 'DELETE', '/api/users/3/sessions')).toHaveLength(1),
+    );
+    await waitFor(() => expect(dialog.hasAttribute('open')).toBe(false));
+    // The panel is still there, once.
+    expect(screen.getAllByRole('region', { name: 'Bob Support' })).toHaveLength(1);
   });
 
   it('shows an empty state when there are no users', async () => {
@@ -166,17 +235,17 @@ describe('UsersPage', () => {
       within(table).getByRole('columnheader', { name: 'Name' }).getAttribute('aria-sort'),
     ).toBe('ascending');
 
-    fireEvent.click(within(table).getByRole('button', { name: 'Email' }));
-    await waitFor(() => expect(router.state.location.search).toBe('?role=ADMIN&sort=email'));
+    fireEvent.click(within(table).getByRole('button', { name: 'Joined' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?role=ADMIN&sort=createdAt'));
     await waitFor(() =>
       expect(callsTo(fetchStub, 'GET', '/api/users').at(-1)?.[0]).toBe(
-        '/api/users?role=ADMIN&sort=email',
+        '/api/users?role=ADMIN&sort=createdAt',
       ),
     );
 
-    fireEvent.click(await within(table).findByRole('button', { name: 'Email' }));
+    fireEvent.click(await within(table).findByRole('button', { name: 'Joined' }));
     await waitFor(() =>
-      expect(router.state.location.search).toBe('?role=ADMIN&sort=email&order=desc'),
+      expect(router.state.location.search).toBe('?role=ADMIN&sort=createdAt&order=desc'),
     );
   });
 
@@ -206,7 +275,8 @@ describe('UsersPage', () => {
     renderUsersPage();
 
     fireEvent.change(await screen.findByLabelText('Search'), { target: { value: 'half typed' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Reactivate Bob Support' }));
+    const panel = await openPanel('Bob Support');
+    fireEvent.click(panel.getByRole('button', { name: 'Reactivate Bob Support' }));
 
     // Wait until the change went through AND the list was loaded again, because it is
     // that reload which used to wipe the box.
@@ -356,7 +426,9 @@ describe('UsersPage', () => {
       });
       renderUsersPage();
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Edit Bob Support' }));
+      fireEvent.click(
+        (await openPanel('Bob Support')).getByRole('button', { name: 'Edit Bob Support' }),
+      );
       const dialog = await screen.findByRole('dialog', { name: 'Edit user' });
       // The form starts with the user's current values.
       expect((screen.getByLabelText('Full name') as HTMLInputElement).value).toBe('Bob Support');
@@ -383,13 +455,17 @@ describe('UsersPage', () => {
       });
       renderUsersPage();
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Deactivate Ada Admin' }));
+      fireEvent.click(
+        (await openPanel('Ada Admin')).getByRole('button', { name: 'Deactivate Ada Admin' }),
+      );
       await waitFor(() => expect(callsTo(fetchStub, 'PATCH', '/api/users/1')).toHaveLength(1));
       expect(bodyOf(callsTo(fetchStub, 'PATCH', '/api/users/1')[0][1])).toEqual({
         isActive: false,
       });
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Reactivate Bob Support' }));
+      fireEvent.click(
+        (await openPanel('Bob Support')).getByRole('button', { name: 'Reactivate Bob Support' }),
+      );
       await waitFor(() => expect(callsTo(fetchStub, 'PATCH', '/api/users/3')).toHaveLength(1));
       expect(bodyOf(callsTo(fetchStub, 'PATCH', '/api/users/3')[0][1])).toEqual({
         isActive: true,
@@ -404,7 +480,9 @@ describe('UsersPage', () => {
       });
       renderUsersPage();
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Deactivate Ada Admin' }));
+      fireEvent.click(
+        (await openPanel('Ada Admin')).getByRole('button', { name: 'Deactivate Ada Admin' }),
+      );
 
       const alert = await screen.findByRole('alert');
       expect(alert.textContent).toBe('You cannot deactivate your own account.');
@@ -420,7 +498,11 @@ describe('UsersPage', () => {
       });
       renderUsersPage();
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Reset password of Bob Support' }));
+      fireEvent.click(
+        (await openPanel('Bob Support')).getByRole('button', {
+          name: 'Reset password of Bob Support',
+        }),
+      );
       await screen.findByRole('dialog', { name: 'Reset password' });
       // Nothing has been sent yet: the admin has to confirm.
       expect(callsTo(fetchStub, 'POST', '/api/users/3/password-reset')).toHaveLength(0);

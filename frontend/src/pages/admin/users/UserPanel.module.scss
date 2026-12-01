@@ -1,0 +1,138 @@
+@use '../../../styles/mixins';
+@use '../../../styles/breakpoints';
+
+// The panel slides in from the right edge of the window, below the top bar, and stays
+// there while the list scrolls. On a phone it takes the whole width.
+.panel {
+  position: fixed;
+  top: 3.75rem;
+  right: 0;
+  bottom: 0;
+  // Below the top bar (20), so the account menu and the bell's panel open over it.
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-5);
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: var(--color-surface);
+  border-left: 1px solid var(--color-border);
+  box-shadow: -12px 0 32px -12px rgb(15 18 26 / 25%);
+  animation: slide-in 0.25s ease-out;
+
+  @include breakpoints.up('md') {
+    width: 24rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  overflow-wrap: anywhere;
+
+  &:focus-visible {
+    @include mixins.focus-ring;
+  }
+}
+
+.email {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.close {
+  @include mixins.icon-button;
+
+  align-self: flex-start;
+}
+
+// The facts as two columns: what, then its value.
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: var(--space-3) 0;
+  border-block: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+
+  dt {
+    color: var(--color-text-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: var(--font-weight-medium);
+  }
+}
+
+.statistics {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  align-self: flex-start;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+// The buttons one under the other, as wide as the panel.
+.actions {
+  display: grid;
+  gap: var(--space-2);
+}
+
+// Deactivate: the button that locks someone out, in red words.
+.danger {
+  color: var(--color-danger);
+}
+
+// "Online" / "Offline, active 2 hours ago" with a dot in front.
+.presence {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dot {
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-full);
+  // Offline: a hollow grey ring; online: a filled green dot (3:1 or more on a card).
+  border: 2px solid var(--color-border-strong);
+  box-sizing: border-box;
+}
+
+.online {
+  border-color: var(--color-success);
+  background: var(--color-success);
+}

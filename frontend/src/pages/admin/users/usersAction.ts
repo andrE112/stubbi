@@ -2,6 +2,7 @@ import type { ActionFunctionArgs } from 'react-router';
 import { createUserRequestSchema, updateUserRequestSchema } from '@stubbi/shared';
 import {
   createUser,
+  endUserSessions,
   resetUserPassword,
   resetUserTwoFactor,
   updateUser,
@@ -42,7 +43,7 @@ function text(formData: FormData, name: string): string {
 /**
  * The action of the users page. Every button and form on that page posts here, and a
  * hidden `intent` field says which one: 'create', 'update', 'set-active',
- * 'reset-password' or 'reset-two-factor'. (React Router allows only one action per route, hence the switch.)
+ * 'reset-password', 'reset-two-factor' or 'end-sessions'. (React Router allows only one action per route, hence the switch.)
  */
 export async function usersAction({ request }: ActionFunctionArgs): Promise<UsersActionResult> {
   const formData = await request.formData();
@@ -91,6 +92,12 @@ export async function usersAction({ request }: ActionFunctionArgs): Promise<User
       case 'reset-two-factor': {
         // Lost phone (ADR-010): their two-factor login is switched off.
         await resetUserTwoFactor(id);
+        return success();
+      }
+
+      case 'end-sessions': {
+        // Logged out everywhere (F-27); nothing else about the account changes.
+        await endUserSessions(id);
         return success();
       }
 

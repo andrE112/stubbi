@@ -130,12 +130,16 @@ Support solves tickets. You see **all** tickets, including internal notes.
 
 An admin can do everything Support can, plus run the system. The dashboard adds **All tickets now**: the open tickets by status, priority, category and person.
 
-**Users.** *Users* → *New user*: name, email, role and a temporary password. Tell the person their password; they change it at the first login. On an existing user you can:
+**Users.** *Users* → *New user*: name, email, role and a temporary password. Tell the person their password; they change it at the first login. The list shows each person's role, whether they are **online** right now (the app open in their browser) or when they were last active, and whether the account is deactivated; it refreshes itself every 30 seconds. **Click a person** to open their panel on the right, with their details and what you can do:
 
 - **Edit** the name, email or role;
 - **Reset password**: a new temporary password (forgotten password);
 - **Reset two-factor** (lost phone, never your own): they are logged out and set it up again;
-- **Deactivate** the account instead of deleting it, so the ticket history stays complete.
+- **End all sessions** (never your own): logs them out on every device, e.g. after a lost laptop; a page they still have open stops working within 10 minutes, and they can log in again with their password;
+- **Deactivate** the account instead of deleting it, so the ticket history stays complete;
+- **View statistics**: their profile statistics.
+
+Escape or the × closes the panel.
 
 Clicking anyone's name anywhere in the app opens their profile with their statistics.
 

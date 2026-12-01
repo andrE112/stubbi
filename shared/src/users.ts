@@ -30,6 +30,21 @@ export const userSchema = z.object({
 });
 export type User = z.infer<typeof userSchema>;
 
+/**
+ * A user in the admin's list (F-27): the account plus whether the person is using the app
+ * right now. Only GET /api/users sends these two fields.
+ */
+export const userListItemSchema = userSchema.extend({
+  /** The app is open in one of their browser tabs right now (a live stream is open). */
+  isOnline: z.boolean(),
+  /**
+   * About when they last used the app: their newest login or session refresh (a session
+   * refreshes itself about every 10 minutes while the app is open). Null if never.
+   */
+  lastActiveAt: z.string().nullable(),
+});
+export type UserListItem = z.infer<typeof userListItemSchema>;
+
 export const createUserRequestSchema = z.object({
   email: emailSchema,
   fullName: fullNameSchema,

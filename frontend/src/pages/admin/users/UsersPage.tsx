@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useFetcher, useLoaderData, useSearchParams } from 'react-router';
+import { useFetcher, useLoaderData, useRevalidator, useSearchParams } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
 import { DEFAULT_PAGE_SIZE, ROLES, USER_SORT, roleSchema } from '@stubbi/shared';
-import type { Page, Role, User } from '@stubbi/shared';
+import type { Page, Role, User, UserListItem } from '@stubbi/shared';
 import { listUsers } from '../../../api/users.ts';
 import { requireRole, requireUser } from '../../../auth/guards.ts';
 import { ROLE_LABELS } from '../../../auth/roles.ts';
+import { Avatar } from '../../../components/Avatar/Avatar.tsx';
 import { Badge } from '../../../components/Badge/Badge.tsx';
 import { Button } from '../../../components/Button/Button.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
@@ -17,10 +18,12 @@ import { Table } from '../../../components/Table/Table.tsx';
 import type { TableColumn } from '../../../components/Table/Table.tsx';
 import { readSort, sortForApi, useUrlSort, writeSort } from '../../../lists/sorting.ts';
 import { TextField } from '../../../components/TextField/TextField.tsx';
-import { UserName } from '../../../components/UserName/UserName.tsx';
+import { EndSessionsDialog } from './EndSessionsDialog.tsx';
 import { ResetPasswordDialog } from './ResetPasswordDialog.tsx';
 import { ResetTwoFactorDialog } from './ResetTwoFactorDialog.tsx';
 import { UserFormDialog } from './UserFormDialog.tsx';
+import { Presence, UserPanel } from './UserPanel.tsx';
+import type { UserAction } from './UserPanel.tsx';
 import type { usersAction } from './usersAction.ts';
 import styles from './UsersPage.module.scss';
 
@@ -39,16 +42,19 @@ type Filters = {
 // (The sort is chosen by clicking a column heading: lists/sorting.ts.)
 type Draft = Filters;
 
-// The table's columns; all but "Actions" sort the list (a field of USER_SORT).
+// The table's columns, each sorting the list (a field of USER_SORT). Since 2026-12-01 the
+// list is slim: the person (avatar, name, email), the role, whether they are online and
+// active, and when they joined. Everything else, and every action, is in the panel that a
+// click on a row opens (UserPanel).
 const COLUMNS: TableColumn[] = [
   { label: 'Name', sortKey: 'name' },
-  { label: 'Email', sortKey: 'email' },
   { label: 'Role', sortKey: 'role' },
   { label: 'Status', sortKey: 'status' },
-  { label: 'Two-factor' },
-  { label: 'Created', sortKey: 'createdAt' },
-  { label: 'Actions' },
+  { label: 'Joined', sortKey: 'createdAt' },
 ];
+
+/** How often the list is loaded again while it is on screen, so "Online" stays current. */
+const PRESENCE_REFRESH_MS = 30_000;
 
 // Values that make no sense (an unknown role, a page like "abc") are turned into "no
 // filter" instead of causing an error: anyone can type anything into the address bar.
@@ -74,7 +80,7 @@ function toDraft(filters: Filters): Draft {
 }
 
 type UsersLoaderData = {
-  users: Page<User>;
+  users: Page<UserListItem>;
   filters: Filters;
   /** The admin looking at the list: their own two-factor login can't be reset here. */
   currentUserId: number;
@@ -110,6 +116,7 @@ type OpenDialog =
   | { kind: 'edit'; user: User }
   | { kind: 'reset-password'; user: User }
   | { kind: 'reset-two-factor'; user: User }
+  | { kind: 'end-sessions'; user: User }
   | null;
 
 function formatDate(isoDate: string): string {
@@ -122,6 +129,32 @@ export function UsersPage() {
   // The column the list is sorted by, and what a click on a heading does (lists/sorting.ts).
   const { sort, onSort } = useUrlSort(USER_SORT);
   const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
+  // The person whose panel is open, by id: the panel always shows their newest data from
+  // the list (after a change or a refresh). Gone from the list (e.g. filtered out): closed.
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  // The admin looking at the page is online, even before their own live stream has opened
+  // (the list is often loaded first).
+  const items = users.items.map((user) =>
+    user.id === currentUserId ? { ...user, isOnline: true } : user,
+  );
+  const selected = items.find((user) => user.id === selectedId) ?? null;
+
+  // While the page is visible, the list loads again every 30 seconds, so who is online
+  // stays current (that changes without any event the live stream would send).
+  const revalidator = useRevalidator();
+  const revalidatorRef = useRef(revalidator);
+  useEffect(() => {
+    revalidatorRef.current = revalidator;
+  });
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const current = revalidatorRef.current;
+      if (document.visibilityState === 'visible' && current.state === 'idle') {
+        void current.revalidate();
+      }
+    }, PRESENCE_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, []);
 
   // What the person has typed into the filter form but not applied yet.
   const [draft, setDraft] = useState(toDraft(filters));
@@ -176,6 +209,24 @@ export function UsersPage() {
 
   function closeDialog() {
     setOpenDialog(null);
+  }
+
+  // A row clicked: its panel opens (or closes, if it was open already).
+  function toggleUser(user: UserListItem) {
+    setSelectedId(selectedId === user.id ? null : user.id);
+  }
+
+  // The panel put away: the focus goes back to the row it was opened from.
+  function closePanel() {
+    const id = selectedId;
+    setSelectedId(null);
+    if (id !== null) document.getElementById(`user-row-${id}`)?.focus();
+  }
+
+  // A button in the panel: its dialog opens, or the account is (de)activated at once.
+  function handleAction(user: UserListItem, action: UserAction) {
+    if (action === 'toggle-active') toggleActive(user);
+    else setOpenDialog({ kind: action, user });
   }
 
   return (
@@ -237,63 +288,54 @@ export function UsersPage() {
         isEmpty={users.items.length === 0}
         emptyMessage={hasFilters ? 'No users match these filters.' : 'There are no users yet.'}
       >
-        {users.items.map((user) => (
-          <tr key={user.id} className={styles.row}>
+        {items.map((user) => (
+          <tr
+            key={user.id}
+            className={user.id === selectedId ? `${styles.row} ${styles.selected}` : styles.row}
+          >
             <td>
-              <UserName user={user} />
+              {/* The whole row opens the panel: this button is stretched over it (CSS). */}
+              <button
+                type="button"
+                id={`user-row-${user.id}`}
+                className={styles.open}
+                aria-expanded={user.id === selectedId}
+                aria-controls={user.id === selectedId ? 'user-panel' : undefined}
+                onClick={() => toggleUser(user)}
+              >
+                <Avatar name={user.fullName} id={user.id} />
+                <span className={styles.who}>
+                  <span className={styles.name}>{user.fullName}</span>
+                  <span className={styles.email}>{user.email}</span>
+                </span>
+              </button>
             </td>
-            <td>{user.email}</td>
             <td>{ROLE_LABELS[user.role]}</td>
             <td>
-              <Badge tone={user.isActive ? 'success' : 'neutral'}>
-                {user.isActive ? 'Active' : 'Deactivated'}
-              </Badge>
+              <span className={styles.status}>
+                <Presence user={user} />
+                {!user.isActive && <Badge>Deactivated</Badge>}
+              </span>
             </td>
-            <td>{user.twoFactorEnabled ? 'On' : 'Off'}</td>
-            <td>{formatDate(user.createdAt)}</td>
-            <td>
-              {/* The aria-labels add the person's name, so a screen reader user hears
-                  "Edit Ada Lovelace" instead of the same "Edit" in every row. */}
-              <div className={styles.rowActions}>
-                <Button
-                  variant="secondary"
-                  aria-label={`Edit ${user.fullName}`}
-                  onClick={() => setOpenDialog({ kind: 'edit', user })}
-                >
-                  Edit
-                </Button>
-                <Button
-                  variant="secondary"
-                  aria-label={`Reset password of ${user.fullName}`}
-                  onClick={() => setOpenDialog({ kind: 'reset-password', user })}
-                >
-                  Reset password
-                </Button>
-                {/* Lost phone (ADR-010): never one's own, another admin does that. */}
-                {user.twoFactorEnabled && user.id !== currentUserId && (
-                  <Button
-                    variant="secondary"
-                    aria-label={`Reset two-factor login of ${user.fullName}`}
-                    onClick={() => setOpenDialog({ kind: 'reset-two-factor', user })}
-                  >
-                    Reset two-factor
-                  </Button>
-                )}
-                <Button
-                  variant="secondary"
-                  aria-label={`${user.isActive ? 'Deactivate' : 'Reactivate'} ${user.fullName}`}
-                  disabled={toggleFetcher.state !== 'idle'}
-                  onClick={() => toggleActive(user)}
-                >
-                  {user.isActive ? 'Deactivate' : 'Reactivate'}
-                </Button>
-              </div>
-            </td>
+            <td className={styles.joined}>{formatDate(user.createdAt)}</td>
           </tr>
         ))}
       </Table>
 
       <LoadMore shown={users.items.length} total={users.total} noun="users" />
+
+      {/* The open person's panel. Its key starts with "panel-": a key must differ from
+          those of the dialogs next to it, which use the person's id too. */}
+      {selected && (
+        <UserPanel
+          key={`panel-${selected.id}`}
+          user={selected}
+          isSelf={selected.id === currentUserId}
+          busy={toggleFetcher.state !== 'idle'}
+          onAction={(action) => handleAction(selected, action)}
+          onClose={closePanel}
+        />
+      )}
 
       {/* A dialog only exists while it is open, so each opening starts from scratch.
           `key` makes React treat editing two different users as two separate dialogs. */}
@@ -307,6 +349,9 @@ export function UsersPage() {
           user={openDialog.user}
           onClose={closeDialog}
         />
+      )}
+      {openDialog?.kind === 'end-sessions' && (
+        <EndSessionsDialog key={openDialog.user.id} user={openDialog.user} onClose={closeDialog} />
       )}
       {openDialog?.kind === 'reset-password' && (
         <ResetPasswordDialog

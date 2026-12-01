@@ -93,6 +93,14 @@ export function closeAllStreams(): void {
   for (const stream of streams) stream.end();
 }
 
+/**
+ * Who has the app open right now (F-27): everyone with at least one open stream. The app
+ * keeps a stream open only in a tab that is visible (ADR-009), so this means "online now".
+ */
+export function onlineUserIds(): Set<number> {
+  return new Set([...streams].map((stream) => stream.userId));
+}
+
 /** How many streams are open. Only the tests look at this. */
 export function openStreamCount(): number {
   return streams.size;

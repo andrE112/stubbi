@@ -1,6 +1,6 @@
 // GET/POST /users, GET/PATCH /users/:id, POST /users/:id/password-reset,
-// DELETE /users/:id/two-factor: account management for admins (F-04, ADR-010,
-// docs/api-conventions.md §2).
+// DELETE /users/:id/two-factor, DELETE /users/:id/sessions: account management for
+// admins (F-04, F-27, ADR-010, docs/api-conventions.md §2).
 import { Router } from 'express';
 import { z } from 'zod';
 import type {
@@ -80,6 +80,13 @@ usersRouter.patch(
 usersRouter.post('/users/:id/password-reset', ...adminOnly, async (req, res) => {
   const id = parseIdParam(req.params.id, 'User');
   res.status(200).json(await usersService.resetPassword(req.auth!.userId, id));
+});
+
+// Ends all of someone's sessions (F-27): they must log in again.
+usersRouter.delete('/users/:id/sessions', ...adminOnly, async (req, res) => {
+  const id = parseIdParam(req.params.id, 'User');
+  await usersService.endSessions(req.auth!.userId, id);
+  res.status(204).end();
 });
 
 // Switches someone's two-factor login off (lost phone, ADR-010): they set it up again.

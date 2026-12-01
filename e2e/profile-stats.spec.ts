@@ -28,9 +28,10 @@ test("an admin opens another person's statistics from the Users list", async ({
   await page.getByLabel('Search').fill(SUPPORT.email);
   await page.getByRole('button', { name: 'Apply filters' }).click();
 
-  // Wait for the filtered list, then open the row of that account.
+  // Wait for the filtered list, open that account's panel, then its statistics.
   const row = page.getByRole('row', { name: new RegExp(SUPPORT.email) });
-  await row.getByRole('link').first().click();
+  await row.getByRole('button').first().click();
+  await page.getByRole('link', { name: 'View statistics' }).click();
   await expect(page).toHaveURL(/\/users\/\d+$/);
   await expect(page.getByText(SUPPORT.email)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Statistics' })).toBeVisible();
