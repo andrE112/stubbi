@@ -41,3 +41,4 @@ Each ADR is one decision per file, named `NNN-short-title.md`.
 | [010](010-two-factor-login.md) | Two-factor login with authenticator-app codes (TOTP): required for Support and Admin, optional for requesters | Accepted |
 | [011](011-visual-redesign.md) | A more modern look: new design tokens, Inter, a sidebar layout and own icons | Accepted |
 | [012](012-password-links-by-email.md) | Passwords are set through emailed one-time links; admins never see a password; *Forgot your password?* on the login page | Accepted |
+| [013](013-sla-per-category.md) | SLA targets per category: a category can have its own table of response and resolution times per priority; the default table covers the rest; a category change recalculates the deadlines | Proposed |
