@@ -82,7 +82,22 @@ describe('TicketsPage', () => {
     expect(table.getByText('#13')).toBeTruthy();
     expect(table.getByText('In progress')).toBeTruthy();
     expect(table.getByText('Urgent')).toBeTruthy();
-    expect(table.getByText('Software')).toBeTruthy();
+    // The category column (the fifth cell). The title's cell has the same words in its
+    // grey line, which CSS shows only when the column is folded away on a narrow screen.
+    const loginCells = within(table.getByRole('row', { name: /Cannot log in/ })).getAllByRole(
+      'cell',
+    );
+    expect(loginCells[4]!.textContent).toBe('Software');
+    expect(
+      Array.from(loginCells[1]!.querySelectorAll(':scope > span > span')).map(
+        (piece) => piece.textContent,
+      ),
+    ).toEqual([
+      'Software',
+      login.requester.fullName,
+      expect.stringMatching(/^Created /),
+      expect.stringMatching(/^Updated /),
+    ]);
     // The people working on a ticket as avatars, named for screen readers in the order
     // they were assigned.
     expect(table.getByText('Sam Support, Ada Admin')).toBeTruthy();
