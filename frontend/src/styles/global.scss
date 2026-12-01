@@ -43,7 +43,9 @@ body {
   font-weight: var(--font-weight-regular);
   line-height: 1.5;
   color: var(--color-text);
-  background: var(--color-surface-muted);
+  // The page's colour with a tint at the top of the window (--fill-page), which stays in
+  // place while the page scrolls.
+  background: var(--color-surface-muted) var(--fill-page) fixed;
   // Smoother font edges on macOS (other systems ignore it).
   -webkit-font-smoothing: antialiased;
 }
