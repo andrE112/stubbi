@@ -14,17 +14,22 @@
 try {
   const saved = localStorage.getItem('stubbi-theme');
   if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
-  // The colour themes besides the default (Legacy Lavender, which needs no attribute).
-  const palette = localStorage.getItem('stubbi-palette');
+  // The colour theme (F-26): the saved one, otherwise the default, Blue Serenity. Legacy
+  // Lavender is the app's own colours and needs no attribute.
+  const savedPalette = localStorage.getItem('stubbi-palette');
   const palettes = [
     'blue-serenity',
     'berry-twilight',
     'cool-coastal-vibes',
     'dusk-harbor',
     'deep-sea',
+    'lavender',
     'vintage-vibes',
   ];
-  if (palettes.includes(palette)) document.documentElement.dataset.palette = palette;
+  const palette = palettes.includes(savedPalette) ? savedPalette : 'blue-serenity';
+  if (palette !== 'lavender') document.documentElement.dataset.palette = palette;
 } catch {
-  // Storage blocked: nothing saved, so the page follows the computer's setting.
+  // Storage blocked: nothing saved, so the page follows the computer's setting and shows
+  // the default colours.
+  document.documentElement.dataset.palette = 'blue-serenity';
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyPalette, loadPalette, PALETTES, savePalette } from './palette.ts';
+import { applyPalette, loadPalette, PALETTES, paletteStripes, savePalette } from './palette.ts';
 // The text of the early script (Vite's `?raw` gives a file's content as a string).
 import initScript from '../../public/theme-init.js?raw';
 
@@ -22,21 +22,23 @@ describe('the colour theme', () => {
     ]);
   });
 
-  it("keeps the app's own colours until something is chosen", () => {
-    expect(loadPalette()).toBe('lavender');
+  it('shows Blue Serenity until something is chosen', () => {
+    expect(loadPalette()).toBe('blue-serenity');
   });
 
-  it('remembers a theme in this browser, and forgets it for Legacy Lavender', () => {
+  it('remembers a theme in this browser, Legacy Lavender too, and nothing for the default', () => {
     savePalette('deep-sea');
     expect(loadPalette()).toBe('deep-sea');
     savePalette('lavender');
     expect(loadPalette()).toBe('lavender');
+    savePalette('blue-serenity');
+    expect(loadPalette()).toBe('blue-serenity');
     expect(localStorage.length).toBe(0);
   });
 
   it('ignores anything else found in storage', () => {
     localStorage.setItem('stubbi-palette', 'neon');
-    expect(loadPalette()).toBe('lavender');
+    expect(loadPalette()).toBe('blue-serenity');
   });
 
   it('still works when the browser refuses storage', () => {
@@ -46,22 +48,29 @@ describe('the colour theme', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('blocked');
     });
-    expect(loadPalette()).toBe('lavender');
+    expect(loadPalette()).toBe('blue-serenity');
     expect(() => savePalette('deep-sea')).not.toThrow();
   });
 
   it('shows a theme with data-palette on <html>, and Legacy Lavender with none', () => {
     applyPalette('berry-twilight');
     expect(document.documentElement.dataset.palette).toBe('berry-twilight');
+    applyPalette('blue-serenity');
+    expect(document.documentElement.dataset.palette).toBe('blue-serenity');
     applyPalette('lavender');
     expect(document.documentElement.dataset.palette).toBeUndefined();
   });
 
   it('knows the same themes as the script that applies them before the page is drawn', () => {
     // public/theme-init.js can't import this file, so it has its own list: keep them equal.
-    for (const palette of PALETTES) {
-      if (palette.id === 'lavender') continue;
-      expect(initScript).toContain(`'${palette.id}'`);
-    }
+    for (const palette of PALETTES) expect(initScript).toContain(`'${palette.id}'`);
+    // And the same default.
+    expect(initScript).toContain(": 'blue-serenity'");
+  });
+
+  it('draws a palette as equal stripes, one per colour', () => {
+    expect(paletteStripes(['#000000', '#ffffff'])).toBe(
+      'linear-gradient(90deg, #000000 0% 50%, #ffffff 50% 100%)',
+    );
   });
 });
