@@ -60,6 +60,15 @@ $sidebar-width: 15.5rem;
   }
 }
 
+// The login page's <main>: the whole window, no padding (the page has its own frame).
+.bare {
+  flex: 1;
+
+  &:focus {
+    outline: none;
+  }
+}
+
 .publicNav {
   display: flex;
   // Pushes the theme switch to the far right.
@@ -161,7 +170,7 @@ $sidebar-width: 15.5rem;
   font-weight: var(--font-weight-semibold);
   text-decoration: none;
   color: var(--color-primary-hover);
-  background: var(--color-primary-soft);
+  background: var(--fill-primary-soft);
 
   > svg {
     justify-self: end;
@@ -173,9 +182,10 @@ $sidebar-width: 15.5rem;
 
   // On its own page it is filled, so the sidebar still shows where you are.
   &[aria-current='page'] {
-    border-color: var(--color-primary);
-    color: var(--color-on-primary);
-    background: var(--color-primary);
+    border-color: transparent;
+    color: var(--color-on-fill-primary);
+    background: var(--fill-primary);
+    box-shadow: var(--shadow-primary);
   }
 }
 

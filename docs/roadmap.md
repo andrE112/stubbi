@@ -43,7 +43,7 @@ flowchart TB
 | 9 | SLA & advanced features | Simple SLA plus extras chosen with the author | ✅ |
 | 10 | Quality & hardening | E2E suite, security and accessibility review, performance, demo data | ✅ |
 | 11 | Demo setup & thesis deliverables | One-command laptop demo, guides, final docs, defence material | ✅ |
-| 12 | Visual redesign | A more modern look: tokens, font, sidebar, icons, redesigned pages ([ADR-011](adr/011-visual-redesign.md)) | 🟨 (5 of 7 items) |
+| 12 | Visual redesign | A more modern look: tokens, font, sidebar, icons, redesigned pages ([ADR-011](adr/011-visual-redesign.md)) | ✅ |
 
 **MVP = Steps 0–6.** After Step 6 the system meets the thesis abstract: tickets can be created, assigned, tracked and resolved with role-based access.
 
@@ -361,7 +361,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [x] Shared components: buttons, badges with a dot and a fixed colour per status, priority arrows, stat tiles, file drop zone, avatars (2026-11-30: the avatars came with the app shell; *In progress* got its own violet; the dashboard's tiles show an icon and a small label instead of an orange fill)
 - [x] Dashboard and ticket list: new tiles and rows; filters that apply at once; relative times in lists (2026-11-30: the Category column stays a column, so the list can still be sorted by it)
 - [x] Ticket page: two columns, timeline, deadlines panel, *Close as…* in a menu (2026-11-30: the deadlines stay in the details box, each running one with a bar of the time used; *Delete* went into the menu too)
-- [ ] Login page with the brand panel
-- [ ] Contrast checked in both themes, end-to-end tests green, user guide and architecture docs updated
+- [x] Login page with the brand panel (2026-11-30: the headline and the one line the author chose, three ticket stubs; the app's header is left out on the login page, the sun/moon button sits in the form's corner)
+- [x] Contrast checked in both themes, end-to-end tests green, user guide and architecture docs updated (2026-11-30: every new colour pair computed, the ratios are in `_tokens.scss` and the components' styles; 34 end-to-end tests green; vision, user guide, architecture and README describe the new look)
 
 **Done when:** every page uses the new look in both themes and at phone width, the accessibility checks still pass, and the docs describe the new layout.

@@ -1,8 +1,164 @@
+@use '../../styles/mixins';
+@use '../../styles/breakpoints';
+
+// The whole window: the indigo panel and the form side by side from "lg" up, the panel
+// above the form below that.
+.frame {
+  display: grid;
+  min-height: 100vh;
+
+  @include breakpoints.up('lg') {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The panel: solid indigo with white text in the light theme (6.3:1), an indigo glow with
+// white text in the dark one (5.0:1 or more where the text sits; _tokens.scss).
+// ---------------------------------------------------------------------------
+.brand {
+  display: grid;
+  place-items: center;
+  padding: var(--space-6) var(--space-5);
+  overflow: hidden;
+  // Solid indigo in the light theme, the indigo glow in the dark one (--fill-brand).
+  color: var(--color-on-brand);
+  background: var(--fill-brand);
+
+  @include breakpoints.up('lg') {
+    padding: var(--space-7);
+  }
+}
+
+// The name, the words and the stubs as one block, in the middle of the panel.
+.brandInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: min(100%, 32rem);
+
+  @include breakpoints.up('lg') {
+    gap: var(--space-7);
+  }
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+
+  // The app icon is drawn in the primary colour with details in the surface colour. On the
+  // panel it swaps them: the ticket in the panel's text colour, the details in the panel's.
+  // The two colours are read here first, because the icon then changes the variables
+  // they come from.
+  --logo-ticket: var(--color-on-brand);
+  --logo-detail: var(--color-brand-detail);
+
+  svg {
+    --color-primary: var(--logo-ticket);
+    --color-surface: var(--logo-detail);
+  }
+}
+
+.headline {
+  max-width: 16ch;
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+
+  @include breakpoints.up('lg') {
+    font-size: 2.75rem;
+  }
+}
+
+.lead {
+  max-width: 38ch;
+  margin: var(--space-4) 0 0;
+  font-size: 1.0625rem;
+}
+
+// Three tickets, as wide as the block, set off a little left and right of each other like a
+// small pile: white cards with a notch on both sides where a stub would tear off (a mask
+// cuts two half circles out of the card).
+.stubs {
+  display: none;
+  gap: var(--space-3);
+
+  @include breakpoints.up('lg') {
+    display: grid;
+  }
+}
+
+.stub {
+  --notch: 9px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  mask:
+    radial-gradient(circle var(--notch) at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 50%, transparent 98%, #000) right / 51% 100%
+      no-repeat;
+
+  &:nth-child(1) {
+    margin-right: var(--space-7);
+  }
+
+  &:nth-child(2) {
+    margin-inline: var(--space-5) var(--space-3);
+  }
+
+  &:nth-child(3) {
+    margin-left: var(--space-7);
+  }
+}
+
+.stubTitle {
+  @include mixins.truncate;
+
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+// ---------------------------------------------------------------------------
+// The form's side
+// ---------------------------------------------------------------------------
+.formSide {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: var(--space-7) var(--space-4);
+  background: var(--color-surface-muted);
+}
+
+// The sun/moon button in the top right corner.
+.theme {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+}
+
 .page {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  width: 100%;
   max-width: 360px;
+}
+
+.heading {
+  margin: 0;
 }
 
 .form {
@@ -28,7 +184,6 @@
   cursor: pointer;
 
   &:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
+    @include mixins.focus-ring;
   }
 }

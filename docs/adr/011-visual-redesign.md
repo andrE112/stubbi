@@ -38,6 +38,7 @@ flowchart LR
    - **Type scale:** page titles at 24 px instead of 28 px, section titles at 15 px; numbers in tables and tiles use tabular figures.
    - **Status colours:** one fixed colour per status, shown as a badge with a dot: *New* blue, *In progress* violet, *Waiting on requester* amber, *Resolved* green, *Closed* grey. Priority shows an arrow icon beside its word (*Urgent* two arrows up, *Low* one down).
    - Every new colour pair is checked by computing its contrast, in both themes, like today.
+   - *Added during the build (2026-11-30, chosen by the author):* in the dark theme the main buttons, *New ticket* and the login panel get indigo gradients instead of the flat light indigo (an indigo-to-violet fill, and an indigo glow from the panel's top left corner), with white text.
 2. **Font: Inter**, as a font file in the frontend, not from Google Fonts:
    - The variable `InterVariable.woff2` (one file for every weight) and its italic, from the official Inter release ([github.com/rsms/inter](https://github.com/rsms/inter)), with the licence file next to them (SIL Open Font License 1.1, which allows bundling).
    - `global.scss` declares it with `@font-face`; Vite copies the files into the build. The Content-Security-Policy (`font-src 'self'`) needs no change.
