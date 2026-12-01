@@ -58,8 +58,10 @@ test('a group: asking to join, accepting, assigning a ticket and mentioning it',
   await page.getByRole('button', { name: 'Create ticket' }).click();
   await expect(page).toHaveURL(/\/tickets\/\d+$/);
 
-  await page.getByLabel('Add a group').selectOption({ label: groupName });
-  await page.getByRole('button', { name: 'Add group' }).click();
+  const assignBar = page.getByRole('form', { name: 'Assign ticket' });
+  await assignBar.getByRole('button', { name: 'Add', exact: true }).click();
+  await assignBar.getByLabel('Person or group').selectOption({ label: groupName });
+  await assignBar.getByRole('button', { name: 'Assign', exact: true }).click();
   const assignedGroups = page.getByRole('list', { name: 'Assigned groups' });
   await expect(assignedGroups).toContainText(groupName);
   await expect(assignedGroups).toContainText('Gus Grouper');

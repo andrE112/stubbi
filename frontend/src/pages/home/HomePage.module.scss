@@ -1,10 +1,8 @@
-@use '../../styles/breakpoints';
-
 .page {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  max-width: 1100px;
+  max-width: 1240px;
 
   h1 {
     margin: 0;
@@ -25,15 +23,19 @@
   margin: 0;
 }
 
-// The short ticket lists: one column on a phone, side by side when there is room.
+// The short ticket lists and the overview's charts: as many columns as fit (up to three,
+// each at least 20rem), and each card goes straight under the one above it in its column,
+// so cards of different heights leave no empty space (CSS columns, a "masonry" layout).
+// The order for the keyboard and screen readers stays the order in the page.
 .lists,
 .charts {
-  display: grid;
-  gap: var(--space-3);
-  align-items: start;
+  columns: 20rem 3;
+  column-gap: var(--space-3);
 
-  @include breakpoints.up('md') {
-    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  > * {
+    // A card is never split between two columns.
+    break-inside: avoid;
+    margin-bottom: var(--space-3);
   }
 }
 

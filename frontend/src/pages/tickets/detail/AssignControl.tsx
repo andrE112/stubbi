@@ -1,10 +1,11 @@
-import { useState } from 'react';
-import type { FormEvent } from 'react';
+import { useRef, useState } from 'react';
+import type { FormEvent, KeyboardEvent } from 'react';
 import { useFetcher } from 'react-router';
 import type { GroupOption, TicketDetail, UserOption } from '@stubbi/shared';
 import { Badge } from '../../../components/Badge/Badge.tsx';
 import { Button } from '../../../components/Button/Button.tsx';
 import { FormError } from '../../../components/FormError/FormError.tsx';
+import { Icon } from '../../../components/Icon/Icon.tsx';
 import { Select } from '../../../components/Select/Select.tsx';
 import type { ticketAction } from './ticketAction.ts';
 import styles from './AssignControl.module.scss';
@@ -22,9 +23,11 @@ type AssignControlProps = {
 };
 
 /**
- * Who works on the ticket: everyone assigned and every assigned group (with its current
- * members), each with a button to remove them, dropdowns to add a person or a group, and
- * "Assign to me". It only exists on the page when the API's `actions.canAssign` says the
+ * Who works on the ticket, as a bar right under the ticket's title (so taking a ticket or
+ * handing it on is one of the first things on the page): everyone assigned and every
+ * assigned group (with its current members), each with a button to remove them, then
+ * "Assign to me" and "Add". "Add" opens one dropdown with the people and the groups that
+ * can still be added. The bar only exists when the API's `actions.canAssign` says the
  * person may assign.
  *
  * Every change sends both complete new lists, people and groups (the API replaces the old
@@ -43,15 +46,17 @@ export function AssignControl({
   // general "The request contains invalid fields.", so it comes first.
   const error =
     result?.fieldErrors.assigneeIds ?? result?.fieldErrors.groupIds ?? result?.generalError;
-  // The person and the group chosen in the dropdowns, '' while none is.
-  const [chosenId, setChosenId] = useState('');
-  const [chosenGroupId, setChosenGroupId] = useState('');
+  // Whether the "Add" dropdown is showing, and what is chosen in it: '' while nothing is,
+  // otherwise "person:<id>" or "group:<id>" (one dropdown holds both kinds).
+  const [adding, setAdding] = useState(false);
+  const [chosen, setChosen] = useState('');
+  const addButtonRef = useRef<HTMLButtonElement>(null);
 
   const { assignees, groups } = ticket;
   const assigneeIds = assignees.map((person) => person.id);
   const groupIds = groups.map((group) => group.id);
   // Only people and groups that aren't assigned yet can be added. (A deactivated assignee
-  // or group is missing from the options, but still shows below as assigned.)
+  // or group is missing from the options, but still shows as assigned.)
   const addable = assignableUsers.filter((person) => !assigneeIds.includes(person.id));
   const addableGroups = assignableGroups.filter((group) => !groupIds.includes(group.id));
   // Once work has started somebody stays responsible (the API refuses two empty lists), so
@@ -71,54 +76,84 @@ export function AssignControl({
 
   function handleAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (chosenId !== '') save([...assigneeIds, Number(chosenId)], groupIds);
+    const [kind, id] = chosen.split(':');
+    if (kind === 'person') save([...assigneeIds, Number(id)], groupIds);
+    if (kind === 'group') save(assigneeIds, [...groupIds, Number(id)]);
+  }
+
+  // Closing the dropdown puts the focus back on "Add", where the person was before.
+  function stopAdding() {
+    setAdding(false);
+    setChosen('');
+    addButtonRef.current?.focus();
+  }
+
+  function handlePanelKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Escape') stopAdding();
   }
 
   return (
     <form className={styles.control} aria-label="Assign ticket" onSubmit={handleAdd}>
-      {error && <FormError>{error}</FormError>}
-
-      <p id="assignees-label" className={styles.heading}>
-        Assignees
-      </p>
-      {assignees.length > 0 && (
-        <ul aria-labelledby="assignees-label" className={styles.chips}>
-          {assignees.map((person) => (
-            <li
-              key={person.id}
-              className={keepsLast ? `${styles.chip} ${styles.fixed}` : styles.chip}
-            >
-              <UserName user={person} />
-              {!keepsLast && (
-                <button
-                  type="button"
-                  aria-label={`Remove ${person.fullName}`}
-                  title={`Remove ${person.fullName}`}
-                  className={styles.remove}
-                  disabled={saving}
-                  onClick={() =>
-                    save(
-                      assigneeIds.filter((id) => id !== person.id),
-                      groupIds,
-                    )
-                  }
-                >
-                  <span aria-hidden="true">×</span>
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+      {error && (
+        <div className={styles.full}>
+          <FormError>{error}</FormError>
+        </div>
       )}
-      {/* Each group as a small box: its name, and the people in it right now underneath
-          (they count as assignees for as long as they are in the group). */}
-      {groups.length > 0 && (
-        <ul aria-label="Assigned groups" className={styles.groups}>
-          {groups.map((group) => (
-            <li key={group.id} className={styles.group}>
-              <div className={styles.groupHeader}>
+
+      <div className={styles.assigned}>
+        <span id="assignees-label" className={styles.heading}>
+          Assignees
+        </span>
+        {assignees.length > 0 && (
+          <ul aria-labelledby="assignees-label" className={styles.chips}>
+            {assignees.map((person) => (
+              <li
+                key={person.id}
+                className={keepsLast ? `${styles.chip} ${styles.fixed}` : styles.chip}
+              >
+                <UserName user={person} />
+                {!keepsLast && (
+                  <button
+                    type="button"
+                    aria-label={`Remove ${person.fullName}`}
+                    title={`Remove ${person.fullName}`}
+                    className={styles.remove}
+                    disabled={saving}
+                    onClick={() =>
+                      save(
+                        assigneeIds.filter((id) => id !== person.id),
+                        groupIds,
+                      )
+                    }
+                  >
+                    <span aria-hidden="true">×</span>
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {/* Each group as a chip with a group icon: its name, and the people in it right now
+            (they count as assignees for as long as they are in the group). */}
+        {groups.length > 0 && (
+          <ul aria-label="Assigned groups" className={styles.chips}>
+            {groups.map((group) => (
+              <li
+                key={group.id}
+                className={[styles.chip, styles.groupChip, keepsLast ? styles.fixed : '']
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                <Icon name="groups" size="sm" />
                 <span className={styles.groupName}>{group.name}</span>
                 {!group.isActive && <Badge>inactive</Badge>}
+                <span className={styles.members}>
+                  {group.members.length > 0
+                    ? joinNodes(
+                        group.members.map((member) => <UserName key={member.id} user={member} />),
+                      )
+                    : 'No members yet'}
+                </span>
                 {!keepsLast && (
                   <button
                     type="button"
@@ -136,89 +171,85 @@ export function AssignControl({
                     <span aria-hidden="true">×</span>
                   </button>
                 )}
-              </div>
-              <p className={styles.members}>
-                {group.members.length > 0
-                  ? joinNodes(
-                      group.members.map((member) => <UserName key={member.id} user={member} />),
-                    )
-                  : 'No members yet'}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
-      {assignees.length === 0 && groups.length === 0 && (
-        <p className={styles.empty}>Nobody is assigned yet.</p>
-      )}
-      {keepsLast && (
-        <p className={styles.hint}>
-          A ticket that is being worked on needs at least one assignee. Add somebody else to hand it
-          over.
-        </p>
-      )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {assignees.length === 0 && groups.length === 0 && (
+          <span className={styles.note}>Nobody is assigned yet.</span>
+        )}
+        {keepsLast && (
+          <span className={styles.note}>
+            A ticket that is being worked on needs at least one assignee. Add somebody else to hand
+            it over.
+          </span>
+        )}
+      </div>
 
-      {(addable.length > 0 || offerAssignToMe || addableGroups.length > 0) && (
-        <div className={styles.row}>
-          {addable.length > 0 && (
-            <>
-              <Select
-                id="assign-assignee"
-                label="Add an assignee"
-                value={chosenId}
-                onChange={(event) => setChosenId(event.currentTarget.value)}
-              >
-                <option value="">Choose a person…</option>
+      <div className={styles.tools}>
+        {offerAssignToMe && (
+          // Secondary, like "Add": the main button of the page stays the one in the actions row.
+          <Button
+            variant="secondary"
+            disabled={saving}
+            onClick={() => save([...assigneeIds, currentUserId], groupIds)}
+          >
+            Assign to me
+          </Button>
+        )}
+        {(addable.length > 0 || addableGroups.length > 0) && (
+          // A disclosure button, like "…": it shows the dropdown below and says so.
+          <Button
+            ref={addButtonRef}
+            variant="secondary"
+            aria-expanded={adding}
+            aria-controls="assign-add-panel"
+            onClick={() => (adding ? stopAdding() : setAdding(true))}
+          >
+            <Icon name="plus" size="sm" />
+            Add
+          </Button>
+        )}
+      </div>
+
+      {adding && (
+        <div id="assign-add-panel" className={styles.addPanel} onKeyDown={handlePanelKeyDown}>
+          <Select
+            id="assign-choice"
+            label="Person or group"
+            value={chosen}
+            onChange={(event) => setChosen(event.currentTarget.value)}
+            // The dropdown is what the person opened "Add" for, so it gets the focus.
+            autoFocus
+          >
+            <option value="">Choose…</option>
+            {addable.length > 0 && (
+              <optgroup label="People">
                 {addable.map((person) => (
-                  <option key={person.id} value={person.id}>
+                  <option key={person.id} value={`person:${person.id}`}>
                     {person.fullName}
                   </option>
                 ))}
-              </Select>
-              <div className={styles.buttons}>
-                <Button type="submit" disabled={saving || chosenId === ''}>
-                  Add
-                </Button>
-              </div>
-            </>
-          )}
-          {offerAssignToMe && (
-            <div className={styles.buttons}>
-              <Button
-                variant="secondary"
-                disabled={saving}
-                onClick={() => save([...assigneeIds, currentUserId], groupIds)}
-              >
-                Assign to me
-              </Button>
-            </div>
-          )}
-          {addableGroups.length > 0 && (
-            <>
-              <Select
-                id="assign-group"
-                label="Add a group"
-                value={chosenGroupId}
-                onChange={(event) => setChosenGroupId(event.currentTarget.value)}
-              >
-                <option value="">Choose a group…</option>
+              </optgroup>
+            )}
+            {addableGroups.length > 0 && (
+              <optgroup label="Groups">
                 {addableGroups.map((group) => (
-                  <option key={group.id} value={group.id}>
+                  <option key={group.id} value={`group:${group.id}`}>
                     {group.name}
                   </option>
                 ))}
-              </Select>
-              <div className={styles.buttons}>
-                {/* Not a submit button: Enter in the form adds the chosen person. */}
-                <Button
-                  disabled={saving || chosenGroupId === ''}
-                  onClick={() => save(assigneeIds, [...groupIds, Number(chosenGroupId)])}
-                >
-                  Add group
-                </Button>
-              </div>
-            </>
-          )}
+              </optgroup>
+            )}
+          </Select>
+          <div className={styles.panelButtons}>
+            <Button type="submit" disabled={saving || chosen === ''}>
+              Assign
+            </Button>
+            <Button variant="quiet" onClick={stopAdding}>
+              Cancel
+            </Button>
+          </div>
         </div>
       )}
     </form>

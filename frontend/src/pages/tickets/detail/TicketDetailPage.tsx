@@ -180,6 +180,22 @@ export function TicketDetailPage() {
         </div>
       </header>
 
+      {/* Support and Admin get the assignees as a bar right under the title, so taking the
+          ticket or handing it on is one of the first things they see. Everyone else finds
+          them in the details. */}
+      {actions.canAssign && (
+        <AssignControl
+          // A new list of assignees or groups builds a fresh control, with the dropdown closed.
+          key={`${ticket.assignees.map((person) => person.id).join(',')}|${ticket.groups
+            .map((group) => group.id)
+            .join(',')}`}
+          ticket={ticket}
+          assignableUsers={assignableUsers}
+          assignableGroups={groupOptions}
+          currentUserId={currentUserId}
+        />
+      )}
+
       {attachmentFailed && (
         <FormError>
           The ticket was created, but its files could not be attached. You can add them on this
@@ -207,7 +223,7 @@ export function TicketDetailPage() {
               <dd>
                 <UserName user={ticket.createdBy} />
               </dd>
-              {/* Staff see (and change) the assignees in their own box below. */}
+              {/* Staff see (and change) the assignees in the bar under the title. */}
               {!actions.canAssign && (
                 <>
                   <dt>Assignees</dt>
@@ -254,19 +270,6 @@ export function TicketDetailPage() {
               )}
             </dl>
           </section>
-
-          {actions.canAssign && (
-            <AssignControl
-              // A new list of assignees or groups builds a fresh control, with empty dropdowns.
-              key={`${ticket.assignees.map((person) => person.id).join(',')}|${ticket.groups
-                .map((group) => group.id)
-                .join(',')}`}
-              ticket={ticket}
-              assignableUsers={assignableUsers}
-              assignableGroups={groupOptions}
-              currentUserId={currentUserId}
-            />
-          )}
         </aside>
 
         <div className={styles.main}>

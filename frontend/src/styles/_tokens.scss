@@ -29,30 +29,35 @@
   --color-neutral-900: #151922;
 
   // Primary colour, indigo (buttons, links, focus, the selected item).
-  // 6.3:1 on white, so it works as link text too; white on it is 6.3:1.
+  // 5.8:1 on a card, 5.1:1 on the page, so it works as link text too; white on it is 6.3:1.
   --color-primary: #4f46e5;
   --color-primary-hover: #4338ca;
   --color-on-primary: var(--color-neutral-0);
   // A soft tint for something selected, e.g. the current page in the navigation.
-  // --color-primary-hover on it: 7.0:1.
-  --color-primary-soft: #eef0ff;
+  // --color-primary-hover on it: 6.1:1.
+  --color-primary-soft: #dfe0fb;
 
   // Fills in the primary colour, as `background` values (ADR-011). In the light theme they
   // are the plain colours; the dark theme makes them gradients (see dark-colors below):
   // - main buttons (Button primary, New ticket on its own page) and their text,
-  // - the soft fill of New ticket in the sidebar,
+  // - New ticket in the sidebar: an indigo-to-violet gradient with a glow in both themes
+  //   (the author's choice, 2026-12-01). White text on it: 6.3:1 at the indigo end, 5.7:1
+  //   at the violet end; on hover 7.9:1 and 7.1:1.
   // - the login page's panel, its text, and the colour the logo's details are cut out in.
   --fill-primary: var(--color-primary);
   --fill-primary-hover: var(--color-primary-hover);
   --color-on-fill-primary: var(--color-on-primary);
   --shadow-primary: var(--shadow-sm);
-  --fill-primary-soft: var(--color-primary-soft);
+  --fill-new-ticket: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  --fill-new-ticket-hover: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
+  --shadow-new-ticket: 0 6px 18px -6px rgb(99 102 241 / 70%);
+  --shadow-new-ticket-hover: 0 10px 24px -6px rgb(124 58 237 / 75%);
   --fill-brand: var(--color-primary);
   --color-on-brand: var(--color-on-primary);
   --color-brand-detail: var(--color-primary);
 
   // Status colours. Each pair is a dark, saturated foreground used as text on a light
-  // tint background: at least 5.3:1 on its own tint and 6.1:1 on white (WCAG AA asks
+  // tint background: at least 5.3:1 on its own tint and 5.7:1 on a card (WCAG AA asks
   // for 4.5:1).
   --color-success: #15703a;
   --color-success-bg: #e2f4e8;
@@ -63,7 +68,7 @@
   --color-info: #1d4ed8;
   --color-info-bg: #e7eefe;
   // Violet, only for a ticket that is in progress (ADR-011: one colour per status).
-  // 6.0:1 on its tint, 7.1:1 on white.
+  // 6.0:1 on its tint, 6.6:1 on a card.
   --color-progress: #6d28d9;
   --color-progress-bg: #f0e9fe;
 
@@ -72,29 +77,34 @@
   // colour: far enough apart for colour-blind readers too, and at least 3:1 on the
   // surface. Text never wears these colours; a legend names each series.
   --chart-series-1: #1e5fb8;
-  --chart-series-2: #eb6834;
+  // 5.8:1 and 3.2:1 on a card.
+  --chart-series-2: #e2622f;
 
-  // Text and surfaces.
-  // 17.6:1 on white.
+  // Text and surfaces. The light theme's backgrounds are a soft lavender grey instead of
+  // white (the author's choice, 2026-12-01: white was too bright), so every surface below
+  // has its own value.
+  // 16.3:1 on a card, 14.2:1 on the page.
   --color-text: var(--color-neutral-900);
-  // The faintest text colour: 6.0:1 on white, 5.5:1 on the page, 5.2:1 on a subtle area.
-  --color-text-muted: var(--color-neutral-500);
+  // The faintest text colour: 6.0:1 on a card, 5.3:1 on the page, 4.8:1 on a hover.
+  --color-text-muted: #565e6e;
   // Between the two: text on a subtle surface, e.g. a grey badge.
   --color-text-subtle: var(--color-neutral-700);
-  // Cards, the header, tables, inputs.
-  --color-surface: var(--color-neutral-0);
+  // Cards, the top bar, tables, inputs: a faint lavender white.
+  --color-surface: #f6f6fc;
   // The page behind the cards.
-  --color-surface-muted: var(--color-neutral-50);
+  --color-surface-muted: #e6e6f2;
+  // The sidebar: between the two.
+  --color-surface-sidebar: #eeeef8;
   // A small grey area on a surface: code, a chip, a button's hover.
-  --color-surface-subtle: var(--color-neutral-100);
+  --color-surface-subtle: #e8e8f4;
   // A hover on a subtle area.
-  --color-surface-strong: var(--color-neutral-200);
+  --color-surface-strong: #dcdcec;
   // A quiet line between parts of the page: cards, table rows, sections.
-  --color-border: var(--color-neutral-200);
+  --color-border: #d9d9ea;
   // A border that must be seen: the edge of a form field (a text box, a select), which
   // needs at least 3:1 contrast against what is around it (WCAG 1.4.11), and borders that
-  // stand out on hover. 3.6:1 on white, 3.3:1 on the page background.
-  --color-border-strong: #80889a;
+  // stand out on hover. 3.9:1 on a card, 3.4:1 on the page background.
+  --color-border-strong: #737b8d;
   // Something that should stand out strongly, e.g. a closed ticket's badge.
   --color-emphasis: var(--color-neutral-700);
   --color-on-emphasis: var(--color-neutral-0);
@@ -171,8 +181,9 @@
   --fill-primary-hover: linear-gradient(135deg, #4f4fe6 0%, #6d28d9 100%);
   --color-on-fill-primary: #ffffff;
   --shadow-primary: 0 4px 16px -4px rgb(99 102 241 / 60%);
-  // New ticket's soft fill: a faint indigo-to-violet; its text #a5a6fb on it 5.8:1 or more.
-  --fill-primary-soft: linear-gradient(135deg, #2a2b63 0%, #33245e 100%);
+  // New ticket: the same gradient as the main buttons.
+  --fill-new-ticket: var(--fill-primary);
+  --fill-new-ticket-hover: var(--fill-primary-hover);
   // A glow from the top left corner: bright indigo fading to a deep indigo.
   --fill-brand: radial-gradient(
     130% 115% at 0% 0%,
@@ -210,6 +221,8 @@
   --color-text-subtle: #c7ccd6;
   --color-surface: #171a21;
   --color-surface-muted: #0f1116;
+  // The sidebar is a surface like the cards in the dark theme.
+  --color-surface-sidebar: #171a21;
   --color-surface-subtle: #22262f;
   --color-surface-strong: #2d323d;
   --color-border: #2a2f3a;

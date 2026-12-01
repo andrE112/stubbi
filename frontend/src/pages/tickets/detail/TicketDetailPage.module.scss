@@ -84,8 +84,8 @@
   display: grid;
   gap: var(--space-4);
 
-  // Not "sticky": with the assignees box it is often taller than the window, and its lower
-  // part would then stay out of reach while the conversation scrolls.
+  // Not "sticky": with the deadlines it can be taller than the window, and its lower part
+  // would then stay out of reach while the conversation scrolls.
   @media (min-width: 1100px) {
     grid-row: 1;
     grid-column: 2;

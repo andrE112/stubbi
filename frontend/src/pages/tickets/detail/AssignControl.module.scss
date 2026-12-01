@@ -1,25 +1,45 @@
 @use '../../../styles/mixins';
 
+// A bar across the page under the title: who is assigned on the left, "Assign to me" and
+// "Add" on the right (under the names when the window is narrow). "Add" opens a row below.
 .control {
-  padding: var(--space-4) var(--space-4) 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
 }
 
+// Takes a whole line of the bar (the error message, the "Add" row).
+.full {
+  flex-basis: 100%;
+}
+
+.assigned {
+  display: flex;
+  flex: 1 1 20rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
 .heading {
-  margin: 0 0 var(--space-3);
-  font-size: 0.9375rem;
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
 }
 
-// The assigned people side by side, each as a rounded "chip" with its remove button.
+// The assigned people and groups side by side, each as a rounded "chip" with its remove
+// button.
 .chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin: 0 0 var(--space-4);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -27,44 +47,24 @@
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  gap: var(--space-1) var(--space-2);
+  max-width: 100%;
+  min-height: 2rem;
+  padding: 2px 2px 2px var(--space-3);
   border-radius: var(--radius-full);
   font-size: var(--font-size-sm);
   background: var(--color-surface-subtle);
+
+  > svg {
+    flex-shrink: 0;
+    color: var(--color-text-subtle);
+  }
 }
 
-// The assigned groups side by side, each as a small box with its members underneath.
-.groups {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-4);
-  padding: 0;
-  list-style: none;
-}
-
-.group {
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+// A group's chip can wrap onto several lines on a phone (its members), so it is rounded
+// less than a pill.
+.groupChip {
   border-radius: var(--radius-md);
-  background: var(--color-surface-muted);
-  font-size: var(--font-size-sm);
-}
-
-.groupHeader {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.groupName {
-  font-weight: var(--font-weight-medium);
-}
-
-.members {
-  margin: var(--space-1) 0 0;
-  color: var(--color-text-muted);
 }
 
 // A chip without a remove button (the last assignee once work has started) keeps even
@@ -73,12 +73,23 @@
   padding-right: var(--space-3);
 }
 
+.groupName {
+  font-weight: var(--font-weight-medium);
+}
+
+// The group's members, after its name.
+.members {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
 .remove {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
   padding: 0;
   border: 0;
   border-radius: var(--radius-full);
@@ -102,24 +113,37 @@
   }
 }
 
-.empty,
-.hint {
-  margin: 0 0 var(--space-4);
+// "Nobody is assigned yet." and why the last one can't be removed.
+.note {
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
 
-.row {
+.tools {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-4);
+  gap: var(--space-2);
 }
 
-.buttons {
+// The row "Add" opens: the dropdown with its buttons, on a line of its own.
+.addPanel {
   display: flex;
+  flex-basis: 100%;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: var(--space-3);
-  // Lines the buttons up with the dropdown next to them, which has a margin below.
-  margin-bottom: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+
+  // The dropdown's field (Select) leaves a space below itself for the next field; here
+  // nothing follows, so it goes.
+  > :first-child {
+    flex: 0 1 20rem;
+    margin-bottom: 0;
+  }
+}
+
+.panelButtons {
+  display: flex;
+  gap: var(--space-2);
 }
