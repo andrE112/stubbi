@@ -33,7 +33,9 @@ test("an admin opens another person's statistics from the Users list", async ({
   await row.getByRole('button').first().click();
   await page.getByRole('link', { name: 'View statistics' }).click();
   await expect(page).toHaveURL(/\/users\/\d+$/);
-  await expect(page.getByText(SUPPORT.email)).toBeVisible();
+  // The statistics page first: until it has replaced the Users page, the email shows
+  // twice there (in the row and in the panel).
   await expect(page.getByRole('heading', { name: 'Statistics' })).toBeVisible();
+  await expect(page.getByText(SUPPORT.email)).toBeVisible();
   await expect(page.getByText('Resolved', { exact: true })).toBeVisible();
 });
