@@ -35,6 +35,7 @@ import {
   ARTICLES,
   CANCEL_TEXTS,
   CATEGORIES,
+  CATEGORY_SLA,
   COMPANY,
   INVALID_TEXTS,
   PEOPLE,
@@ -108,7 +109,7 @@ async function checkSafeToRun(reset: boolean): Promise<boolean> {
       '',
       '--reset deletes all accounts, tickets, comments, history, uploaded files, notifications,',
       'groups, categories, knowledge base articles and the audit log, and sets the SLA targets',
-      'back to their defaults. It cannot be undone.',
+      "back to the demo's (the defaults, plus own times for three categories). It cannot be undone.",
     ].join('\n'),
   );
   return false;
@@ -193,8 +194,11 @@ async function createCategories(teams: Map<string, Team>): Promise<Map<string, C
   return new Map(categories.map((category) => [category.name, category]));
 }
 
-/** The SLA targets back to the defaults, which the deadlines below are worked out from. */
-async function resetSlaTargets(): Promise<void> {
+/**
+ * The SLA targets: the default table back to the defaults, and the demo categories' own
+ * tables (ADR-013). The deadlines below are worked out from the same times.
+ */
+async function resetSlaTargets(categories: Map<string, Category>): Promise<void> {
   for (const priority of TICKET_PRIORITIES) {
     const target = DEFAULT_SLA_TARGETS[priority];
     await prisma.slaTarget.upsert({
@@ -203,6 +207,21 @@ async function resetSlaTargets(): Promise<void> {
       create: { priority, ...target },
     });
   }
+  // The categories were just created, so they have no own tables yet.
+  await prisma.categorySlaTarget.createMany({
+    data: Object.entries(CATEGORY_SLA).flatMap(([name, table]) =>
+      TICKET_PRIORITIES.map((priority) => ({
+        categoryId: categories.get(name)!.id,
+        priority,
+        ...table[priority],
+      })),
+    ),
+  });
+}
+
+/** The times a ticket of this priority in this category gets: its own table or the default. */
+function slaTimes(priority: TicketPriority, categoryName: string) {
+  return CATEGORY_SLA[categoryName]?.[priority] ?? DEFAULT_SLA_TARGETS[priority];
 }
 
 type ArticleLink = { id: number; title: string };
@@ -312,8 +331,13 @@ const OVERDUE: Partial<Record<Ending, number>> = {
 };
 
 /** Days back from now that a ticket with this ending was created. */
-function ageInDays(ending: Ending, priority: TicketPriority, overdue: boolean): number {
-  const target = DEFAULT_SLA_TARGETS[priority];
+function ageInDays(
+  ending: Ending,
+  priority: TicketPriority,
+  categoryName: string,
+  overdue: boolean,
+): number {
+  const target = slaTimes(priority, categoryName);
   const responseDays = target.responseMinutes / (24 * 60);
   const resolutionDays = target.resolutionMinutes / (24 * 60);
   switch (ending) {
@@ -383,7 +407,9 @@ function planTickets(people: Map<string, Person>): Plan[] {
 
       const overdueLeft = overdueToGo[ending] ?? 0;
       if (overdueLeft > 0) overdueToGo[ending] = overdueLeft - 1;
-      const age = unrated ? between(2, 8) : ageInDays(ending, story.priority, overdueLeft > 0);
+      const age = unrated
+        ? between(2, 8)
+        : ageInDays(ending, story.priority, story.category, overdueLeft > 0);
       // Closed tickets get a working hour; open ones keep their exact age (their deadlines).
       const createdAt = ending.startsWith('closed')
         ? workingHour(NOW - age * DAY)
@@ -852,15 +878,15 @@ function pickWorker(ticket: TicketState, world: World): Person {
   return world.peopleById.get(pick(team.memberIds))!;
 }
 
-/** How long solving a ticket of this priority takes: mostly within its SLA target. */
-function solvingTime(priority: TicketPriority): number {
-  const target = DEFAULT_SLA_TARGETS[priority].resolutionMinutes * MINUTE;
+/** How long solving a ticket takes: mostly within its SLA target. */
+function solvingTime(ticket: TicketState): number {
+  const target = slaTimes(ticket.priority, ticket.category.name).resolutionMinutes * MINUTE;
   return chance(0.82) ? target * between(0.15, 0.9) : target * between(1.1, 2.2);
 }
 
 /** How long until Support first answers: mostly within the response target. */
-function responseTime(priority: TicketPriority): number {
-  const target = DEFAULT_SLA_TARGETS[priority].responseMinutes * MINUTE;
+function responseTime(ticket: TicketState): number {
+  const target = slaTimes(ticket.priority, ticket.category.name).responseMinutes * MINUTE;
   return chance(0.85) ? target * between(0.1, 0.8) : target * between(1.2, 2.5);
 }
 
@@ -911,11 +937,11 @@ function play(plan: Plan, id: number, world: World, earlier: TicketState[]): Tic
   let end: number; // when the work ends: resolved, or (still open) the last activity
   if (ending === 'resolved') {
     // Resolved less than 7 days ago, or the server's automatic close would close it.
-    end = Math.min(Math.max(t0 + solvingTime(ticket.priority), NOW - 6 * DAY), NOW - 2 * HOUR);
+    end = Math.min(Math.max(t0 + solvingTime(ticket), NOW - 6 * DAY), NOW - 2 * HOUR);
   } else if (stillOpen) {
     end = NOW - between(10 * MINUTE, Math.min(6 * HOUR, (NOW - t0) * 0.3));
   } else {
-    end = t0 + solvingTime(ticket.priority);
+    end = t0 + solvingTime(ticket);
   }
   // A confirmed or cancelled ticket must have been closed by now, an automatic close 7 days
   // after the solution: squeeze the work into the time there is.
@@ -924,7 +950,7 @@ function play(plan: Plan, id: number, world: World, earlier: TicketState[]): Tic
   if (!stillOpen && ending !== 'resolved' && end > latestEnd) end = t0 + (latestEnd - t0) * 0.7;
   if (ending === 'resolved' && end <= t0) end = t0 + (NOW - t0) * 0.6;
   /** A moment `share` (0 to 1) of the way from the first answer to the end. */
-  const start = Math.min(t0 + responseTime(ticket.priority), t0 + (end - t0) * 0.25);
+  const start = Math.min(t0 + responseTime(ticket), t0 + (end - t0) * 0.25);
   const step = (share: number) => Math.round(start + (end - start) * share);
 
   if (ticket.groupIds.length > 0 && chance(0.4)) {
@@ -1036,7 +1062,7 @@ function play(plan: Plan, id: number, world: World, earlier: TicketState[]): Tic
 
 /** The ticket row itself, after its story: status, dates, SLA deadlines, rating. */
 function ticketRow(ticket: TicketState, plan: Plan): Prisma.TicketCreateManyInput {
-  const due = dueDates(new Date(ticket.createdAt), DEFAULT_SLA_TARGETS[ticket.priority]);
+  const due = dueDates(new Date(ticket.createdAt), slaTimes(ticket.priority, ticket.category.name));
   const date = (moment: number | null) => (moment === null ? null : new Date(moment));
   return {
     id: ticket.id,
@@ -1131,7 +1157,7 @@ async function main() {
   const people = await createPeople();
   const teams = await createTeams(people);
   const categories = await createCategories(teams);
-  await resetSlaTargets();
+  await resetSlaTargets(categories);
   const articles = await createArticles(people, categories);
   const world: World = {
     people,

@@ -6,6 +6,7 @@ import { CATEGORY_SORT } from '@stubbi/shared';
 import type { Category, GroupOption } from '@stubbi/shared';
 import { listCategories } from '../../../api/categories.ts';
 import { listGroupOptions } from '../../../api/groups.ts';
+import { getCategorySlaTargets } from '../../../api/sla.ts';
 import { requireRole, requireUser } from '../../../auth/guards.ts';
 import { Badge } from '../../../components/Badge/Badge.tsx';
 import { Button } from '../../../components/Button/Button.tsx';
@@ -21,18 +22,22 @@ import styles from './CategoriesPage.module.scss';
 
 // Admin only, like the users page (docs/vision-and-features.md §8): requireRole sends
 // everybody else to the "forbidden" page, and the API checks the role again anyway.
-export async function categoriesLoader({
-  request,
-}: LoaderFunctionArgs): Promise<{ categories: Category[]; teams: GroupOption[] }> {
+export async function categoriesLoader({ request }: LoaderFunctionArgs): Promise<{
+  categories: Category[];
+  teams: GroupOption[];
+  ownSlaIds: number[];
+}> {
   const user = await requireUser(request);
   requireRole(user, ['ADMIN']);
-  const [categories, teams] = await Promise.all([
+  const [categories, teams, slaTables] = await Promise.all([
     // includeInactive: an admin also needs to see the deactivated ones, to reactivate them.
     listCategories({ includeInactive: true }),
     // The active groups, as teams a category can send its new tickets to (F-24).
     listGroupOptions(),
+    // Which categories have their own SLA times (ADR-013), for a small note by the name.
+    getCategorySlaTargets(),
   ]);
-  return { categories, teams };
+  return { categories, teams, ownSlaIds: slaTables.map((entry) => entry.category.id) };
 }
 
 // The table's columns; Name and Status sort the list (fields of CATEGORY_SORT).
@@ -44,7 +49,7 @@ const COLUMNS: TableColumn[] = [
 ];
 
 export function CategoriesPage() {
-  const { categories, teams } = useLoaderData<typeof categoriesLoader>();
+  const { categories, teams, ownSlaIds } = useLoaderData<typeof categoriesLoader>();
   // The admin gets every category at once, so the page sorts them itself (lists/sorting.ts).
   const { sort, onSort } = useUrlSort(CATEGORY_SORT);
   const sortedCategories = sortRows(categories, sort, {
@@ -119,7 +124,16 @@ export function CategoriesPage() {
       >
         {sortedCategories.map((category) => (
           <tr key={category.id}>
-            <td>{category.name}</td>
+            <td>
+              <span className={styles.name}>
+                {category.name}
+                {ownSlaIds.includes(category.id) && (
+                  <Badge tone="info" title="This category has its own SLA times (SLA page)">
+                    Own SLA
+                  </Badge>
+                )}
+              </span>
+            </td>
             <td>
               <Badge tone={category.isActive ? 'success' : 'neutral'}>
                 {category.isActive ? 'Active' : 'Inactive'}

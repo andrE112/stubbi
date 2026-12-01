@@ -369,5 +369,6 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [x] Users page (F-27, 2026-12-01): a slim list with avatars and a panel that slides in with the details and actions; who is online and when someone was last active; *End all sessions* for another person
 - [x] Colour picker (2026-12-01): the seven themes as round striped swatches on one line in the account menu (chosen from four designs), the menu scrolls on a very short screen; *Blue Serenity* is the default
 - [x] Passwords by emailed link ([ADR-012](adr/012-password-links-by-email.md), accepted 2026-12-01): new accounts and an admin's reset email a one-time link (the admin never sees a password); *Forgot your password?* on the login page (the old password keeps working until the new one is set); two-factor login is never touched
+- [x] SLA per category ([ADR-013](adr/013-sla-per-category.md), accepted 2026-12-01): a category can have its own table of response and resolution times per priority (edited on the *SLA* page, *Own SLA* on the *Categories* page); a category change works the deadlines out again; the demo gives *Security*, *Account & access* and *Hardware* their own times
 
 **Done when:** every page uses the new look in both themes and at phone width, the accessibility checks still pass, and the docs describe the new layout.

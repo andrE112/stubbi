@@ -7,8 +7,14 @@ import type { TicketPriority, TicketStatus } from './enums.ts';
 // its creation time plus the targets of its priority. The clock runs on calendar time,
 // 24/7, and never pauses.
 //
-//   GET /api/sla-targets   the four targets (admins)
+//   GET /api/sla-targets   the four targets of the default table (admins)
 //   PUT /api/sla-targets   all four at once (admins)
+//
+// A category can have its own table of the same shape (ADR-013); every other category uses
+// the default table:
+//   GET    /api/sla-targets/categories      every category with its own table (admins)
+//   PUT    /api/sla-targets/categories/:id  set or replace a category's table (admins)
+//   DELETE /api/sla-targets/categories/:id  the category uses the default table again
 
 // ---------------------------------------------------------------------------
 // The targets
@@ -51,6 +57,17 @@ export const updateSlaTargetsRequestSchema = z.object({
     ),
 });
 export type UpdateSlaTargetsRequest = z.infer<typeof updateSlaTargetsRequestSchema>;
+
+/** A category with its own SLA table (ADR-013), as GET /api/sla-targets/categories lists it. */
+export const categorySlaSchema = z.object({
+  category: z.object({ id: z.number().int().positive(), name: z.string(), isActive: z.boolean() }),
+  /** One target per priority, Urgent first. */
+  targets: slaTargetListSchema,
+});
+export type CategorySla = z.infer<typeof categorySlaSchema>;
+
+/** The answer of GET /api/sla-targets/categories, sorted by category name. */
+export const categorySlaListSchema = z.array(categorySlaSchema);
 
 // ---------------------------------------------------------------------------
 // A ticket's SLA

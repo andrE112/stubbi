@@ -28,3 +28,11 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+// A category's name, with the "Own SLA" note after it when it has its own SLA times.
+.name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
