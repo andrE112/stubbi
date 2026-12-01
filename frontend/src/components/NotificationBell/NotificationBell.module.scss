@@ -11,7 +11,7 @@
   }
 }
 
-// The same square icon button as the theme switch next to it.
+// The same square icon button as the theme switch.
 .button {
   @include mixins.icon-button;
 
@@ -19,30 +19,32 @@
   position: relative;
 }
 
-.icon {
-  @include mixins.line-icon;
-}
-
 // The live region that announces new notifications: read by screen readers, not shown.
 .srOnly {
   @include mixins.visually-hidden;
 }
 
-// The unread number, sitting on the bell's top right corner.
+// The unread number, on the bell's top right corner: it starts just left of the bell's
+// right edge and above its top, so it covers only the very corner of the bell, never the
+// bell itself. Red, so it is noticed; the text is the surface colour, which has at least
+// 6.5:1 contrast on the red in both themes. The ring in the header's colour sets it apart
+// from the bell.
 .count {
   position: absolute;
-  top: -0.4rem;
-  right: -0.4rem;
-  min-width: 1.15rem;
+  top: -0.125rem;
+  left: calc(50% + 0.375rem);
+  min-width: 1rem;
+  height: 1rem;
   padding: 0 0.25rem;
   box-sizing: border-box;
   border-radius: var(--radius-full);
-  font-size: 0.7rem;
+  font-size: 0.625rem;
   font-weight: var(--font-weight-bold);
-  line-height: 1.15rem;
+  line-height: 1rem;
   text-align: center;
-  color: var(--color-on-primary);
-  background: var(--color-primary);
+  color: var(--color-surface);
+  background: var(--color-danger);
+  box-shadow: 0 0 0 2px var(--color-surface);
 }
 
 .panel {

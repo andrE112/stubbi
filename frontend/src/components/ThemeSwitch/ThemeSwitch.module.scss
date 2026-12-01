@@ -1,10 +1,6 @@
 @use '../../styles/mixins';
 
-// A square icon button, to sit in the header next to Log out.
+// A square icon button in the header.
 .button {
   @include mixins.icon-button;
-}
-
-.icon {
-  @include mixins.line-icon;
 }

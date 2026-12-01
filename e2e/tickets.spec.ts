@@ -40,7 +40,11 @@ test('a ticket goes from New to Closed, and only the people involved can see it'
 
   // 2. Support finds it among the unassigned tickets and starts work, which assigns it.
   await logIn(page, support);
-  await page.getByRole('link', { name: 'Tickets', exact: true }).click();
+  // The sidebar's link is read as "Tickets, 12 active" (the count of active tickets).
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: /^Tickets/ })
+    .click();
   await page.getByRole('link', { name: 'Unassigned' }).click();
   await page.getByRole('link', { name: title }).click();
 

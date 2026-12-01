@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
+  accountButton,
   createAdmin,
   createRequester,
   createSupport,
@@ -9,6 +10,7 @@ import {
   logIn,
   logOut,
   nextCode,
+  openProfile,
   uniqueName,
 } from './helpers.ts';
 import type { E2EUser } from './helpers.ts';
@@ -72,13 +74,10 @@ test('a new Support account sets up two-factor login first, and can use a recove
   await page.getByRole('button', { name: "I don't have my phone: use a recovery code" }).click();
   await page.getByLabel('Recovery code').fill(codes[0]!.toLowerCase());
   await page.getByRole('button', { name: /log in/i }).click();
-  await expect(page.getByRole('button', { name: /log out/i })).toBeVisible();
+  await expect(accountButton(page)).toBeVisible();
 
   // The profile says one code is used up.
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Profile' })
-    .click();
+  await openProfile(page);
   const section = page.getByRole('region', { name: 'Two-factor login' });
   await expect(section).toContainText('9 recovery codes are left.');
   // Support can't turn it off.
@@ -123,10 +122,7 @@ test('a requester turns two-factor login on and off on the profile page', async 
   const requester = await createRequester(request, 'Rory Optional');
   await logIn(page, requester);
 
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Profile' })
-    .click();
+  await openProfile(page);
   const section = page.getByRole('region', { name: 'Two-factor login' });
   await expect(section).toContainText('Off.');
   await section.getByRole('link', { name: 'Turn on two-factor login' }).click();
@@ -142,10 +138,7 @@ test('a requester turns two-factor login on and off on the profile page', async 
   await page.getByRole('button', { name: /log in/i }).click();
   await enterCode(page, requester);
 
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Profile' })
-    .click();
+  await openProfile(page);
   await section.getByRole('button', { name: 'Turn off' }).click();
   const dialog = page.getByRole('dialog', { name: 'Turn off two-factor login' });
   await dialog.getByLabel('Your password', { exact: true }).fill(requester.password);

@@ -10,7 +10,7 @@ afterEach(async () => {
 });
 
 describe('errors on a page', () => {
-  it('show inside the layout, so the menu and "Log out" stay on screen', async () => {
+  it('show inside the layout, so the navigation and the account menu stay on screen', async () => {
     await stubApiAs(requesterUser, {
       'GET /api/tickets/999': () => apiError(404, 'NOT_FOUND', 'Ticket not found.'),
     });
@@ -19,7 +19,8 @@ describe('errors on a page', () => {
 
     expect(await screen.findByRole('heading', { name: 'Not found' })).toBeTruthy();
     expect(screen.getByText('Ticket not found.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /log out/i })).toBeTruthy();
+    // The account menu holds "Log out".
+    expect(screen.getByRole('button', { name: /^Account:/ })).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
   });
 });

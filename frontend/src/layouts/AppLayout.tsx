@@ -1,28 +1,32 @@
-import { useEffect } from 'react';
-import { NavLink, Outlet, useLoaderData, useMatches, useNavigate } from 'react-router';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { NavLink, Outlet, useLoaderData, useLocation, useMatches, useNavigate } from 'react-router';
 import type { rootLoader, RootLoaderData } from '../router.tsx';
 import { logout } from '../api/auth.ts';
 import { AuthProvider, useAuth } from '../auth/AuthContext.tsx';
 import { AppIcon } from '../components/AppIcon/AppIcon.tsx';
-import { Button } from '../components/Button/Button.tsx';
+import { Icon } from '../components/Icon/Icon.tsx';
+import type { IconName } from '../components/Icon/Icon.tsx';
 import { NotificationBell } from '../components/NotificationBell/NotificationBell.tsx';
 import { ThemeSwitch } from '../components/ThemeSwitch/ThemeSwitch.tsx';
+import { AccountMenu } from './AccountMenu.tsx';
 import { useLiveUpdates } from './useLiveUpdates.ts';
 import styles from './AppLayout.module.scss';
 
-// The app shell every page renders inside: a skip link for keyboard and
-// screen-reader users, a header with navigation, and the current page's
-// content, which React Router renders into <Outlet /> based on the URL.
+// The app shell every page renders inside (ADR-011): a skip link for keyboard and
+// screen-reader users, the sidebar with the navigation, a top bar with the page's name, the
+// bell and the account menu, and the current page's content, which React Router renders
+// into <Outlet /> based on the URL. Before login there is only a slim header.
 //
 // This is also where AuthProvider (frontend/src/auth/AuthContext.tsx) is mounted,
 // seeded with the root loader's result, so every page below can read the current
 // user with useAuth() instead of looking up route loader data by id.
 export function AppLayout() {
-  const { user, notifications } = useLoaderData<typeof rootLoader>();
+  const { user, notifications, activeTickets } = useLoaderData<typeof rootLoader>();
 
   return (
     <AuthProvider initialUser={user}>
-      <AppShell notifications={notifications} />
+      <AppShell notifications={notifications} activeTickets={activeTickets} />
     </AuthProvider>
   );
 }
@@ -37,7 +41,7 @@ export function AppLayout() {
  */
 export type PageTitle = string | ((loaderData: unknown) => string | undefined);
 
-function usePageTitle() {
+function usePageTitle(): string | undefined {
   const matches = useMatches();
   const title = matches
     .map((match) => {
@@ -50,6 +54,7 @@ function usePageTitle() {
   useEffect(() => {
     document.title = title ? `${title} · Stubbi` : 'Stubbi';
   }, [title]);
+  return title;
 }
 
 // NavLink calls this with `isActive`, true while the link points at the current page.
@@ -57,16 +62,90 @@ function linkClassName({ isActive }: { isActive: boolean }): string {
   return isActive ? `${styles.link} ${styles.linkActive}` : styles.link;
 }
 
+/** One link in the sidebar: an icon and a name, highlighted on its own page. */
+function SideLink({
+  to,
+  icon,
+  end,
+  children,
+}: {
+  to: string;
+  icon: IconName;
+  end?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li>
+      <NavLink to={to} end={end} className={linkClassName}>
+        <Icon name={icon} />
+        {children}
+      </NavLink>
+    </li>
+  );
+}
+
+// The sidebar turns into a drawer below this width (the "lg" breakpoint in
+// _breakpoints.scss): it slides in from the menu button in the top bar.
+const DRAWER_QUERY = '(max-width: 1023.98px)';
+
 // Split out from AppLayout because a component can't read the context value it
 // creates itself with <AuthProvider>: only components below it in the tree can,
 // which is what this one is.
-function AppShell({ notifications }: Pick<RootLoaderData, 'notifications'>) {
+function AppShell({
+  notifications,
+  activeTickets,
+}: Pick<RootLoaderData, 'notifications' | 'activeTickets'>) {
   const { user, clearUser } = useAuth();
   const navigate = useNavigate();
-  usePageTitle();
+  const location = useLocation();
+  const title = usePageTitle();
   // Whoever can use the app gets live updates: pages and the bell refresh by themselves.
   const canUseApp = user !== null && !user.mustChangePassword && !user.mustSetUpTwoFactor;
   useLiveUpdates(canUseApp ? user.id : null);
+
+  // The drawer on narrow screens: open or not.
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const sidebarId = useId();
+
+  function closeDrawer() {
+    setDrawerOpen(false);
+    // Back to the menu button, so a keyboard user isn't left on something that vanished.
+    menuButtonRef.current?.focus();
+  }
+
+  // Following a link closes the drawer: the new page should be in view. (Updating state
+  // while rendering when a value changed is React's recommended way for this, as in
+  // NotificationBell.tsx.)
+  const [shownPath, setShownPath] = useState(location.pathname);
+  if (location.pathname !== shownPath) {
+    setShownPath(location.pathname);
+    setDrawerOpen(false);
+  }
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    // Into the drawer: the focus moves to its first link or button.
+    sidebarRef.current?.querySelector<HTMLElement>('a, button')?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      setDrawerOpen(false);
+      menuButtonRef.current?.focus();
+    }
+    // Made wide enough for the sidebar to show by itself: the drawer is no longer needed.
+    const narrow = typeof window.matchMedia === 'function' ? window.matchMedia(DRAWER_QUERY) : null;
+    function handleResize() {
+      if (narrow && !narrow.matches) setDrawerOpen(false);
+    }
+    document.addEventListener('keydown', handleKeyDown);
+    narrow?.addEventListener('change', handleResize);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      narrow?.removeEventListener('change', handleResize);
+    };
+  }, [drawerOpen]);
 
   async function handleLogout() {
     // Clear the local state and navigate away even if the request itself fails
@@ -76,94 +155,158 @@ function AppShell({ notifications }: Pick<RootLoaderData, 'notifications'>) {
     await navigate('/login');
   }
 
-  return (
-    <div className={styles.layout}>
-      <a href="#main" className={styles.skipLink}>
-        Skip to main content
-      </a>
+  const skipLink = (
+    <a href="#main" className={styles.skipLink}>
+      Skip to main content
+    </a>
+  );
+  // tabIndex={-1}: the skip link can move the keyboard focus here (the page's content then
+  // comes next with Tab), while Tab itself never stops on <main>.
+  const main = (
+    <main id="main" tabIndex={-1} className={styles.main}>
+      <Outlet />
+    </main>
+  );
 
-      <header className={styles.header}>
-        <span className={styles.brand}>
-          <AppIcon />
-          Stubbi
-        </span>
+  // Before login (the login page, a reset link): a slim header with the name, a link to
+  // the start and the theme switch, nothing else.
+  if (!user) {
+    return (
+      <div className={styles.public}>
+        {skipLink}
+        <header className={styles.publicHeader}>
+          <span className={styles.brand}>
+            <AppIcon />
+            Stubbi
+          </span>
+          <nav aria-label="Main" className={styles.publicNav}>
+            <NavLink to="/" end className={linkClassName}>
+              Dashboard
+            </NavLink>
+          </nav>
+          {/* The theme isn't tied to an account, so it can be chosen before logging in. */}
+          <ThemeSwitch />
+        </header>
+        {main}
+      </div>
+    );
+  }
+
+  const isStaff = user.role === 'SUPPORT' || user.role === 'ADMIN';
+  const adminHeadingId = `${sidebarId}-admin`;
+
+  return (
+    <div className={`${styles.app} ${drawerOpen ? styles.drawerOpen : ''}`}>
+      {skipLink}
+
+      <aside id={sidebarId} ref={sidebarRef} className={styles.sidebar}>
+        <div className={styles.sidebarTop}>
+          <span className={styles.brand}>
+            <AppIcon />
+            Stubbi
+          </span>
+          <button
+            type="button"
+            className={styles.closeButton}
+            onClick={closeDrawer}
+            aria-label="Close navigation"
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+
         <nav aria-label="Main" className={styles.nav}>
-          <NavLink to="/" end className={linkClassName}>
-            Dashboard
+          <NavLink to="/tickets/new" className={styles.newTicket}>
+            <Icon name="plus" />
+            New ticket
           </NavLink>
-          {/* Requesters only ever see their own tickets, so the list is "My tickets" for them.
-              `end` keeps "Tickets" from also lighting up on /tickets/new. */}
-          {user && (
-            <>
-              <NavLink to="/tickets" end className={linkClassName}>
-                {user.role === 'REQUESTER' ? 'My tickets' : 'Tickets'}
-              </NavLink>
-              <NavLink to="/tickets/new" className={linkClassName}>
-                New ticket
-              </NavLink>
-            </>
-          )}
-          {/* Groups are for Support and Admin (F-21). Like the admin links below, this only
-              hides a link: the page and the API check the role themselves. */}
-          {(user?.role === 'SUPPORT' || user?.role === 'ADMIN') && (
-            <NavLink to="/groups" className={linkClassName}>
-              Groups
-            </NavLink>
-          )}
-          {/* The admin screens are only offered to admins. This hides a link, nothing
-              more: the pages and the API check the role themselves. */}
-          {user?.role === 'ADMIN' && (
-            <>
-              <NavLink to="/admin/users" className={linkClassName}>
-                Users
-              </NavLink>
-              <NavLink to="/admin/categories" className={linkClassName}>
-                Categories
-              </NavLink>
-              <NavLink to="/admin/reports" className={linkClassName}>
-                Reports
-              </NavLink>
-              <NavLink to="/admin/sla" className={linkClassName}>
-                SLA
-              </NavLink>
-            </>
-          )}
-          {user && (
-            <NavLink to="/help" className={linkClassName}>
+
+          <ul className={styles.links}>
+            <SideLink to="/" end icon="dashboard">
+              Dashboard
+            </SideLink>
+            {/* Requesters only ever see their own tickets, so the list is "My tickets" for
+                them. `end` keeps it from also lighting up on /tickets/new. */}
+            <SideLink to="/tickets" end icon="tickets">
+              {user.role === 'REQUESTER' ? 'My tickets' : 'Tickets'}
+              {activeTickets !== null && activeTickets > 0 && (
+                <>
+                  {/* The number is for the eye; a screen reader reads the words. */}
+                  <span className={styles.count} aria-hidden="true">
+                    {activeTickets}
+                  </span>
+                  <span className={styles.srOnly}>, {activeTickets} active</span>
+                </>
+              )}
+            </SideLink>
+            {/* Groups are for Support and Admin (F-21). Like the admin links below, this
+                only hides a link: the page and the API check the role themselves. */}
+            {isStaff && (
+              <SideLink to="/groups" icon="groups">
+                Groups
+              </SideLink>
+            )}
+            <SideLink to="/help" icon="help">
               Help
-            </NavLink>
-          )}
-          {user && (
-            <NavLink to="/profile" className={linkClassName}>
-              Profile
-            </NavLink>
+            </SideLink>
+          </ul>
+
+          {/* The admin screens are only offered to admins. This hides links, nothing
+              more: the pages and the API check the role themselves. */}
+          {user.role === 'ADMIN' && (
+            <>
+              <p className={styles.navHeading} id={adminHeadingId}>
+                Admin
+              </p>
+              <ul className={styles.links} aria-labelledby={adminHeadingId}>
+                <SideLink to="/admin/users" icon="users">
+                  Users
+                </SideLink>
+                <SideLink to="/admin/categories" icon="categories">
+                  Categories
+                </SideLink>
+                <SideLink to="/admin/reports" icon="reports">
+                  Reports
+                </SideLink>
+                <SideLink to="/admin/sla" icon="sla">
+                  SLA
+                </SideLink>
+              </ul>
+            </>
           )}
         </nav>
+      </aside>
 
-        <div className={styles.headerEnd}>
-          {/* Shown to everyone, also on the login page: the theme isn't tied to an account. */}
-          <ThemeSwitch />
-          {/* The bell is for whoever is logged in; not while a temporary password must be
-              replaced, when nothing else in the app can be used either. */}
-          {canUseApp && <NotificationBell notifications={notifications} />}
-          {user && (
-            <div className={styles.account}>
-              <span className={styles.accountInfo}>
-                {user.fullName} <span className={styles.role}>({user.role})</span>
-              </span>
-              <Button variant="secondary" onClick={handleLogout}>
-                Log out
-              </Button>
-            </div>
-          )}
-        </div>
-      </header>
+      {/* The dimmed page behind the open drawer; a click on it closes the drawer. */}
+      {drawerOpen && <div className={styles.scrim} onClick={closeDrawer} aria-hidden="true" />}
 
-      {/* tabIndex={-1}: the skip link above can move the keyboard focus here (the page's
-          content then comes next with Tab), while Tab itself never stops on <main>. */}
-      <main id="main" tabIndex={-1} className={styles.main}>
-        <Outlet />
-      </main>
+      {/* `inert` while the drawer is open: the page behind it can't be clicked or reached
+          with Tab, so the keyboard stays in the drawer. */}
+      <div className={styles.column} inert={drawerOpen}>
+        <header className={styles.topbar}>
+          <button
+            type="button"
+            ref={menuButtonRef}
+            className={styles.menuButton}
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Open navigation"
+            aria-expanded={drawerOpen}
+            aria-controls={sidebarId}
+          >
+            <Icon name="menu" />
+          </button>
+          {/* Where you are: the page's name, as in the browser tab. The page's own heading
+              is the real one, so this is plain text. */}
+          {title && <p className={styles.where}>{title}</p>}
+          <div className={styles.headerEnd}>
+            {/* Not while a temporary password must be replaced or two-factor login set up,
+                when nothing else in the app can be used either. */}
+            {canUseApp && <NotificationBell notifications={notifications} />}
+            <AccountMenu user={user} onLogout={handleLogout} />
+          </div>
+        </header>
+        {main}
+      </div>
     </div>
   );
 }

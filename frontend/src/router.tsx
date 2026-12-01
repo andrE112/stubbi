@@ -1,9 +1,10 @@
 import { createBrowserRouter } from 'react-router';
 import type { RouteObject } from 'react-router';
-import { BELL_PAGE_SIZE } from '@stubbi/shared';
+import { ACTIVE_STATUSES, BELL_PAGE_SIZE } from '@stubbi/shared';
 import type { NotificationList, PublicUser } from '@stubbi/shared';
 import { getCachedUser } from './api/auth.ts';
 import { getNotifications } from './api/notifications.ts';
+import { listTickets } from './api/tickets.ts';
 import { ensureSessionLoaded } from './auth/guards.ts';
 import { AppLayout } from './layouts/AppLayout.tsx';
 import { HomePage, homeLoader } from './pages/home/HomePage.tsx';
@@ -61,6 +62,11 @@ export type RootLoaderData = {
   user: PublicUser | null;
   /** The newest notifications and the unread count for the bell; null if not loaded. */
   notifications: NotificationList | null;
+  /**
+   * How many active tickets (new, in progress, waiting) the person may see: the number next
+   * to *Tickets* or *My tickets* in the sidebar (ADR-011). Null if not loaded.
+   */
+  activeTickets: number | null;
 };
 
 // The root route's loader: runs when the app first loads in the browser (React Router
@@ -76,11 +82,19 @@ export async function rootLoader(): Promise<RootLoaderData> {
   // The bell in the header (F-14). Not while a temporary password must be replaced: the
   // API refuses everything else until then. If loading fails, the bell just stays empty;
   // the page itself must still show.
-  const notifications =
-    user && !user.mustChangePassword && !user.mustSetUpTwoFactor
-      ? await getNotifications(1, BELL_PAGE_SIZE).catch(() => null)
-      : null;
-  return { user, notifications };
+  const canUseApp = user !== null && !user.mustChangePassword && !user.mustSetUpTwoFactor;
+  // The sidebar's count asks the ticket list for one ticket and reads its total, so the API
+  // decides what is counted: a requester's own tickets, everything for Support and Admin.
+  // Both requests run at the same time (Promise.all).
+  const [notifications, activeTickets] = canUseApp
+    ? await Promise.all([
+        getNotifications(1, BELL_PAGE_SIZE).catch(() => null),
+        listTickets({ status: [...ACTIVE_STATUSES], pageSize: 1 })
+          .then((page) => page.total)
+          .catch(() => null),
+      ])
+    : [null, null];
+  return { user, notifications, activeTickets };
 }
 
 // Exported on its own (not just wrapped in `router` below) so tests can feed

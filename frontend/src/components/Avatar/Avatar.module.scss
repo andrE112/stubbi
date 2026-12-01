@@ -1,0 +1,90 @@
+// The avatar's five colours: a soft tint with dark text in the light theme, a deep tint
+// with light text in the dark one. Every pair has at least 7:1 contrast (the initials are
+// small text). They are only used here, so they live in this file, not in _tokens.scss.
+.avatar {
+  --avatar-bg: #dbe7ff;
+  --avatar-text: #1e3a8a;
+
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: var(--avatar-text);
+  background: var(--avatar-bg);
+}
+
+.sm {
+  width: 1.375rem;
+  height: 1.375rem;
+  font-size: 0.625rem;
+}
+
+.c0 {
+  --avatar-bg: #dbe7ff;
+  --avatar-text: #1e3a8a;
+}
+
+.c1 {
+  --avatar-bg: #e9defc;
+  --avatar-text: #4c1d95;
+}
+
+.c2 {
+  --avatar-bg: #d9f2e4;
+  --avatar-text: #14532d;
+}
+
+.c3 {
+  --avatar-bg: #fde6d2;
+  --avatar-text: #7c2d12;
+}
+
+.c4 {
+  --avatar-bg: #fbdbe5;
+  --avatar-text: #831843;
+}
+
+// Dark theme: the same rule as in _tokens.scss (the choice in the header wins, otherwise
+// the computer's setting).
+@mixin dark {
+  .c0 {
+    --avatar-bg: #1f2f57;
+    --avatar-text: #bcd0ff;
+  }
+
+  .c1 {
+    --avatar-bg: #33255a;
+    --avatar-text: #d9c7ff;
+  }
+
+  .c2 {
+    --avatar-bg: #173a27;
+    --avatar-text: #a9e8c2;
+  }
+
+  .c3 {
+    --avatar-bg: #45291a;
+    --avatar-text: #ffcfa8;
+  }
+
+  .c4 {
+    --avatar-bg: #46202f;
+    --avatar-text: #ffbfd3;
+  }
+}
+
+:global(:root[data-theme='dark']) {
+  @include dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) {
+    @include dark;
+  }
+}

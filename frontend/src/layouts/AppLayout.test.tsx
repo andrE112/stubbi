@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { NotificationList, PublicUser } from '@stubbi/shared';
 import { AppLayout } from './AppLayout.tsx';
@@ -25,6 +25,7 @@ const support: PublicUser = { ...admin, id: 2, fullName: 'Sam Support', role: 'S
 async function renderLayout(
   user: PublicUser | null,
   notifications: NotificationList | null = null,
+  activeTickets: number | null = null,
 ) {
   const router = createMemoryRouter(
     [
@@ -32,7 +33,7 @@ async function renderLayout(
         path: '/',
         id: 'root',
         element: <AppLayout />,
-        loader: () => ({ user, notifications }),
+        loader: () => ({ user, notifications, activeTickets }),
         children: [{ index: true, element: <p>Home content</p> }],
       },
     ],
@@ -52,17 +53,34 @@ describe('AppLayout navigation', () => {
       '/admin/categories',
     );
     expect(nav.getByRole('link', { name: 'Reports' }).getAttribute('href')).toBe('/admin/reports');
+    expect(nav.getByRole('link', { name: 'SLA' }).getAttribute('href')).toBe('/admin/sla');
     expect(nav.getByRole('link', { name: 'Help' }).getAttribute('href')).toBe('/help');
-    expect(nav.getByRole('link', { name: 'Profile' }).getAttribute('href')).toBe('/profile');
+    // Under their own heading, as a list named after it.
+    expect(nav.getByRole('list', { name: 'Admin' })).toBeTruthy();
   });
 
-  it('hides the admin screens from everybody else, but shows the profile', async () => {
+  it('hides the admin screens from everybody else', async () => {
     const nav = await renderLayout(support);
 
     expect(nav.queryByRole('link', { name: 'Users' })).toBeNull();
     expect(nav.queryByRole('link', { name: 'Categories' })).toBeNull();
     expect(nav.queryByRole('link', { name: 'Reports' })).toBeNull();
-    expect(nav.getByRole('link', { name: 'Profile' })).toBeTruthy();
+    expect(nav.queryByRole('list', { name: 'Admin' })).toBeNull();
+  });
+
+  it('shows how many tickets are active next to the ticket list, in words for screen readers', async () => {
+    let nav = await renderLayout(support, null, 26);
+    const tickets = nav.getByRole('link', { name: 'Tickets, 26 active' });
+    expect(tickets.getAttribute('href')).toBe('/tickets');
+    cleanup();
+
+    nav = await renderLayout({ ...admin, id: 3, role: 'REQUESTER' }, null, 2);
+    expect(nav.getByRole('link', { name: 'My tickets, 2 active' })).toBeTruthy();
+    cleanup();
+
+    // None active, or the number couldn't be loaded: just the name.
+    nav = await renderLayout(support, null, 0);
+    expect(nav.getByRole('link', { name: 'Tickets' })).toBeTruthy();
   });
 
   it('offers the tickets to staff, with the list called "Tickets"', async () => {
@@ -102,13 +120,23 @@ describe('AppLayout navigation', () => {
     expect(nav.queryByRole('link', { name: 'Profile' })).toBeNull();
   });
 
-  it('offers the theme switch to everyone, also before logging in', async () => {
+  it('offers the theme before logging in as a button, afterwards in the account menu', async () => {
     await renderLayout(null);
     expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeTruthy();
     cleanup();
 
     await renderLayout(admin);
-    expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Switch to dark theme' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Account: Ada Admin, Admin' }));
+    const theme = within(screen.getByRole('group', { name: 'Theme' }));
+    expect((theme.getByRole('radio', { name: 'System' }) as HTMLInputElement).checked).toBe(true);
+
+    fireEvent.click(theme.getByRole('radio', { name: 'Dark' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    // Back to following the computer: nothing set, nothing stored.
+    fireEvent.click(theme.getByRole('radio', { name: 'System' }));
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(localStorage.getItem('stubbi-theme')).toBeNull();
   });
 
   it('shows the notification bell to whoever is logged in, with the unread count', async () => {
@@ -131,12 +159,68 @@ describe('AppLayout navigation', () => {
     expect(brand.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('keeps the skip link, the user display and Log out', async () => {
+  it('keeps the skip link, and puts the profile and Log out in the account menu', async () => {
     await renderLayout(admin);
 
     expect(screen.getByRole('link', { name: 'Skip to main content' })).toBeTruthy();
-    expect(screen.getByText('Ada Admin')).toBeTruthy();
+    const account = screen.getByRole('button', { name: 'Account: Ada Admin, Admin' });
+    expect(account.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('link', { name: 'Profile' })).toBeNull();
+
+    fireEvent.click(account);
+    expect(account.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('admin@example.com')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Profile' }).getAttribute('href')).toBe('/profile');
     expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy();
+  });
+
+  it('closes the account menu with Escape and gives the focus back to its button', async () => {
+    await renderLayout(admin);
+    const account = screen.getByRole('button', { name: 'Account: Ada Admin, Admin' });
+    fireEvent.click(account);
+    expect(screen.getByRole('link', { name: 'Profile' })).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('link', { name: 'Profile' })).toBeNull();
+    expect(document.activeElement).toBe(account);
+  });
+
+  it('opens the navigation as a drawer and keeps the page behind it out of reach', async () => {
+    await renderLayout(admin);
+    const menu = screen.getByRole('button', { name: 'Open navigation' });
+    expect(menu.getAttribute('aria-expanded')).toBe('false');
+    const page = screen.getByRole('main').parentElement!;
+    expect(page.hasAttribute('inert')).toBe(false);
+
+    fireEvent.click(menu);
+    expect(menu.getAttribute('aria-expanded')).toBe('true');
+    expect(page.hasAttribute('inert')).toBe(true);
+    // The focus moves into the drawer.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close navigation' })),
+    );
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(menu.getAttribute('aria-expanded')).toBe('false');
+    expect(page.hasAttribute('inert')).toBe(false);
+    expect(document.activeElement).toBe(menu);
+  });
+
+  it('names the page in the top bar', async () => {
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/',
+          element: <AppLayout />,
+          loader: () => ({ user: admin, notifications: null, activeTickets: null }),
+          children: [{ index: true, element: <p>Home content</p>, handle: { title: 'Dashboard' } }],
+        },
+      ],
+      { initialEntries: ['/'] },
+    );
+    render(<RouterProvider router={router} />);
+    await screen.findByText('Home content');
+    expect(within(screen.getByRole('banner')).getByText('Dashboard')).toBeTruthy();
   });
 
   it('lets the skip link move the focus to the main content', async () => {

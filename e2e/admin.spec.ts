@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createAdmin, createSupport, logIn, uniqueName } from './helpers.ts';
+import { createAdmin, createSupport, logIn, logOut, uniqueName } from './helpers.ts';
 
 // End-to-end tests for the admin screens (Step 4): managing accounts and categories.
 // They log in with the demo accounts but only change accounts they create themselves.
@@ -43,7 +43,7 @@ test('an admin creates an account and the new user must set their own password',
   await expect(page.getByRole('table').getByText(email)).toBeVisible();
 
   // The new user can log in, and has to choose their own password first.
-  await page.getByRole('button', { name: /log out/i }).click();
+  await logOut(page);
   await logInExpectingPasswordChange(page, email, temporaryPassword);
 });
 
