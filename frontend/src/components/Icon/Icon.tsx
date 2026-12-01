@@ -93,6 +93,12 @@ const paths = {
   priorityHigh: <path d="m18 15-6-6-6 6" />,
   priorityMedium: <path d="M6 10h12M6 14h12" />,
   priorityLow: <path d="m6 9 6 6 6-6" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </>
+  ),
   // Files and pages
   upload: <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />,
   alert: (

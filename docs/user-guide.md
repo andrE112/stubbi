@@ -100,7 +100,7 @@ Support solves tickets. You see **all** tickets, including internal notes.
 
 **Your dashboard** shows your active tickets (assigned to you or to one of your groups, the most urgent first), the tickets nobody is assigned to, your teams' queue, overdue tickets and the oldest active tickets. Each short list links to the full list.
 
-**The ticket list** (*Tickets*) has tabs: *All*, *Assigned to me*, *Unassigned* and *My teams' queue*, plus a search over titles, descriptions and comments, and filters for status, priority, category, created date and *Overdue only*.
+**The ticket list** (*Tickets*) has tabs: *All*, *Assigned to me*, *Unassigned* and *My teams' queue*, plus a search over titles, descriptions and comments, and filters for status, priority, category, created date and *Overdue only*. A filter applies as soon as you choose it; the search starts when you stop typing for a moment (or press Enter); *Clear* removes them all. Each row opens its ticket with a click anywhere on it. Times read *2 hours ago* or *yesterday*; point at one for the exact date and time.
 
 **Take a ticket.** In *My teams' queue* (new tickets of a category whose team you are in), **Take it** assigns the ticket to you; the team stays on it. On a ticket page, *Assign to me* or the assign field adds people or whole groups. *Start work* on a ticket without a person assigns you too.
 

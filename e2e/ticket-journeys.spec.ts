@@ -138,14 +138,15 @@ test('the ticket list searches, filters, sorts and pages', async ({ page, reques
   // Searching finds the one ticket with the word.
   const filters = page.getByRole('form', { name: 'Filter tickets' });
   await filters.getByLabel('Search').fill('toner');
-  await filters.getByRole('button', { name: 'Apply filters' }).click();
+  // Enter searches at once; otherwise it waits for a pause in typing.
+  await filters.getByLabel('Search').press('Enter');
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(`Printer ${tag} out of toner`);
 
   // Filtering by priority, without the search: the two urgent ones.
   await filters.getByLabel('Search').fill('');
+  // A dropdown applies as soon as it is chosen.
   await filters.getByLabel('Priority').selectOption('URGENT');
-  await filters.getByRole('button', { name: 'Apply filters' }).click();
   await expect(rows).toHaveCount(2);
   await expect(page.getByText('Page 1 of 1')).toBeVisible();
 });

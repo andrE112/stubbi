@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLoaderData, useSearchParams } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
@@ -21,20 +22,20 @@ import type {
 import { listCategories } from '../../../api/categories.ts';
 import { listTickets } from '../../../api/tickets.ts';
 import { requireUser } from '../../../auth/guards.ts';
+import { Avatar } from '../../../components/Avatar/Avatar.tsx';
 import { Button } from '../../../components/Button/Button.tsx';
+import { Icon } from '../../../components/Icon/Icon.tsx';
 import { Pagination } from '../../../components/Pagination/Pagination.tsx';
-import { Select } from '../../../components/Select/Select.tsx';
 import { Table } from '../../../components/Table/Table.tsx';
 import type { TableColumn } from '../../../components/Table/Table.tsx';
 import { readSort, sortForApi, useUrlSort, writeSort } from '../../../lists/sorting.ts';
 import type { Sort } from '../../../lists/sorting.ts';
-import { TextField } from '../../../components/TextField/TextField.tsx';
 import { TicketPriorityBadge } from '../../../components/TicketPriorityBadge/TicketPriorityBadge.tsx';
 import { TicketStatusBadge } from '../../../components/TicketStatusBadge/TicketStatusBadge.tsx';
 import { OverdueBadge } from '../../../components/OverdueBadge/OverdueBadge.tsx';
 import { TakeButton } from './TakeButton.tsx';
-import { formatDate } from '../../../tickets/format.ts';
-import { AssigneeNames } from '../../../components/UserName/AssigneeNames.tsx';
+import { AssigneeCell } from './AssigneeCell.tsx';
+import { formatDateTime, formatTimeAgo } from '../../../tickets/format.ts';
 import { UserName } from '../../../components/UserName/UserName.tsx';
 import { PRIORITY_LABELS, STATUS_LABELS } from '../../../tickets/labels.ts';
 import styles from './TicketsPage.module.scss';
@@ -67,9 +68,25 @@ type Filters = {
  */
 type StatusFilter = TicketStatus | 'ACTIVE' | '';
 
-// What the filter form is holding: the same as the filters, minus the tab and the page.
+// What the filter bar is holding: the same as the filters, minus the tab and the page.
 // (The sort is chosen by clicking a column heading: lists/sorting.ts.)
 type Draft = Omit<Filters, 'assignee' | 'page'>;
+
+// How long the search waits after the last key press before it searches (ADR-011: filters
+// apply at once, the search after a short pause in typing, or at once with Enter).
+const SEARCH_PAUSE_MS = 500;
+
+/**
+ * When something happened, as "2 hours ago" or "yesterday" (ADR-011), with the full date
+ * and time in the tooltip and in `dateTime` for the browser. Over a week back it is the date.
+ */
+function RelativeTime({ iso }: { iso: string }) {
+  return (
+    <time dateTime={iso} title={formatDateTime(iso)}>
+      {formatTimeAgo(iso)}
+    </time>
+  );
+}
 
 // The table's columns. Those with a `sortKey` (a field of TICKET_SORT) sort the list when
 // their heading is clicked. Assignees sorts by the first name in the cell.
@@ -213,36 +230,84 @@ export function TicketsPage() {
   // The column the list is sorted by, and what a click on a heading does (lists/sorting.ts).
   const { sort, onSort } = useUrlSort(TICKET_SORT);
 
-  // The filter form keeps what the person types in its own fields ("uncontrolled": the
-  // browser holds the values, React only sets where they start). When the filters in the
-  // address change (Apply, a link, the back button, "Clear"), the form must start again
-  // from them. Giving it a `key` made of those filters does that: a new key makes React
-  // build a fresh form. The key is made of the values, not the object, so reloading the
-  // same list (paging, sorting, live updates) keeps what was typed but not applied yet.
+  // The filter bar's fields show `draft` ("controlled" fields: React holds their values).
+  // A choice in a dropdown, a date or the checkbox applies at once; the search box applies
+  // after a pause in typing or with Enter.
+  const [draft, setDraft] = useState<Draft>(() => toDraft(filters));
+  // When the filters in the address change some other way (a link, the back button,
+  // "Clear"), the fields start again from them. (Updating state while rendering when a
+  // value changed is React's recommended way for this; see NotificationBell.tsx.) The key
+  // is made of the values, so reloading the same list (paging, sorting, live updates)
+  // keeps a search that was typed but not applied yet.
   const filtersKey = Object.values(toDraft(filters)).join('|');
+  const [seenKey, setSeenKey] = useState(filtersKey);
+  if (filtersKey !== seenKey) {
+    setSeenKey(filtersKey);
+    // Keep the search box as typed (with its spaces) if it is the search now applied.
+    setDraft((current) => ({
+      ...toDraft(filters),
+      q: current.q.trim() === filters.q ? current.q : filters.q,
+    }));
+  }
+
+  // The search waiting for the pause in typing; cancelled by the next key press.
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(searchTimer.current), []);
 
   const filtered = hasActiveFilters(filters);
 
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    // The fields' values, by their `name`. The loader checks them again when it reads
-    // the address, so a value from the address is never trusted as it is.
-    const form = new FormData(event.currentTarget);
-    const value = (name: string) => String(form.get(name) ?? '').trim();
+  /** Puts these filters into the address, which loads the matching list. */
+  function apply(next: Draft) {
+    clearTimeout(searchTimer.current);
+    // Only filters that are set go into the address, which keeps it short. `page` is left
+    // out on purpose: a new search starts on page 1. The view tab stays as it is. The
+    // loader checks every value again when it reads the address.
+    const params = new URLSearchParams();
+    if (filters.assignee) params.set('assignee', filters.assignee);
+    const q = next.q.trim();
+    if (q) params.set('q', q);
+    if (next.status) params.set('status', next.status);
+    if (next.priority) params.set('priority', next.priority);
+    if (next.categoryId) params.set('categoryId', next.categoryId);
+    if (next.createdFrom) params.set('createdFrom', next.createdFrom);
+    if (next.createdTo) params.set('createdTo', next.createdTo);
+    if (next.overdue) params.set('overdue', 'true');
+    writeSort(params, sortForSearch(q, sort), TICKET_SORT);
+    // Nothing changed (e.g. only a space typed): no new address, no reload.
+    if (params.toString() !== searchParams.toString()) setSearchParams(params);
+  }
 
-    // Only filters that are set go into the address, which keeps it short. `page` is
-    // left out on purpose: a new search starts on page 1. The view tab stays as it is.
-    const next = new URLSearchParams();
-    if (filters.assignee) next.set('assignee', filters.assignee);
-    for (const name of ['q', 'status', 'priority', 'categoryId', 'createdFrom', 'createdTo']) {
-      if (value(name)) next.set(name, value(name));
-    }
-    if (form.get('overdue')) next.set('overdue', 'true');
-    writeSort(next, sortForSearch(value('q'), sort), TICKET_SORT);
-    setSearchParams(next);
+  // "Apply what the fields show now", kept up to date after every render (a ref, so the
+  // search timer can reach the newest one).
+  const applyDraft = useRef(() => {});
+  useEffect(() => {
+    applyDraft.current = () => apply(draft);
+  });
+
+  /** A dropdown, a date or the checkbox changed: show it and apply it at once. */
+  function change<K extends keyof Draft>(name: K, value: Draft[K]) {
+    const next = { ...draft, [name]: value };
+    setDraft(next);
+    apply(next);
+  }
+
+  /** A key typed in the search box: show it, search after a pause. */
+  function changeSearch(q: string) {
+    setDraft({ ...draft, q });
+    clearTimeout(searchTimer.current);
+    // Calls the newest `applyDraft` when the time is up, not the one of this key press: if
+    // a tab, a sort or another filter changed in the meantime, the search goes with those.
+    searchTimer.current = setTimeout(() => applyDraft.current(), SEARCH_PAUSE_MS);
+  }
+
+  // Enter in the search box submits the form: search now.
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    apply(draft);
   }
 
   function clearFilters() {
+    clearTimeout(searchTimer.current);
     // Clearing the filters keeps the view tab and the sort: they are other kinds of choice.
     const next = new URLSearchParams();
     if (filters.assignee) next.set('assignee', filters.assignee);
@@ -315,21 +380,36 @@ export function TicketsPage() {
         </nav>
       )}
 
-      <form
-        key={filtersKey}
-        className={styles.filters}
-        onSubmit={applyFilters}
-        aria-label="Filter tickets"
-      >
-        <TextField
-          id="filter-q"
-          label="Search"
-          type="search"
-          placeholder="Title or number"
-          name="q"
-          defaultValue={filters.q}
-        />
-        <Select id="filter-status" label="Status" name="status" defaultValue={filters.status}>
+      {/* The filter bar (ADR-011): compact fields in one row that apply as soon as they are
+          changed. The labels are there for screen readers (and the tests); on screen the
+          fields say what they are ("All statuses"). A field that filters is highlighted. */}
+      <form className={styles.filters} onSubmit={handleSubmit} aria-label="Filter tickets">
+        <div className={styles.search}>
+          <label htmlFor="filter-q" className={styles.srOnly}>
+            Search
+          </label>
+          <Icon name="search" size="sm" />
+          <input
+            id="filter-q"
+            type="search"
+            name="q"
+            className={styles.searchInput}
+            placeholder="Search title, text or #number"
+            maxLength={TICKET_SEARCH_MAX_LENGTH}
+            value={draft.q}
+            onChange={(event) => changeSearch(event.currentTarget.value)}
+          />
+        </div>
+
+        <label htmlFor="filter-status" className={styles.srOnly}>
+          Status
+        </label>
+        <select
+          id="filter-status"
+          className={draft.status ? `${styles.chip} ${styles.chipOn}` : styles.chip}
+          value={draft.status}
+          onChange={(event) => change('status', toStatus(event.currentTarget.value))}
+        >
           <option value="">All statuses</option>
           <option value="ACTIVE">Active (not resolved or closed)</option>
           {TICKET_STATUSES.map((status) => (
@@ -337,12 +417,16 @@ export function TicketsPage() {
               {STATUS_LABELS[status]}
             </option>
           ))}
-        </Select>
-        <Select
+        </select>
+
+        <label htmlFor="filter-priority" className={styles.srOnly}>
+          Priority
+        </label>
+        <select
           id="filter-priority"
-          label="Priority"
-          name="priority"
-          defaultValue={filters.priority}
+          className={draft.priority ? `${styles.chip} ${styles.chipOn}` : styles.chip}
+          value={draft.priority}
+          onChange={(event) => change('priority', toPriority(event.currentTarget.value))}
         >
           <option value="">All priorities</option>
           {TICKET_PRIORITIES.map((priority) => (
@@ -350,12 +434,16 @@ export function TicketsPage() {
               {PRIORITY_LABELS[priority]}
             </option>
           ))}
-        </Select>
-        <Select
+        </select>
+
+        <label htmlFor="filter-category" className={styles.srOnly}>
+          Category
+        </label>
+        <select
           id="filter-category"
-          label="Category"
-          name="categoryId"
-          defaultValue={filters.categoryId}
+          className={draft.categoryId ? `${styles.chip} ${styles.chipOn}` : styles.chip}
+          value={draft.categoryId}
+          onChange={(event) => change('categoryId', event.currentTarget.value)}
         >
           <option value="">All categories</option>
           {categories.map((category) => (
@@ -363,36 +451,58 @@ export function TicketsPage() {
               {category.isActive ? category.name : `${category.name} (inactive)`}
             </option>
           ))}
-        </Select>
-        <TextField
-          id="filter-created-from"
-          label="Created from"
-          type="date"
-          name="createdFrom"
-          defaultValue={filters.createdFrom}
-        />
-        <TextField
-          id="filter-created-to"
-          label="Created to"
-          type="date"
-          name="createdTo"
-          defaultValue={filters.createdTo}
-        />
+        </select>
+
+        {/* The two days as one group: "Created" on screen, each field named for screen
+            readers. */}
+        <div
+          className={
+            draft.createdFrom || draft.createdTo ? `${styles.dates} ${styles.chipOn}` : styles.dates
+          }
+          role="group"
+          aria-label="Created"
+        >
+          <span aria-hidden="true">Created</span>
+          <label htmlFor="filter-created-from" className={styles.srOnly}>
+            Created from
+          </label>
+          <input
+            id="filter-created-from"
+            type="date"
+            className={styles.date}
+            value={draft.createdFrom}
+            onChange={(event) => change('createdFrom', event.currentTarget.value)}
+          />
+          <span aria-hidden="true">–</span>
+          <label htmlFor="filter-created-to" className={styles.srOnly}>
+            Created to
+          </label>
+          <input
+            id="filter-created-to"
+            type="date"
+            className={styles.date}
+            value={draft.createdTo}
+            onChange={(event) => change('createdTo', event.currentTarget.value)}
+          />
+        </div>
+
         {isStaff && (
           // Past a deadline of the SLA (F-18): only Support and Admin see deadlines.
-          <label className={styles.checkbox}>
-            <input type="checkbox" name="overdue" defaultChecked={filters.overdue} />
+          <label className={draft.overdue ? `${styles.toggle} ${styles.chipOn}` : styles.toggle}>
+            <input
+              type="checkbox"
+              checked={draft.overdue}
+              onChange={(event) => change('overdue', event.currentTarget.checked)}
+            />
             Overdue only
           </label>
         )}
-        <div className={styles.filterButtons}>
-          <Button type="submit">Apply filters</Button>
-          {filtered && (
-            <Button variant="secondary" onClick={clearFilters}>
-              Clear
-            </Button>
-          )}
-        </div>
+
+        {filtered && (
+          <Button variant="quiet" onClick={clearFilters}>
+            Clear
+          </Button>
+        )}
       </form>
 
       {inQueue && (
@@ -412,10 +522,14 @@ export function TicketsPage() {
         emptyMessage={emptyMessage}
       >
         {tickets.items.map((ticket) => (
-          <tr key={ticket.id}>
-            <td>{`#${ticket.id}`}</td>
-            <td>
-              <Link to={`/tickets/${ticket.id}`}>{ticket.title}</Link>
+          // The title's link covers the whole row (CSS), so a click anywhere opens the
+          // ticket; the other links and buttons in it stay on top and keep working.
+          <tr key={ticket.id} className={styles.row}>
+            <td className={styles.number}>{`#${ticket.id}`}</td>
+            <td className={styles.titleCell}>
+              <Link to={`/tickets/${ticket.id}`} className={styles.title}>
+                {ticket.title}
+              </Link>
             </td>
             <td>
               <span className={styles.badges}>
@@ -428,15 +542,22 @@ export function TicketsPage() {
             </td>
             <td>{ticket.category.name}</td>
             <td>
-              <UserName user={ticket.requester} />
+              <span className={styles.person}>
+                <Avatar name={ticket.requester.fullName} id={ticket.requester.id} size="sm" />
+                <UserName user={ticket.requester} />
+              </span>
             </td>
             <td>
-              <AssigneeNames assignees={ticket.assignees} groups={ticket.groups} />
+              <AssigneeCell assignees={ticket.assignees} groups={ticket.groups} />
             </td>
-            <td>{formatDate(ticket.createdAt)}</td>
-            <td>{formatDate(ticket.updatedAt)}</td>
+            <td className={styles.when}>
+              <RelativeTime iso={ticket.createdAt} />
+            </td>
+            <td className={styles.when}>
+              <RelativeTime iso={ticket.updatedAt} />
+            </td>
             {inQueue && (
-              <td>
+              <td className={styles.action}>
                 <TakeButton ticketId={ticket.id} title={ticket.title} />
               </td>
             )}

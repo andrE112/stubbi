@@ -83,14 +83,18 @@ describe('TicketsPage', () => {
     expect(table.getByText('In progress')).toBeTruthy();
     expect(table.getByText('Urgent')).toBeTruthy();
     expect(table.getByText('Software')).toBeTruthy();
-    // Everyone working on a ticket, in the order they were assigned.
-    // (Each name is its own element, so the whole cell's text is compared.)
-    const cells = table.getAllByRole('cell').map((cell) => cell.textContent);
-    expect(cells).toContain('Sam Support, Ada Admin');
+    // The people working on a ticket as avatars, named for screen readers in the order
+    // they were assigned.
+    expect(table.getByText('Sam Support, Ada Admin')).toBeTruthy();
     // A ticket nobody works on yet says so.
     expect(table.getByText('Unassigned')).toBeTruthy();
-    // A group with the people in it right now.
-    expect(cells).toContain('Network team (Ada Admin, Bo Builder)');
+    // A group as a chip; its tooltip names the people in it right now.
+    expect(table.getByText('Network team').getAttribute('title')).toBe(
+      'Network team: Ada Admin, Bo Builder',
+    );
+    // When it happened, as "… ago" or a date, with the full date and time in `dateTime`.
+    const created = table.getAllByRole('cell')[7]!.querySelector('time');
+    expect(created?.getAttribute('dateTime')).toBe(printer.createdAt);
     // One heading row plus one row per ticket.
     expect(table.getAllByRole('row')).toHaveLength(4);
   });
@@ -190,7 +194,7 @@ describe('TicketsPage', () => {
     fireEvent.change(screen.getByLabelText('Priority'), { target: { value: 'HIGH' } });
     fireEvent.change(screen.getByLabelText('Category'), { target: { value: '2' } });
     fireEvent.change(screen.getByLabelText('Created from'), { target: { value: '2026-11-01' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    // No button to press: every change applies by itself (the search after a short pause).
 
     // The view tab stays; everything else is added.
     await waitFor(() =>
@@ -320,7 +324,8 @@ describe('TicketsPage', () => {
     const created = async () => screen.findByRole('columnheader', { name: 'Created' });
 
     fireEvent.change(await screen.findByLabelText('Search'), { target: { value: 'printer' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    // Enter searches at once, without waiting for the pause in typing.
+    fireEvent.submit(screen.getByRole('form', { name: 'Filter tickets' }));
     await waitFor(() => expect(search()).toBe('?q=printer&sort=relevance'));
     // No column is the sort now, so no heading claims it.
     await waitFor(async () => expect((await created()).getAttribute('aria-sort')).toBe('none'));
@@ -338,8 +343,44 @@ describe('TicketsPage', () => {
     );
     await waitFor(() => expect(search()).toBe('?q=printer&sort=title&order=asc'));
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'toner' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    fireEvent.submit(screen.getByRole('form', { name: 'Filter tickets' }));
     await waitFor(() => expect(search()).toBe('?q=toner&sort=title&order=asc'));
+  });
+
+  it('applies a dropdown at once, and a search after a pause in typing', async () => {
+    await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    const router = renderTicketsPage();
+
+    fireEvent.change(await screen.findByLabelText('Priority'), { target: { value: 'URGENT' } });
+    await waitFor(() => expect(router.state.location.search).toBe('?priority=URGENT'));
+
+    fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'scanner' } });
+    // Not yet: the person may still be typing.
+    expect(router.state.location.search).toBe('?priority=URGENT');
+    await waitFor(() =>
+      expect(router.state.location.search).toBe('?q=scanner&priority=URGENT&sort=relevance'),
+    );
+    // The box keeps its focus and text while the list reloads.
+    expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('scanner');
+  });
+
+  it('keeps a tab chosen while the search waits for the pause in typing', async () => {
+    await stubApiAs(adminUser, {
+      'GET /api/tickets': () => ticketPage([printer]),
+      'GET /api/categories': categories,
+    });
+    const router = renderTicketsPage();
+
+    fireEvent.change(await screen.findByLabelText('Search'), { target: { value: 'printer' } });
+    fireEvent.click(screen.getByRole('link', { name: 'Unassigned' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?assignee=none'));
+    // Then the search runs, on the tab now chosen.
+    await waitFor(() =>
+      expect(router.state.location.search).toBe('?assignee=none&q=printer&sort=relevance'),
+    );
   });
 
   it('drops the relevance sort when the search is cleared', async () => {
@@ -349,7 +390,7 @@ describe('TicketsPage', () => {
     });
     const router = renderTicketsPage('/tickets?q=printer&sort=relevance');
     fireEvent.change(await screen.findByLabelText('Search'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    fireEvent.submit(screen.getByRole('form', { name: 'Filter tickets' }));
     await waitFor(() => expect(router.state.location.search).toBe(''));
   });
 
@@ -482,7 +523,6 @@ describe('TicketsPage', () => {
     expect(within(rowOf('Fine one')).queryByText('Overdue')).toBeNull();
 
     fireEvent.click(screen.getByLabelText('Overdue only'));
-    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
 
     await waitFor(() => expect(router.state.location.search).toContain('overdue=true'));
     await waitFor(() =>
