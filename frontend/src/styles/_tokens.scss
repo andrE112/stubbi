@@ -6,41 +6,48 @@
 // Components use the named colours (--color-text, --color-surface, ...), which change
 // with the theme. The grey scale --color-neutral-* stays the same in both themes: use it
 // directly only for something meant to look the same in both, like the picture viewer.
+//
+// The look (colours, corners, shadows, font) is ADR-011. Every text colour below was
+// checked by computing its contrast against the surfaces it is used on; the ratios are
+// in the comments.
 :root {
   // Tells the browser which theme the page is in, so its own parts (scroll bars, the
   // date picker, a select's list) match. Dark mode sets it to `dark`.
   color-scheme: light;
 
-  // Neutral palette (grayscale).
+  // Neutral palette: slate greys, each with a little blue in it.
   --color-neutral-0: #ffffff;
-  --color-neutral-50: #f7f7f8;
-  --color-neutral-100: #eceef0;
-  --color-neutral-200: #d8dbdf;
-  --color-neutral-300: #b9bec4;
-  --color-neutral-400: #8c939c;
-  --color-neutral-500: #656d76;
-  --color-neutral-600: #4b525c;
-  --color-neutral-700: #363c44;
-  --color-neutral-800: #23272e;
-  --color-neutral-900: #14171b;
+  --color-neutral-50: #f4f5f8;
+  --color-neutral-100: #eceef3;
+  --color-neutral-200: #e2e5eb;
+  --color-neutral-300: #c5cad4;
+  --color-neutral-400: #9aa2b1;
+  --color-neutral-500: #5b6373;
+  --color-neutral-600: #4a5161;
+  --color-neutral-700: #394050;
+  --color-neutral-800: #22262f;
+  --color-neutral-900: #151922;
 
-  // Primary colour (buttons, links, focus).
-  --color-primary: #1e5fb8;
-  --color-primary-hover: #174c93;
+  // Primary colour, indigo (buttons, links, focus, the selected item).
+  // 6.3:1 on white, so it works as link text too; white on it is 6.3:1.
+  --color-primary: #4f46e5;
+  --color-primary-hover: #4338ca;
   --color-on-primary: var(--color-neutral-0);
+  // A soft tint for something selected, e.g. the current page in the navigation.
+  // --color-primary-hover on it: 7.0:1.
+  --color-primary-soft: #eef0ff;
 
-  // Status colours. Each pair is a dark, saturated foreground used as text
-  // on a light tint background, chosen to keep at least 4.5:1 contrast
-  // against white (WCAG AA for normal text).
-  // Dark enough for 4.5:1 on its own tint too (a badge), not only on white.
-  --color-success: #187a34;
-  --color-success-bg: #e6f4ea;
-  --color-warning: #8a5300;
-  --color-warning-bg: #fdf0d5;
-  --color-danger: #c0341f;
-  --color-danger-bg: #fbe9e7;
-  --color-info: #1a56a8;
-  --color-info-bg: #e5effb;
+  // Status colours. Each pair is a dark, saturated foreground used as text on a light
+  // tint background: at least 5.3:1 on its own tint and 6.1:1 on white (WCAG AA asks
+  // for 4.5:1).
+  --color-success: #15703a;
+  --color-success-bg: #e2f4e8;
+  --color-warning: #8a4b00;
+  --color-warning-bg: #fdf0d6;
+  --color-danger: #b42318;
+  --color-danger-bg: #fde8e6;
+  --color-info: #1d4ed8;
+  --color-info-bg: #e7eefe;
 
   // Chart series (docs/architecture.md §6 "Charts"): the colours of the marks in a chart,
   // in a fixed order. Checked with the dataviz palette validator against the surface
@@ -50,7 +57,9 @@
   --chart-series-2: #eb6834;
 
   // Text and surfaces.
+  // 17.6:1 on white.
   --color-text: var(--color-neutral-900);
+  // The faintest text colour: 6.0:1 on white, 5.5:1 on the page, 5.2:1 on a subtle area.
   --color-text-muted: var(--color-neutral-500);
   // Between the two: text on a subtle surface, e.g. a grey badge.
   --color-text-subtle: var(--color-neutral-700);
@@ -66,14 +75,13 @@
   --color-border: var(--color-neutral-200);
   // A border that must be seen: the edge of a form field (a text box, a select), which
   // needs at least 3:1 contrast against what is around it (WCAG 1.4.11), and borders that
-  // stand out on hover. A step darker than neutral-400, which reached only 2.9:1 on the
-  // page background: 3.6:1 on white, 3.4:1 on --color-surface-muted.
-  --color-border-strong: #80878f;
+  // stand out on hover. 3.6:1 on white, 3.3:1 on the page background.
+  --color-border-strong: #80889a;
   // Something that should stand out strongly, e.g. a closed ticket's badge.
   --color-emphasis: var(--color-neutral-700);
   --color-on-emphasis: var(--color-neutral-0);
   // The dimmed layer behind a modal dialog.
-  --color-overlay: rgb(0 0 0 / 40%);
+  --color-overlay: rgb(15 18 26 / 45%);
   // Behind the picture viewer: darker, so the picture stands out, but the page still shows.
   --color-overlay-strong: rgb(0 0 0 / 75%);
 
@@ -87,27 +95,31 @@
   --space-7: 3rem;
   --space-8: 4rem;
 
-  // Corner radii.
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 16px;
+  // Corner radii: small parts (a chip, a code span), buttons and fields, cards.
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
   --radius-full: 999px;
 
-  // Typography. System font stack only, so the app works offline.
-  --font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  // Typography. Inter is a font file in the app itself (global.scss, ADR-011), so it
+  // works offline; the system fonts after it show until it has loaded.
+  --font-family:
+    'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   // For code in comments and descriptions (Markdown `code`).
   --font-family-mono: ui-monospace, 'Cascadia Code', Consolas, 'Courier New', monospace;
   --font-size-sm: 0.875rem;
   --font-size-md: 1rem;
   --font-size-lg: 1.25rem;
-  --font-size-xl: 1.75rem;
+  // Page titles: 24px.
+  --font-size-xl: 1.5rem;
   --font-weight-regular: 400;
   --font-weight-medium: 500;
+  --font-weight-semibold: 600;
   --font-weight-bold: 700;
 
-  // Elevation.
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 8%);
-  --shadow-md: 0 4px 12px rgb(0 0 0 / 12%);
+  // Elevation: two soft layers each, so a card looks lifted rather than outlined.
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 6%), 0 1px 3px rgb(16 24 40 / 6%);
+  --shadow-md: 0 4px 8px -2px rgb(16 24 40 / 8%), 0 12px 24px -6px rgb(16 24 40 / 12%);
 }
 
 // ---------------------------------------------------------------------------
@@ -127,34 +139,40 @@
 @mixin dark-colors {
   color-scheme: dark;
 
-  --color-primary: #6ea8fe;
-  --color-primary-hover: #9ec5fe;
-  // A light blue needs dark text on it.
-  --color-on-primary: var(--color-neutral-900);
+  // A light indigo: 6.0:1 on the dark surface; it needs dark text on it (6.5:1).
+  --color-primary: #8b8cf8;
+  --color-primary-hover: #a5a6fb;
+  --color-on-primary: #0e0f24;
+  --color-primary-soft: #25274d;
 
-  // Their own steps for the dark surface, not the light ones turned around.
+  // Their own steps for the dark surface, not the light ones turned around
+  // (4.8:1 and 4.5:1 on the dark surface).
   --chart-series-1: #3987e5;
   --chart-series-2: #d95926;
 
-  --color-success: #6fdd8b;
-  --color-success-bg: #1b3a26;
-  --color-warning: #e3b341;
-  --color-warning-bg: #3b2e10;
-  --color-danger: #ff8a80;
-  --color-danger-bg: #4a1f1b;
-  --color-info: #79b8ff;
-  --color-info-bg: #16314f;
+  // At least 6.8:1 on their own tint and 8.4:1 on the dark surface.
+  --color-success: #79d99a;
+  --color-success-bg: #16341f;
+  --color-warning: #f0c063;
+  --color-warning-bg: #3a2c10;
+  --color-danger: #ff9b8f;
+  --color-danger-bg: #46201c;
+  --color-info: #8db4ff;
+  --color-info-bg: #1a2a4d;
 
-  --color-text: var(--color-neutral-100);
-  --color-text-muted: #9aa1aa;
-  --color-text-subtle: var(--color-neutral-200);
-  --color-surface: #1e2228;
-  --color-surface-muted: var(--color-neutral-900);
-  --color-surface-subtle: #2f343b;
-  --color-surface-strong: #454b54;
-  --color-border: #3d434b;
-  // Form fields' edges: 5.2:1 on the dark surface (WCAG 1.4.11 asks for 3:1).
-  --color-border-strong: var(--color-neutral-400);
+  // 14.6:1 on the dark surface.
+  --color-text: #e8ebf1;
+  // 6.8:1 on the dark surface, 7.4:1 on the page, 5.9:1 on a subtle area.
+  --color-text-muted: var(--color-neutral-400);
+  --color-text-subtle: #c7ccd6;
+  --color-surface: #171a21;
+  --color-surface-muted: #0f1116;
+  --color-surface-subtle: #22262f;
+  --color-surface-strong: #2d323d;
+  --color-border: #2a2f3a;
+  // Form fields' edges: 3.9:1 on the dark surface, 4.2:1 on the page (WCAG 1.4.11 asks
+  // for 3:1).
+  --color-border-strong: #6f7788;
   --color-emphasis: var(--color-neutral-300);
   --color-on-emphasis: var(--color-neutral-900);
   // A dark page needs a darker dimming to set a dialog apart.
@@ -162,7 +180,7 @@
   --color-overlay-strong: rgb(0 0 0 / 80%);
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
-  --shadow-md: 0 4px 12px rgb(0 0 0 / 50%);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 45%);
 }
 
 // Chosen in the header: Dark.

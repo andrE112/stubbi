@@ -49,6 +49,8 @@ See [ADR-001](adr/001-technology-stack.md).
 | Testing | Vitest, React Testing Library, Playwright |
 | Tooling | npm workspaces, ESLint, Prettier, Docker Compose, GitHub Actions |
 
+**Assets that are not npm packages:** the font **Inter** 4.1 ([ADR-011](adr/011-visual-redesign.md)), copied from the official release ([github.com/rsms/inter](https://github.com/rsms/inter)) into `frontend/src/assets/fonts/`: `InterVariable.woff2` (352 KB, every weight in one file), `InterVariable-Italic.woff2` (388 KB) and `LICENSE.txt` (SIL Open Font License 1.1, which allows bundling it with an app). To update it, replace the two files with those of a newer release.
+
 ### Dependency table
 
 Every package in the project must appear here with its reason ([ADR-002](adr/002-minimal-dependencies.md)). *Step* is the roadmap step that introduces it.
@@ -446,10 +448,11 @@ flowchart TB
 ```text
 frontend/src/
 ├── styles/
-│   ├── global.scss        # imported once in main.tsx: resets, base element styles, loads the tokens
+│   ├── global.scss        # imported once in main.tsx: the Inter font, resets, base element styles, loads the tokens
 │   ├── _tokens.scss       # design tokens as CSS custom properties on :root
 │   ├── _breakpoints.scss  # breakpoint values and a media-query mixin
 │   └── _mixins.scss       # reusable snippets: focus ring, visually hidden, text truncation
+├── assets/fonts/          # Inter (regular and italic) and its licence
 └── components/
     └── Button/
         ├── Button.tsx
@@ -474,11 +477,12 @@ frontend/src/
 Rules:
 
 - **Component styles** go in a `*.module.scss` next to the component. Vite turns class names into unique ones, so styles never leak between components.
+- **The look** (indigo primary colour, slate greys, corner radii, two-layer shadows, the Inter font) is [ADR-011](adr/011-visual-redesign.md); the approved mockup is [`docs/design/redesign-mockup.html`](design/redesign-mockup.html).
 - **Colours, spacing, font sizes and radii are CSS custom properties** (`var(--color-primary)`), defined in `_tokens.scss`. They work at runtime (they are what switches the theme, see *Dark mode* below) and show up in browser dev tools. SCSS variables are only for build-time values, such as breakpoints in media queries.
 - **Use the named colours** (`--color-text`, `--color-surface`, `--color-surface-subtle`, `--color-border`, …), not the grey scale `--color-neutral-*`: only the named ones change with the theme. The grey scale is for something meant to look the same in both themes (the picture viewer).
 - **Contrast (WCAG 2.1 AA), in both themes:** text at least 4.5:1 on whatever it sits on; the edges of form fields, focus rings and other marks that must be seen at least 3:1. Pick the token by its job:
   - `--color-border` is a quiet line between parts of the page (cards, table rows). It is too faint for a field's edge.
-  - `--color-border-strong` is the edge of a text box, select, text area, file picker or the Markdown editor's box: 3.6:1 on white and 3.4:1 on the page background in the light theme, 5.2:1 and 5.8:1 in the dark one.
+  - `--color-border-strong` is the edge of a text box, select, text area, file picker or the Markdown editor's box: 3.6:1 on white and 3.3:1 on the page background in the light theme, 3.9:1 and 4.2:1 in the dark one.
   - `--color-text-muted` is the faintest colour for text, and also for placeholder text (`::placeholder` in `global.scss`; browsers' own grey is too light). Don't dim text further with `opacity`.
   - Inside the picture viewer, which is dark in both themes, the focus ring is white (the viewer sets `--color-primary` to `--color-neutral-0` for itself).
   - A new colour pair is checked by computing its ratio, not by eye.

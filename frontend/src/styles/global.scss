@@ -3,6 +3,27 @@
 @use './tokens';
 @use './mixins';
 
+// Inter, the app's font (ADR-011), from the official release (assets/fonts/, with its
+// licence, the SIL Open Font License). One "variable" file holds every weight from 100 to
+// 900, so `font-weight: 600` needs no extra file. Vite copies the files into the build and
+// the app loads them from itself: no request leaves Stubbi (Content-Security-Policy
+// `font-src 'self'`). `swap`: text shows at once in the system font until Inter is there.
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../assets/fonts/InterVariable.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: Inter;
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../assets/fonts/InterVariable-Italic.woff2') format('woff2');
+}
+
 *,
 *::before,
 *::after {
@@ -20,8 +41,19 @@ body {
   font-family: var(--font-family);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-regular);
+  line-height: 1.5;
   color: var(--color-text);
   background: var(--color-surface-muted);
+  // Smoother font edges on macOS (other systems ignore it).
+  -webkit-font-smoothing: antialiased;
+}
+
+// Headings a little tighter, as Inter is drawn for.
+h1,
+h2,
+h3 {
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 
 h1,
