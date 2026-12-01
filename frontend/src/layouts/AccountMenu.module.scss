@@ -58,6 +58,9 @@
   display: grid;
   gap: var(--space-1);
   width: 17.5rem;
+  // Never taller than the window: on a very short screen the menu scrolls.
+  max-height: calc(100vh - 5rem);
+  overflow-y: auto;
   padding: var(--space-2);
   background: var(--color-surface);
   border: 1px solid var(--color-border);

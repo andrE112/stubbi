@@ -144,17 +144,25 @@ describe('AppLayout navigation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Account: Ada Admin, Admin' }));
     const colours = within(screen.getByRole('group', { name: 'Colours' }));
     expect(colours.getAllByRole('radio')).toHaveLength(7);
+    // Blue Serenity is the default, and its name shows under the swatches.
     expect(
-      (colours.getByRole('radio', { name: 'Legacy Lavender' }) as HTMLInputElement).checked,
+      (colours.getByRole('radio', { name: 'Blue Serenity' }) as HTMLInputElement).checked,
     ).toBe(true);
+    expect(colours.getByText('Blue Serenity', { selector: 'p' })).toBeTruthy();
 
     fireEvent.click(colours.getByRole('radio', { name: 'Deep Sea' }));
     expect(document.documentElement.dataset.palette).toBe('deep-sea');
     expect(localStorage.getItem('stubbi-palette')).toBe('deep-sea');
-    // Back to the app's own colours: nothing set, nothing stored.
+    expect(colours.getByText('Deep Sea', { selector: 'p' })).toBeTruthy();
+    // Legacy Lavender: the app's own colours, no attribute, but remembered.
     fireEvent.click(colours.getByRole('radio', { name: 'Legacy Lavender' }));
     expect(document.documentElement.dataset.palette).toBeUndefined();
+    expect(localStorage.getItem('stubbi-palette')).toBe('lavender');
+    // Back to the default: nothing stored.
+    fireEvent.click(colours.getByRole('radio', { name: 'Blue Serenity' }));
+    expect(document.documentElement.dataset.palette).toBe('blue-serenity');
     expect(localStorage.getItem('stubbi-palette')).toBeNull();
+    delete document.documentElement.dataset.palette;
   });
 
   it('shows the notification bell to whoever is logged in, with the unread count', async () => {

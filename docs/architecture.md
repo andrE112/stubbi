@@ -550,14 +550,14 @@ flowchart LR
 
 ### Colour themes
 
-Besides light and dark, everyone can pick one of seven colour themes in the account menu (F-26). It works like dark mode, one level up: `theme/palette.ts` puts `data-palette="<id>"` on `<html>` (nothing for *Legacy Lavender*, the default, which keeps the colours of `_tokens.scss`), and `styles/_palettes.scss` gives each theme a light and a dark set of the same tokens.
+Besides light and dark, everyone can pick one of seven colour themes in the account menu (F-26). It works like dark mode, one level up: `theme/palette.ts` puts `data-palette="<id>"` on `<html>` (*Blue Serenity* is the default, also when nothing is saved; nothing for *Legacy Lavender*, which keeps the colours of `_tokens.scss`), and `styles/_palettes.scss` gives each theme a light and a dark set of the same tokens.
 
 | Piece | Where | What it does |
 |---|---|---|
 | `$palettes` | `styles/_palettes.scss` | One Sass map per theme with its light and dark colours; an `@each` loop writes `:root[data-palette='…']` (light) and the dark rules, which win in dark mode the same way as in `_tokens.scss` |
-| `PALETTES`, `loadPalette()`, `savePalette()`, `applyPalette()` | `theme/palette.ts` | The list in the author's order with three swatch colours each; reads, saves (`localStorage 'stubbi-palette'`) and applies the choice |
+| `PALETTES`, `loadPalette()`, `savePalette()`, `applyPalette()` | `theme/palette.ts` | The list in the author's order with each theme's whole palette; reads, saves (`localStorage 'stubbi-palette'`) and applies the choice |
 | `usePalette()` | `theme/usePalette.ts` | The hook for the control; follows a choice made in another tab (`storage` event) |
-| `PaletteChoice` | `components/PaletteChoice/` | Seven radio buttons under *Theme* in the account menu, each with its swatch and name |
+| `PaletteChoice` | `components/PaletteChoice/` | Seven round swatches on one line under *Theme* in the account menu, each the theme's whole palette as stripes (`paletteStripes()`), the chosen one ringed and named underneath; radio buttons with the names for screen readers and as tooltips. The menu scrolls on a very short screen |
 | `theme-init.js` | `public/` | Applies the saved theme before the page is drawn, with its own copy of the ids (a test keeps the two lists equal) |
 
 ```mermaid
