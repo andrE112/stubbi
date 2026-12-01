@@ -1056,7 +1056,7 @@ flowchart LR
     nginx -->|"proxy /api"| api
 ```
 
-- **The app (nginx)**: `docker/security-headers.conf` is included in each `location` that serves the app, because nginx drops server-level `add_header` lines in a location that has its own (`/assets/` sets `Cache-Control`). The policy:
+- **The app (nginx)**: `docker/security-headers.conf` is included in each `location` that serves the app, because nginx drops server-level `add_header` lines in a location that has its own (both set `Cache-Control`). Caching: files in `/assets/` have a content hash in their name and may be kept for a year (`immutable`); every other file (`index.html`, `theme-init.js`) keeps its name across builds and is sent with `Cache-Control: no-cache`, so the browser checks for a newer version on each load (a `304` when nothing changed) instead of guessing and showing an old one after a rebuild. The policy:
 
   | Directive | Value | Why |
   |---|---|---|
