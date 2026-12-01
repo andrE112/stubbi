@@ -92,7 +92,7 @@ $sidebar-width: 15.5rem;
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-4) var(--space-3);
-  background: var(--color-surface);
+  background: var(--color-surface-sidebar);
   border-right: 1px solid var(--color-border);
 
   // Wide screens: always there, filling the window's height while the page scrolls.
