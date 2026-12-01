@@ -543,7 +543,32 @@ flowchart LR
 - Pictures sit on a light background in both themes, so see-through pictures stay readable.
 - `color-scheme: light | dark` tells the browser too, so its own parts (scroll bars, date pickers, select lists) match.
 - The dark values keep at least 4.5:1 contrast for all text (WCAG AA), like the light ones.
+- The colour themes (next section) sit on top of this: each has its own light and dark values.
 - **A new component needs nothing extra for dark mode,** as long as it uses the named colour tokens. A new colour gets a light value on `:root` and a dark one in `dark-colors`.
+
+### Colour themes
+
+Besides light and dark, everyone can pick one of seven colour themes in the account menu (F-26). It works like dark mode, one level up: `theme/palette.ts` puts `data-palette="<id>"` on `<html>` (nothing for *Legacy Lavender*, the default, which keeps the colours of `_tokens.scss`), and `styles/_palettes.scss` gives each theme a light and a dark set of the same tokens.
+
+| Piece | Where | What it does |
+|---|---|---|
+| `$palettes` | `styles/_palettes.scss` | One Sass map per theme with its light and dark colours; an `@each` loop writes `:root[data-palette='…']` (light) and the dark rules, which win in dark mode the same way as in `_tokens.scss` |
+| `PALETTES`, `loadPalette()`, `savePalette()`, `applyPalette()` | `theme/palette.ts` | The list in the author's order with three swatch colours each; reads, saves (`localStorage 'stubbi-palette'`) and applies the choice |
+| `usePalette()` | `theme/usePalette.ts` | The hook for the control; follows a choice made in another tab (`storage` event) |
+| `PaletteChoice` | `components/PaletteChoice/` | Seven radio buttons under *Theme* in the account menu, each with its swatch and name |
+| `theme-init.js` | `public/` | Applies the saved theme before the page is drawn, with its own copy of the ids (a test keeps the two lists equal) |
+
+```mermaid
+flowchart LR
+    pick["PaletteChoice in the<br/>account menu"] --> save["savePalette():<br/>localStorage 'stubbi-palette'"] & apply["applyPalette():<br/>data-palette on &lt;html&gt;"]
+    load["Page load:<br/>public/theme-init.js"] --> apply
+    apply --> css["_palettes.scss sets the<br/>theme's tokens"]
+    theme["data-theme / the computer's<br/>light or dark setting"] --> css
+```
+
+- **What a theme changes:** the backgrounds (page, cards, sidebar, the subtle and hover areas), the borders, the accent (buttons, links, the selected item, *New ticket*, the login panel) and the tint at the top. Text, the status badges and the chart colours stay, so they keep their meaning. `--color-on-new-ticket` lets a theme give *New ticket* its own text colour (e.g. white on Dusk Harbor's red).
+- **Contrast:** every theme was checked in both modes with a script (WCAG AA): text and faint text on every background and on the top tint at least 4.5:1, links at least 4.5:1, text on buttons, *New ticket* and the login panel at least 4.5:1, form fields' edges at least 3:1. Where a palette's colour fell short, a slightly deeper shade is used.
+- **Adding a theme:** add its light and dark colours to `$palettes`, an entry to `PALETTES` and its id to `theme-init.js`, and check its pairs again. A component needs nothing extra as long as it uses the named colour tokens.
 
 ### Sortable tables
 

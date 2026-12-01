@@ -26,7 +26,7 @@ There is no sign-up page: an **admin creates every account** and tells you your 
 
 **Forgot your password, or lost your phone and your recovery codes?** Ask an admin. They set a new temporary password, or reset your two-factor login so you set it up again.
 
-Your name at the top right opens the **account menu**: your *Profile*, the **theme** (*System* follows your computer, or choose *Light* or *Dark*) and *Log out*, which ends your session. Before you log in, the sun/moon button at the top right of the login page switches the theme.
+Your name at the top right opens the **account menu**: your *Profile*, the **theme** (*System* follows your computer, or choose *Light* or *Dark*), the **colours** (seven colour themes, each shown with three of its colours; *Legacy Lavender* is the app's own) and *Log out*, which ends your session. The theme and the colours are remembered in this browser, also on the login page. Before you log in, the sun/moon button at the top right of the login page switches the theme.
 
 ## 2. Finding your way around
 
