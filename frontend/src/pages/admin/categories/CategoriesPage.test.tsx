@@ -41,9 +41,24 @@ const TEAMS = [{ id: 7, name: 'Network team' }];
 
 // A fake category list that the stubbed endpoints change, like the real API would, so
 // the page can be seen reloading it after an action.
-function fakeCategoryApi(categories: Category[]) {
+function fakeCategoryApi(categories: Category[], ownSlaIds: number[] = []) {
   return {
     'GET /api/categories': () => Response.json(categories),
+    // The categories with their own SLA times (ADR-013).
+    'GET /api/sla-targets/categories': () =>
+      Response.json(
+        categories
+          .filter((category) => ownSlaIds.includes(category.id))
+          .map(({ id, name, isActive }) => ({
+            category: { id, name, isActive },
+            targets: [
+              { priority: 'URGENT', responseMinutes: 15, resolutionMinutes: 240 },
+              { priority: 'HIGH', responseMinutes: 60, resolutionMinutes: 480 },
+              { priority: 'MEDIUM', responseMinutes: 240, resolutionMinutes: 1440 },
+              { priority: 'LOW', responseMinutes: 480, resolutionMinutes: 4320 },
+            ],
+          })),
+      ),
     // The active groups a category can send its new tickets to (F-24).
     'GET /api/groups/options': () => Response.json(TEAMS),
     'POST /api/categories': ({ init }: { init?: RequestInit }) => {
@@ -83,6 +98,26 @@ describe('CategoriesPage', () => {
     expect(callsTo(fetchStub, 'GET', '/api/categories')[0][0]).toBe(
       '/api/categories?includeInactive=true',
     );
+  });
+
+  it('notes the categories that have their own SLA times', async () => {
+    await stubApiAs(
+      adminUser,
+      fakeCategoryApi(
+        [
+          { id: 1, name: 'Security', isActive: true, team: null },
+          { id: 2, name: 'Network', isActive: true, team: null },
+        ],
+        [1],
+      ),
+    );
+    renderCategoriesPage();
+
+    const table = within(await screen.findByRole('table', { name: 'Categories' }));
+    const securityRow = within(table.getByText('Security').closest('tr')!);
+    const networkRow = within(table.getByText('Network').closest('tr')!);
+    expect(securityRow.getByText('Own SLA')).toBeTruthy();
+    expect(networkRow.queryByText('Own SLA')).toBeNull();
   });
 
   it('sorts by name or status when a column heading is clicked, on the page itself', async () => {

@@ -188,6 +188,39 @@ export const CATEGORIES: { name: string; team: DemoTeam['key'] | null }[] = [
   { name: 'Security', team: null },
 ];
 
+type SlaTimes = { responseMinutes: number; resolutionMinutes: number };
+
+const HOURS = 60;
+const DAYS = 24 * HOURS;
+
+/**
+ * Categories with their own SLA times (ADR-013); every other category uses the default
+ * table. First response / resolution, in minutes.
+ */
+export const CATEGORY_SLA: Record<string, Record<TicketPriority, SlaTimes>> = {
+  // Incidents are answered and handled fast.
+  Security: {
+    URGENT: { responseMinutes: 15, resolutionMinutes: 4 * HOURS },
+    HIGH: { responseMinutes: 1 * HOURS, resolutionMinutes: 8 * HOURS },
+    MEDIUM: { responseMinutes: 4 * HOURS, resolutionMinutes: 1 * DAYS },
+    LOW: { responseMinutes: 8 * HOURS, resolutionMinutes: 3 * DAYS },
+  },
+  // Someone locked out can't work: a quick first answer.
+  'Account & access': {
+    URGENT: { responseMinutes: 30, resolutionMinutes: 8 * HOURS },
+    HIGH: { responseMinutes: 1 * HOURS, resolutionMinutes: 1 * DAYS },
+    MEDIUM: { responseMinutes: 2 * HOURS, resolutionMinutes: 3 * DAYS },
+    LOW: { responseMinutes: 4 * HOURS, resolutionMinutes: 5 * DAYS },
+  },
+  // Spare parts take time: longer to resolve.
+  Hardware: {
+    URGENT: { responseMinutes: 1 * HOURS, resolutionMinutes: 1 * DAYS },
+    HIGH: { responseMinutes: 4 * HOURS, resolutionMinutes: 3 * DAYS },
+    MEDIUM: { responseMinutes: 8 * HOURS, resolutionMinutes: 5 * DAYS },
+    LOW: { responseMinutes: 1 * DAYS, resolutionMinutes: 10 * DAYS },
+  },
+};
+
 // ---------------------------------------------------------------------------
 // Knowledge base
 // ---------------------------------------------------------------------------

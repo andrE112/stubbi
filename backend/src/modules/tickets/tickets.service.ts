@@ -613,10 +613,11 @@ export async function createTicket(
 
   // The ticket and its first history entry are written in one go (a "nested create"),
   // so there is never a ticket without a CREATED entry. Its SLA deadlines are its creation
-  // time plus the targets of its priority (F-18), read in the same transaction.
+  // time plus the targets of its priority, from its category's own table if it has one
+  // (F-18, ADR-013), read in the same transaction.
   const ticket = await prisma.$transaction(async (tx) => {
     const createdAt = new Date();
-    const deadlines = dueDates(createdAt, await targetFor(tx, input.priority));
+    const deadlines = dueDates(createdAt, await targetFor(tx, input.priority, category.id));
     const created = await tx.ticket.create({
       data: {
         title: input.title,
@@ -714,14 +715,21 @@ export async function updateTicket(
     const { count } = await tx.ticket.updateMany({ where: { id, status: ticket.status }, data });
     if (count === 0) throw new ConflictError(CHANGED_MEANWHILE);
 
-    // New SLA deadlines (F-18): still counted from the ticket's creation, with the new
-    // priority's targets, so a ticket that waited long becomes overdue at once when raised.
-    // A deadline that was already met stays as it was: the first response was given, or
-    // the ticket was resolved, in time for the deadline it had then. This happens after the
-    // update above, which locked the ticket's row: a reply saved at the same moment either
-    // came before (and its firstRespondedAt is seen here) or waits until this is done.
-    if (priorityChange) {
-      const deadlines = dueDates(ticket.createdAt, await targetFor(tx, priorityChange.to));
+    // New SLA deadlines (F-18, ADR-013) when the priority or the category changes (or both,
+    // worked out once): still counted from the ticket's creation, with the targets of the
+    // new priority in the new category's table (or the default table), so a ticket that
+    // waited long becomes overdue at once when raised. A deadline that was already met stays
+    // as it was: the first response was given, or the ticket was resolved, in time for the
+    // deadline it had then. This happens after the update above, which locked the ticket's
+    // row: a reply saved at the same moment either came before (and its firstRespondedAt is
+    // seen here) or waits until this is done.
+    if (priorityChange || categoryChange) {
+      const target = await targetFor(
+        tx,
+        priorityChange?.to ?? ticket.priority,
+        categoryChange?.to.id ?? ticket.categoryId,
+      );
+      const deadlines = dueDates(ticket.createdAt, target);
       await tx.ticket.updateMany({
         where: { id, firstRespondedAt: null },
         data: { responseDueAt: deadlines.responseDueAt },

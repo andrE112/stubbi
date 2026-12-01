@@ -9,8 +9,11 @@ import {
   reportOverviewSchema,
   slaState,
   slaTargetListSchema,
+  categorySlaListSchema,
+  categorySlaSchema,
   ticketDetailSchema,
   ticketListItemSchema,
+  type SlaTarget,
   type TicketDetail,
   type TicketPriority,
 } from '@stubbi/shared';
@@ -70,11 +73,14 @@ function call(user: TestUser, method: string, path: string, body?: unknown) {
   return app.request(method, path, { token: user.token, body });
 }
 
-async function createTicket(priority: TicketPriority = 'MEDIUM'): Promise<TicketDetail> {
+async function createTicket(
+  priority: TicketPriority = 'MEDIUM',
+  inCategory: number = categoryId,
+): Promise<TicketDetail> {
   const response = await call(rita, 'POST', '/api/tickets', {
     title: `SLA test ${randomUUID().slice(0, 8)}`,
     description: 'Something is slow.',
-    categoryId,
+    categoryId: inCategory,
     priority,
   });
   expect(response.status).toBe(201);
@@ -254,6 +260,140 @@ describe("a ticket's deadlines", () => {
       Date.parse(sla!.responseDueAt!) - Date.parse(ticket.createdAt);
     expect(dueIn(before, (await detail(sam, before.id)).sla)).toBe(8 * HOUR);
     expect(dueIn(after, (await detail(sam, after.id)).sla)).toBe(30 * MINUTE);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A category's own table (ADR-013)
+// ---------------------------------------------------------------------------
+
+/** A fast table, clearly different from the defaults: Urgent 15 min / 4 h and so on. */
+const FAST: SlaTarget[] = [
+  { priority: 'URGENT', responseMinutes: 15, resolutionMinutes: 240 },
+  { priority: 'HIGH', responseMinutes: 60, resolutionMinutes: 480 },
+  { priority: 'MEDIUM', responseMinutes: 240, resolutionMinutes: 1440 },
+  { priority: 'LOW', responseMinutes: 480, resolutionMinutes: 4320 },
+];
+
+/** A test category that already has the fast table. */
+async function fastCategory() {
+  const category = await createTestCategory();
+  await prisma.categorySlaTarget.createMany({
+    data: FAST.map((target) => ({ ...target, categoryId: category.id })),
+  });
+  return category;
+}
+
+describe('a category with its own SLA table', () => {
+  it('is set, listed, replaced and removed by an admin, each change in the audit log', async () => {
+    const security = await createTestCategory();
+    const path = `/api/sla-targets/categories/${security.id}`;
+    const listed = async () =>
+      categorySlaListSchema
+        .parse((await call(ada, 'GET', '/api/sla-targets/categories')).body)
+        .find((entry) => entry.category.id === security.id);
+    expect(await listed()).toBeUndefined();
+
+    const set = await call(ada, 'PUT', path, { targets: FAST });
+    expect(set.status).toBe(200);
+    expect(categorySlaSchema.parse(set.body)).toEqual({
+      category: { id: security.id, name: security.name, isActive: true },
+      targets: FAST,
+    });
+    expect((await listed())?.targets).toEqual(FAST);
+
+    const slower = FAST.map((target) => ({
+      ...target,
+      resolutionMinutes: target.resolutionMinutes * 2,
+    }));
+    await call(ada, 'PUT', path, { targets: slower });
+    expect((await listed())?.targets).toEqual(slower);
+
+    const removed = await call(ada, 'DELETE', path);
+    expect(removed.status).toBe(204);
+    expect(await listed()).toBeUndefined();
+    // Removing it again changes nothing.
+    expect((await call(ada, 'DELETE', path)).status).toBe(204);
+
+    const entries = await prisma.auditLog.findMany({
+      where: { entityType: 'Category', entityId: security.id, action: 'SLA_TARGETS_UPDATED' },
+      orderBy: { id: 'asc' },
+    });
+    expect(entries.map((entry) => entry.details)).toEqual([
+      { category: security.name, before: null, after: FAST },
+      { category: security.name, before: FAST, after: slower },
+      { category: security.name, before: slower, after: null },
+    ]);
+  });
+
+  it('follows the rules of the default table, and is for admins only', async () => {
+    const other = await createTestCategory();
+    const path = `/api/sla-targets/categories/${other.id}`;
+    for (const targets of [
+      FAST.slice(0, 3),
+      [{ ...FAST[0]!, responseMinutes: 300 }, ...FAST.slice(1)],
+    ]) {
+      expectApiError(await call(ada, 'PUT', path, { targets }), 400, 'VALIDATION_ERROR');
+    }
+    expectApiError(
+      await call(ada, 'PUT', '/api/sla-targets/categories/999999', { targets: FAST }),
+      404,
+      'NOT_FOUND',
+    );
+    expectApiError(await call(sam, 'GET', '/api/sla-targets/categories'), 403, 'FORBIDDEN');
+    expectApiError(await call(sam, 'PUT', path, { targets: FAST }), 403, 'FORBIDDEN');
+    expectApiError(await call(rita, 'DELETE', path), 403, 'FORBIDDEN');
+    expectApiError(await app.request('GET', '/api/sla-targets/categories'), 401, 'UNAUTHENTICATED');
+  });
+
+  it("gives the category's tickets its times; other categories keep the default table", async () => {
+    const fast = await fastCategory();
+    const inFast = await createTicket('URGENT', fast.id);
+    const elsewhere = await createTicket('URGENT');
+    const dueIn = async (ticket: TicketDetail) => {
+      const sla = (await detail(sam, ticket.id)).sla!;
+      const created = Date.parse(ticket.createdAt);
+      return [Date.parse(sla.responseDueAt!) - created, Date.parse(sla.resolutionDueAt!) - created];
+    };
+    expect(await dueIn(inFast)).toEqual([15 * MINUTE, 4 * HOUR]);
+    expect(await dueIn(elsewhere)).toEqual([1 * HOUR, 8 * HOUR]);
+  });
+
+  it('recalculates the deadlines from the creation when the category changes', async () => {
+    const fast = await fastCategory();
+    const ticket = await createTicket('MEDIUM');
+    await age(ticket.id, 5 * HOUR);
+    const created = Date.parse((await detail(sam, ticket.id)).createdAt);
+
+    // Medium in the fast table: 4 h to respond. Five hours old: late at once.
+    const moved = await call(sam, 'PATCH', `/api/tickets/${ticket.id}`, { categoryId: fast.id });
+    expect(moved.status).toBe(200);
+    const sla = ticketDetailSchema.parse(moved.body).sla!;
+    expect(Date.parse(sla.responseDueAt!) - created).toBe(4 * HOUR);
+    expect(Date.parse(sla.resolutionDueAt!) - created).toBe(24 * HOUR);
+    expect(sla.responseOverdue).toBe(true);
+
+    // Back to the old category: the default table's Medium again.
+    const back = await call(sam, 'PATCH', `/api/tickets/${ticket.id}`, { categoryId });
+    const backSla = ticketDetailSchema.parse(back.body).sla!;
+    expect(Date.parse(backSla.responseDueAt!) - created).toBe(8 * HOUR);
+  });
+
+  it('works out a priority and category change made together once, with both', async () => {
+    const fast = await fastCategory();
+    const ticket = await createTicket('LOW');
+    await comment(sam, ticket.id, 'On it.');
+    const before = (await detail(sam, ticket.id)).sla!;
+
+    const changed = await call(sam, 'PATCH', `/api/tickets/${ticket.id}`, {
+      categoryId: fast.id,
+      priority: 'URGENT',
+    });
+    const after = ticketDetailSchema.parse(changed.body).sla!;
+    // The response deadline was met already and stays; the resolution follows Urgent in
+    // the fast table (4 h).
+    expect(after.responseDueAt).toBe(before.responseDueAt);
+    expect(Date.parse(after.resolutionDueAt!) - Date.parse(ticket.createdAt)).toBe(4 * HOUR);
   });
 });
 

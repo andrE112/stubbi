@@ -316,8 +316,8 @@ A ticket's deadlines are **stored**, not worked out from the targets each time: 
 
 ```mermaid
 flowchart LR
-    created["Ticket created"] -->|"createdAt + targets<br/>of its priority"| deadlines[("responseDueAt<br/>resolutionDueAt")]
-    priority["Priority changed"] -->|"createdAt + new targets;<br/>a met deadline stays"| deadlines
+    created["Ticket created"] -->|"createdAt + targets<br/>(targetFor)"| deadlines[("responseDueAt<br/>resolutionDueAt")]
+    priority["Priority or category<br/>changed"] -->|"createdAt + new targets;<br/>a met deadline stays"| deadlines
     reply["First public reply<br/>by Support/Admin"] --> responded[("firstRespondedAt")]
     resolved["Resolved"] --> resolvedAt[("resolvedAt")]
     deadlines & responded & resolvedAt --> rule{"slaState() / overdueWhere()<br/>at the moment of asking"}
@@ -325,6 +325,7 @@ flowchart LR
     rule --> reports["Compliance in the reports"]
 ```
 
+- **Which targets** ([ADR-013](adr/013-sla-per-category.md)): `targetFor(db, priority, categoryId)` in the `sla` module is the only place that decides: the category's row in `CategorySlaTarget` if the category has its own table (all four rows), otherwise the default table `SlaTarget`. Creating a ticket and changing its priority or category all go through it.
 - `tickets.service.ts` reads the target with `targetFor()` inside the same transaction that writes the ticket, and records the first response in the transaction that saves the comment. Only the first one counts (`updateMany … where firstRespondedAt is null`).
 - The overdue rule exists twice on purpose, in one meaning: `slaState()` in `shared/` for one ticket (the API sends its result with each ticket), and `overdueWhere()` in the `sla` module as a Prisma condition, so the database can filter and count. Both are tested against the same cases.
 - The API leaves a ticket's `sla` out for requesters (null), and ignores the `overdue` filter for them.
@@ -642,6 +643,7 @@ erDiagram
     TICKET ||--o{ TICKET_OUTCOME_MEMBER : "was resolved or closed with"
     USER ||--o{ TICKET_OUTCOME_MEMBER : "was on"
     CATEGORY ||--o{ TICKET : "classifies"
+    CATEGORY ||--o{ CATEGORY_SLA_TARGET : "may have its own SLA times"
     TICKET ||--o{ COMMENT : "has"
     USER ||--o{ COMMENT : "writes"
     TICKET ||--o{ ATTACHMENT : "has"
@@ -813,6 +815,13 @@ erDiagram
         int resolutionMinutes
         datetime updatedAt
     }
+    CATEGORY_SLA_TARGET {
+        int categoryId PK, FK
+        enum priority PK
+        int responseMinutes
+        int resolutionMinutes
+        datetime updatedAt
+    }
     ARTICLE {
         int id PK
         string title
@@ -841,6 +850,7 @@ Tables are added step by step, so each migration stays small:
 | 9 | `SlaTarget`, and the ticket columns `responseDueAt`, `resolutionDueAt`, `firstRespondedAt`; `Article`, and the full-text search indexes on tickets, comments and articles (see *Full-text search*); the ticket columns `rating` (with a database check for 1 to 5), `ratingComment`, `ratedAt` and the history type `RATED`; the category column `teamId` (team queues); the user columns `totpSecret`, `totpEnabledAt`, `totpLastStep` and the tables `RecoveryCode` and `LoginChallenge` (two-factor login) |
 | 10 | No new tables: indexes on `Comment(authorId, isInternal)` and `TicketEvent(actorId)` for the profile statistics (see *Performance*) |
 | 12 | `PasswordToken` and the enum `PasswordTokenKind` (`NEW_ACCOUNT`, `ADMIN_RESET`, `FORGOTTEN`): emailed one-time links to choose a password, stored as SHA-256 hashes with expiry, `usedAt`, `voidedAt` and who sent them (ADR-012) |
+| 12 | `CategorySlaTarget`: a category's own SLA table, one row per priority, key `categoryId` + `priority`, deleted with its category (ADR-013) |
 
 ## 8. Authentication & authorization
 

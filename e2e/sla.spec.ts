@@ -17,6 +17,10 @@ import {
 // development database: note the targets before the test, and put exactly those back.
 let targetsBefore: unknown;
 
+// One after the other, not side by side: both tests depend on the default table, which the
+// first one changes (and the second one copies for a category).
+test.describe.configure({ mode: 'serial' });
+
 test.beforeEach(async ({ request }) => {
   const response = await request.get('/api/sla-targets', { headers: asAdmin() });
   expect(response.ok()).toBe(true);
@@ -43,7 +47,9 @@ test('targets and deadlines, seen by Support but not by the requester', async ({
   await expect(urgentResponse).toHaveValue('1');
   await urgentResponse.fill('0.25');
   await page.getByRole('button', { name: 'Save targets' }).click();
-  await expect(page.getByRole('main').getByRole('status')).toContainText('The targets were saved');
+  await expect(
+    page.getByRole('region', { name: 'Default times' }).getByRole('status'),
+  ).toContainText('The targets were saved');
   await logOut(page);
 
   // 2. The requester reports an urgent problem, and sees no deadlines on it.
@@ -77,4 +83,52 @@ test('targets and deadlines, seen by Support but not by the requester', async ({
   await page.goto('/tickets?overdue=true');
   await expect(page.getByLabel('Overdue only')).toBeChecked();
   await expect(page.getByRole('link', { name: title })).toHaveCount(0);
+});
+
+test("a category's own times: set by the admin, used for its new tickets", async ({
+  page,
+  request,
+}) => {
+  const admin = await createAdmin(request, uniqueName('Ada'));
+  const requester = await createRequester(request, 'Cora Category');
+  const support = await createSupport(request, 'Sid Support');
+  const created = await request.post('/api/categories', {
+    // "E2E category …": the clean-up after the tests deletes it, its times with it.
+    data: { name: `E2E category ${Date.now()}` },
+    headers: asAdmin(),
+  });
+  expect(created.status()).toBe(201);
+  const category = (await created.json()) as { id: number; name: string };
+
+  // 1. The admin gives the category its own table and makes Urgent faster in it.
+  await logIn(page, admin);
+  await page.getByRole('link', { name: 'SLA' }).click();
+  await page.getByLabel('Add times for a category').selectOption({ label: category.name });
+  await page.getByRole('button', { name: 'Add times' }).click();
+  const own = page.getByRole('region', { name: category.name });
+  // It starts as a copy of the default table.
+  const urgentResponse = own.getByLabel(`${category.name}, Urgent: first response, hours`);
+  await expect(urgentResponse).toHaveValue('1');
+  await urgentResponse.fill('0.5');
+  await own.getByRole('button', { name: `Save times for ${category.name}` }).click();
+  await expect(own.getByRole('status')).toContainText(`The times for ${category.name} were saved`);
+  await logOut(page);
+
+  // 2. An urgent ticket in that category.
+  await logIn(page, requester);
+  await page.getByRole('link', { name: 'New ticket' }).click();
+  await page.getByLabel('Title').fill(`E2E ticket ${Date.now()} strange login prompt`);
+  await page.getByLabel('Description').fill('A page asked for my password again.');
+  await page.getByLabel('Category', { exact: true }).selectOption({ label: category.name });
+  await page.getByLabel('Priority').selectOption('URGENT');
+  await page.getByRole('button', { name: 'Create ticket' }).click();
+  await expect(page).toHaveURL(/\/tickets\/\d+$/);
+  const ticketUrl = new URL(page.url()).pathname;
+  await logOut(page);
+
+  // 3. Support sees the category's time: 30 minutes to respond, not the default hour.
+  await logIn(page, support);
+  await page.goto(ticketUrl);
+  const responseDue = page.locator('dt', { hasText: 'Response due' }).locator('+ dd');
+  await expect(responseDue).toContainText(/due in (29|30) minutes/);
 });

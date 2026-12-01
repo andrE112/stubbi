@@ -139,8 +139,10 @@ model Category {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tickets  Ticket[]
-  articles Article[]
+  tickets    Ticket[]
+  /// The category's own SLA times (ADR-013), one row per priority; none = the default table.
+  slaTargets CategorySlaTarget[]
+  articles   Article[]
 }
 
 /// A record of what admins changed, so account and settings changes can be traced
@@ -475,6 +477,20 @@ model SlaTarget {
   responseMinutes   Int
   resolutionMinutes Int
   updatedAt         DateTime       @updatedAt
+}
+
+/// A category's own SLA times (ADR-013): the same shape as SlaTarget, for one category.
+/// A category either has all four rows (its own table) or none (it uses SlaTarget, the
+/// default table). Categories are never deleted, only deactivated; the rows go with them.
+model CategorySlaTarget {
+  category          Category       @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  categoryId        Int
+  priority          TicketPriority
+  responseMinutes   Int
+  resolutionMinutes Int
+  updatedAt         DateTime       @updatedAt
+
+  @@id([categoryId, priority])
 }
 
 /// A knowledge base article (F-19): help that requesters can read before (or instead of)

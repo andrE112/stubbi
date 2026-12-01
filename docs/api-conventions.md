@@ -55,7 +55,7 @@ Resource overview:
 /api/attachments/:id/download
 /api/notifications    /api/notifications/:id/read   /api/notifications/read-all
 /api/notifications/preferences    /api/notifications/stream   (Server-Sent Events)
-/api/sla-targets
+/api/sla-targets      /api/sla-targets/categories   /api/sla-targets/categories/:id
 /api/articles         /api/articles/:id
 /api/reports/overview   /api/reports/summary   /api/reports/tickets.csv
 /api/health
@@ -67,6 +67,11 @@ Resource overview:
 |---|---|---|
 | `GET /api/sla-targets` | Admin | The four targets, Urgent first: `[{ priority, responseMinutes, resolutionMinutes }]` |
 | `PUT /api/sla-targets` | Admin | `{ targets: [...] }` with every priority exactly once. Whole minutes from 1 to one year; the time to resolve must not be shorter than the time to respond. Answers with what was saved |
+| `GET /api/sla-targets/categories` | Admin | The categories with their own table ([ADR-013](adr/013-sla-per-category.md)), by name: `[{ category: { id, name, isActive }, targets: [...] }]`, targets Urgent first. Every other category uses the default table above |
+| `PUT /api/sla-targets/categories/:id` | Admin | Gives the category its own table, or replaces it: the same body and rules as `PUT /api/sla-targets`. Answers `200 { category, targets }`; `404` for an unknown category |
+| `DELETE /api/sla-targets/categories/:id` | Admin | The category uses the default table again. `204`, also when it had no table of its own; `404` for an unknown category |
+
+Each change, to the default table or a category's, is written to the audit log (`SLA_TARGETS_UPDATED`; for a category with `entityType: "Category"` and the table before and after, `null` meaning the default table). Tickets keep their deadlines; only new tickets, and tickets whose priority or category changes, get the new times.
 
 **A ticket's rating.** The ticket itself carries `rating: { rating, comment, ratedAt }` once given (`null` before), for everyone who may see the ticket, and `actions.canRate` says whether this person may rate it now.
 

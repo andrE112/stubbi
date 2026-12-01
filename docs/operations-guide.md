@@ -103,7 +103,7 @@ The full list is in the [README](../README.md#demo-data-a-small-company).
 docker compose -f compose.prod.yaml exec backend npm run db:seed:demo -- --reset
 ```
 
-`--reset` **replaces everything** in the demo database: accounts, tickets, comments, files, notifications, groups, categories, articles, the audit log and the SLA targets. It can't be undone; make a backup first if anything matters.
+`--reset` **replaces everything** in the demo database: accounts, tickets, comments, files, notifications, groups, categories, articles, the audit log and the SLA targets (back to the demo's: the defaults, plus own times for *Security*, *Account & access* and *Hardware*). It can't be undone; make a backup first if anything matters.
 
 ## 5. Backup and restore
 
