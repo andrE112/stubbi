@@ -14,6 +14,8 @@
 
 **Roles.** Each user has exactly one role stored on their account: `REQUESTER`, `SUPPORT` or `ADMIN`. Admin includes every Support capability.
 
+> **Since [ADR-012](012-password-links-by-email.md) (accepted 2026-12-01):** new accounts and an admin's password reset no longer use a temporary password shown to the admin; the person gets an emailed one-time link and sets their own password. The rest of this ADR is unchanged.
+
 **Accounts.** Only admins create accounts, with a temporary password and `mustChangePassword = true`. Until the user sets a new password, the API allows only *change password*, *me* and *logout*. Support and Admin must then set up two-factor login before anything else ([ADR-010](010-two-factor-login.md)). Accounts are deactivated, never deleted, which also ends all their logins (their refresh tokens are revoked; [ADR-006](006-authentication.md)).
 
 **Authorization happens in the API, in two layers:**

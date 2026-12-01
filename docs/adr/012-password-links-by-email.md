@@ -1,8 +1,8 @@
 # ADR-012: Passwords are set through emailed one-time links; admins never see a password
 
-- **Status:** Proposed <!-- Proposed | Accepted | Rejected | Superseded by ADR-NNN. Only the author changes it from Proposed. -->
+- **Status:** Accepted
 - **Proposed on:** 2026-12-01
-- **Decided on:** —
+- **Decided on:** 2026-12-01 (accepted by the author)
 
 ## Context
 
@@ -83,7 +83,7 @@ sequenceDiagram
 - ❌ Anyone who can read the person's email can change their password (but not log in without the second factor). Requesters without two-factor login rely on their mailbox's security, as with most web apps.
 - ❌ Someone can still fill a person's inbox with reset emails, up to the rate limit; it is annoying but changes nothing about the account.
 - ❌ More to build and test: a new table and migration, two public endpoints with rate limits, two pages, email texts, and end-to-end tests that read Mailpit.
-- ❌ Changes accepted decisions: the temporary-password part of [ADR-007](007-roles-and-authorization.md) and the "no reset by email" decision in the vision. If this ADR is accepted, ADR-007 gets a note pointing here, and the vision, API conventions, architecture and user guide are updated. The forced password change (`mustChangePassword`) stays for accounts that already have it (e.g. the seeded demo requester), but no new account gets it.
+- ❌ Changes accepted decisions: the temporary-password part of [ADR-007](007-roles-and-authorization.md) and the "no reset by email" decision in the vision. ADR-007 has a note pointing here; the vision, API conventions, architecture and user guide change with the implementation. The forced password change (`mustChangePassword`) stays for accounts that already have it (e.g. the seeded demo requester), but no new account gets it.
 
 ## Alternatives considered
 
