@@ -285,6 +285,15 @@ export async function updateUser(
     await revokeAllTokensForUser(id);
   }
 
+  // A new email address: password links already sent to the old one stop working
+  // (ADR-012), in case that mailbox was wrong or isn't the person's any more.
+  if (changedFields.includes('email')) {
+    await prisma.passwordToken.updateMany({
+      where: { userId: id, usedAt: null, voidedAt: null },
+      data: { voidedAt: new Date() },
+    });
+  }
+
   // Activating and deactivating have their own audit actions; everything else
   // (name, email, role) is one USER_UPDATED entry listing the field names.
   const otherFields = changedFields.filter((field) => field !== 'isActive');

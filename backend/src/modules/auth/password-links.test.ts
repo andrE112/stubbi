@@ -56,6 +56,22 @@ function forgot(email: string) {
   return app.request('POST', '/api/auth/password-forgotten', { body: { email } });
 }
 
+/**
+ * Asks for a forgot-password link and waits for its email: the API answers at once and
+ * sends the email afterwards, in the background (so the answer time says nothing).
+ */
+async function forgotAndWait(email: string) {
+  const before = emailsTo(email).length;
+  const response = await forgot(email);
+  await vi.waitFor(() => expect(emailsTo(email)).toHaveLength(before + 1));
+  return response;
+}
+
+/** Gives background work (e.g. a request for an unknown email) the time to finish. */
+function settle() {
+  return new Promise((resolve) => setTimeout(resolve, 100));
+}
+
 describe('new accounts (ADR-012)', () => {
   it('get a link instead of a password the admin could see', async () => {
     const admin = await createTestUser({ role: 'ADMIN' });
@@ -175,7 +191,8 @@ describe('Forgot your password? (ADR-012)', () => {
       expect(response.status).toBe(204);
       expect(response.body).toBeUndefined();
     }
-    expect(emailsTo(active.email)).toHaveLength(1);
+    await vi.waitFor(() => expect(emailsTo(active.email)).toHaveLength(1));
+    await settle();
     expect(emailsTo(active.email)[0]!.text).toContain('ignore this email');
     expect(emailsTo(inactive.email)).toHaveLength(0);
   });
@@ -184,7 +201,7 @@ describe('Forgot your password? (ADR-012)', () => {
     const person = await createTestUser();
     const { refreshToken } = await app.login(person.email, DEFAULT_PASSWORD);
 
-    expect((await forgot(person.email)).status).toBe(204);
+    expect((await forgotAndWait(person.email)).status).toBe(204);
 
     // Someone else asked: the owner ignores the email and simply carries on.
     expect((await app.login(person.email, DEFAULT_PASSWORD)).response.status).toBe(200);
@@ -197,9 +214,9 @@ describe('Forgot your password? (ADR-012)', () => {
     await app.request('POST', `/api/users/${person.id}/password-reset`, { token: admin.token });
     const adminToken = tokenFromLastEmail(person.email);
 
-    await forgot(person.email);
+    await forgotAndWait(person.email);
     const firstForgot = tokenFromLastEmail(person.email);
-    await forgot(person.email);
+    await forgotAndWait(person.email);
     const secondForgot = tokenFromLastEmail(person.email);
 
     expectApiError(await setPassword(firstForgot), 400, 'PASSWORD_LINK_INVALID');
@@ -211,7 +228,7 @@ describe('Forgot your password? (ADR-012)', () => {
   it('lasts one hour', async () => {
     const person = await createTestUser();
     const started = Date.now();
-    await forgot(person.email);
+    await forgotAndWait(person.email);
     const link = await prisma.passwordToken.findFirstOrThrow({
       where: { userId: person.id, kind: 'FORGOTTEN' },
     });
@@ -225,7 +242,7 @@ describe('POST /api/auth/password-token (ADR-012)', () => {
   it('sets the password, ends every session, clears a forced change, keeps two-factor login', async () => {
     const person = await createTestUser({ mustChangePassword: true });
     const { refreshToken } = await app.login(person.email, DEFAULT_PASSWORD);
-    await forgot(person.email);
+    await forgotAndWait(person.email);
 
     expect((await setPassword(tokenFromLastEmail(person.email))).status).toBe(204);
 
@@ -248,14 +265,14 @@ describe('POST /api/auth/password-token (ADR-012)', () => {
 
   it('works only once, and never for an unknown or expired link', async () => {
     const person = await createTestUser();
-    await forgot(person.email);
+    await forgotAndWait(person.email);
     const token = tokenFromLastEmail(person.email);
 
     expect((await setPassword(token)).status).toBe(204);
     expectApiError(await setPassword(token, 'Another-Pass-77!'), 400, 'PASSWORD_LINK_INVALID');
     expectApiError(await setPassword('x'.repeat(43)), 400, 'PASSWORD_LINK_INVALID');
 
-    await forgot(person.email);
+    await forgotAndWait(person.email);
     const late = tokenFromLastEmail(person.email);
     await prisma.passwordToken.updateMany({
       where: { userId: person.id, usedAt: null, voidedAt: null },
@@ -266,7 +283,7 @@ describe('POST /api/auth/password-token (ADR-012)', () => {
 
   it('keeps the password rules, and stores nothing but the hash of a link', async () => {
     const person = await createTestUser();
-    await forgot(person.email);
+    await forgotAndWait(person.email);
     const token = tokenFromLastEmail(person.email);
 
     expectApiError(await setPassword(token, 'short'), 400, 'VALIDATION_ERROR');
@@ -278,10 +295,44 @@ describe('POST /api/auth/password-token (ADR-012)', () => {
 
   it('does nothing for a deactivated account', async () => {
     const person = await createTestUser();
-    await forgot(person.email);
+    await forgotAndWait(person.email);
     const token = tokenFromLastEmail(person.email);
     await prisma.user.update({ where: { id: person.id }, data: { isActive: false } });
 
     expectApiError(await setPassword(token), 400, 'PASSWORD_LINK_INVALID');
+  });
+});
+
+describe('changing the email address (ADR-012)', () => {
+  it('voids the links sent to the old address', async () => {
+    const admin = await createTestUser({ role: 'ADMIN' });
+    const person = await createTestUser();
+    await forgotAndWait(person.email);
+    const oldLink = tokenFromLastEmail(person.email);
+
+    const changed = await app.request('PATCH', `/api/users/${person.id}`, {
+      token: admin.token,
+      body: { email: `moved-${Date.now()}@stubbi.local` },
+    });
+    expect(changed.status).toBe(200);
+    expectApiError(await setPassword(oldLink), 400, 'PASSWORD_LINK_INVALID');
+  });
+});
+
+describe('timing (ADR-012)', () => {
+  it('answers before the link is made and emailed, so the answer time says nothing', async () => {
+    const person = await createTestUser();
+    // A mail server that takes a long time: the answer must not wait for it.
+    let release: () => void = () => {};
+    vi.mocked(sendEmail).mockImplementationOnce(
+      () => new Promise<void>((resolve) => (release = resolve)),
+    );
+
+    const started = Date.now();
+    const response = await forgot(person.email);
+    expect(response.status).toBe(204);
+    expect(Date.now() - started).toBeLessThan(1000);
+    await vi.waitFor(() => expect(emailsTo(person.email)).toHaveLength(1));
+    release();
   });
 });

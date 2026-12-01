@@ -273,7 +273,7 @@ sequenceDiagram
 - A handler runs on its own: the request doesn't wait for it, and a failure in it (say, the mail server is down) is logged and never fails the request. The price is that a notification can, rarely, be lost if the server stops in that moment; the ticket and its history are never affected.
 - `notifications.events.ts` holds every rule about who is told (docs/vision-and-features.md §9 *Notifications*). Whatever the rules pick, the last step leaves out everyone who may not see the ticket (the same rule as `canView`), so a notification can never tell someone about a ticket they can't open. The sentence is stored with the notification, as it was written.
 - Emails are plain text and go through `lib/mailer.ts`. Without `SMTP_HOST` no emails are sent and everything else works, which is how the automated tests run.
-- **Password links** (ADR-012) are emails too, sent by `modules/auth/password-links.service.ts` straight away (not through the event bus), because the request has to know whether the email went out: an admin's reset changes nothing if it didn't.
+- **Password links** (ADR-012) are emails too, sent by `modules/auth/password-links.service.ts`. An admin's request waits for the email (not through the event bus), because it has to know whether it went out: a reset changes nothing if it didn't. *Forgot your password?* is the other way round: the route answers `204` at once and makes and sends the link afterwards, so the answer time doesn't reveal which emails have accounts (found by the security review). Changing someone's email voids their open links.
 
 ### 5.2 Request lifecycle
 

@@ -96,7 +96,10 @@ test('after a password reset, two-factor login still asks for the code', async (
   request,
 }) => {
   const support = await createSupport(request, uniqueName('Sven'));
+  const before = await emailCountFor(request, support.email);
   await request.post('/api/auth/password-forgotten', { data: { email: support.email } });
+  // The email is sent just after the answer: wait for it before reading the link.
+  await expect.poll(() => emailCountFor(request, support.email)).toBe(before + 1);
 
   const { path } = await passwordLinkFor(request, support.email);
   support.password = 'After!Reset9';

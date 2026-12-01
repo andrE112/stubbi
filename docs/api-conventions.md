@@ -35,7 +35,7 @@ Resources are plural nouns; nesting only shows real ownership (a comment belongs
 | `PUT /api/tickets/1042/assignees` | Set who works on it: `{ "assigneeIds": [7, 9], "groupIds": [3] }` |
 | `POST /api/auth/login`, `POST /api/auth/logout` | Start / end a session |
 | `POST /api/auth/login/code` | The second step of a two-factor login: `{ "code": "123456" }` (or a recovery code) |
-| `POST /api/auth/password-forgotten` | `{ email }` (ADR-012). Always `204` with no body, whether or not the email belongs to an account; an active account gets an email with a link valid 1 hour. Changes nothing about the account. Rate-limited per email and per IP, with counters separate from the login's |
+| `POST /api/auth/password-forgotten` | `{ email }` (ADR-012). Always `204` with no body, whether or not the email belongs to an account, and **at once**: the link is made and emailed afterwards, in the background, so the answer time doesn't tell either; an active account gets an email with a link valid 1 hour. Changes nothing about the account. Rate-limited per email and per IP, with counters separate from the login's |
 | `POST /api/auth/password-token` | `{ token, newPassword }` (ADR-012): chooses a password with an emailed link. `204`; `400 PASSWORD_LINK_INVALID` for an unknown, used, voided or expired link or a deactivated account. Ends every session; doesn't log in; two-factor login is untouched. Failed tries count like failed logins |
 
 Resource overview:
@@ -120,7 +120,7 @@ Notifications are never created through the API: the server writes them when som
 
 ### Password links (ADR-012)
 
-No endpoint ever answers with a password. `POST /api/users` creates the account without a usable password and answers `201 { user, emailSent }`: the person gets an email with a link to choose one (valid 24 hours); if the email couldn't go out, `emailSent` is `false` and the admin can send a new link with a reset. `POST /api/users/:id/password-reset` first sends an email with a link (valid 24 hours), then stops the old password and ends every session, and answers `200` with the user; if the email can't be sent it changes nothing and answers `502 EMAIL_NOT_SENT`; for a deactivated account `409`. A link is a random token after `#` in `/set-password#token=…`; only its SHA-256 hash is stored (`PasswordToken`). It works once; a new link voids earlier ones of the same kind (a forgot-password link never voids an admin's).
+No endpoint ever answers with a password. `POST /api/users` creates the account without a usable password and answers `201 { user, emailSent }`: the person gets an email with a link to choose one (valid 24 hours); if the email couldn't go out, `emailSent` is `false` and the admin can send a new link with a reset. `POST /api/users/:id/password-reset` first sends an email with a link (valid 24 hours), then stops the old password and ends every session, and answers `200` with the user; if the email can't be sent it changes nothing and answers `502 EMAIL_NOT_SENT`; for a deactivated account `409`. A link is a random token after `#` in `/set-password#token=…`; only its SHA-256 hash is stored (`PasswordToken`). It works once; a new link voids earlier ones of the same kind (a forgot-password link never voids an admin's), and changing the account's email (`PATCH /api/users/:id`) voids all its open links.
 
 ### Tickets
 

@@ -33,6 +33,7 @@ import {
   requireNewPassword,
   requirePasswordChanged,
 } from '../../middleware/require-auth.ts';
+import { logger } from '../../lib/logger.ts';
 import { validate } from '../../middleware/validate.ts';
 import * as authService from './auth.service.ts';
 import * as passwordLinks from './password-links.service.ts';
@@ -212,15 +213,23 @@ const forgotIpLimiter = rateLimit({
 
 // Always 204, whether the email belongs to an account or not, so nobody can find out
 // which emails have accounts. Asking changes nothing about the account.
+//
+// The answer goes out at once and the link is made and emailed afterwards, in the
+// background: otherwise a real account would answer noticeably later (a database write
+// and the mail server), and timing the answers would tell which emails have accounts.
 authRouter.post(
   '/auth/password-forgotten',
   forgotIpLimiter,
   forgotEmailLimiter,
   validate(forgotPasswordRequestSchema),
-  async (req, res) => {
+  (req, res) => {
     const { email } = req.body as ForgotPasswordRequest;
-    await passwordLinks.requestForgottenPassword(email);
     res.status(204).end();
+    passwordLinks.requestForgottenPassword(email).catch((err: unknown) => {
+      logger.error('forgot-password request failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
   },
 );
 
