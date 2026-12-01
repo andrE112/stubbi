@@ -6,6 +6,12 @@
 
 // As tall as the other buttons in the row, square, with a border like a secondary button.
 .button {
+  @include mixins.press;
+
+  transition:
+    background-color 0.15s,
+    transform 0.1s ease-out;
+
   display: inline-grid;
   place-items: center;
   width: 2.375rem;

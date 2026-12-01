@@ -33,7 +33,17 @@
 
 // A preset: a link that looks like a button, since it changes what the page shows.
 .preset {
-  padding: var(--space-2) var(--space-3);
+  @include mixins.press;
+
+  // As tall as the date fields and the Show button next to them.
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.375rem;
+  box-sizing: border-box;
+  padding: 0 var(--space-3);
+  transition:
+    background-color 0.15s,
+    transform 0.1s ease-out;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
@@ -69,6 +79,18 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-3);
+
+  // A text field leaves space below itself for the next field; here the buttons are next
+  // to it, so it goes, and the two days are exactly as tall as the buttons.
+  > * {
+    margin-bottom: 0;
+  }
+
+  input {
+    box-sizing: border-box;
+    height: 2.375rem;
+    padding-block: 0;
+  }
 }
 
 .report {

@@ -111,6 +111,7 @@ Charts are own components (§6 *Charts*): no chart library was needed for the da
 - **`minimatch` override (lint tooling only):** the remaining 11 advisories were one denial-of-service issue in `minimatch` 10, which ESLint and typescript-eslint use to match file patterns. Even their newest releases still require version 10, and npm's suggested fix was a downgrade to ESLint 4. The `overrides` section therefore pins `minimatch` 11.0.4.
   - Because that is outside the range those packages declare, it was verified, not assumed: with a deliberately broken probe file in place, ESLint checked **the same 107 files and reported exactly the same problems** before and after the change.
   - **When to remove it:** once ESLint and typescript-eslint depend on `minimatch` 11 themselves. Check with `npm view eslint dependencies.minimatch`.
+  - **Raised to 11.0.10 on 2026-12-01:** a new high-severity advisory (slow compiling of long wildcard patterns, a regression in 11.0.0) covers 11.0.0 to 11.0.7; 11.0.10 is a patch release of the same version. `npm audit` reports 0 vulnerabilities again.
 
 **Dependency update of 2026-12-01:** two new advisories made CI's `npm audit` fail.
 - `react-router` 8.4.0 → 8.5.3 (high: a denial of service during server-side rendering and prototype pollution in its data deserializer; Stubbi renders only in the browser, but the fix is a minor update within version 8). It adds no new packages.
@@ -459,7 +460,7 @@ frontend/src/
 │   ├── global.scss        # imported once in main.tsx: the Inter font, resets, base element styles, loads the tokens
 │   ├── _tokens.scss       # design tokens as CSS custom properties on :root
 │   ├── _breakpoints.scss  # breakpoint values and a media-query mixin
-│   └── _mixins.scss       # reusable snippets: focus ring, visually hidden, text truncation
+│   └── _mixins.scss       # reusable snippets: focus ring, press (the click animation), visually hidden, text truncation
 ├── assets/fonts/          # Inter (regular and italic) and its licence
 └── components/
     └── Button/
