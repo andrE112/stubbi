@@ -234,7 +234,8 @@ describe('TicketsPage', () => {
       'GET /api/tickets': () => ticketPage([printer]),
       'GET /api/categories': categories,
     });
-    const router = renderTicketsPage('/tickets?status=NEW&page=2');
+    // Two pages shown: a new sort starts from the top again.
+    const router = renderTicketsPage('/tickets?status=NEW&pages=2');
     const table = await screen.findByRole('table');
     const heading = (name: string) => within(table).getByRole('columnheader', { name });
 
@@ -450,9 +451,9 @@ describe('TicketsPage', () => {
     const router = renderTicketsPage();
 
     fireEvent.change(await screen.findByLabelText('Search'), { target: { value: 'half typed' } });
-    // Changing the page reloads the list, but must not empty the box.
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await waitFor(() => expect(router.state.location.search).toBe('?page=2'));
+    // Loading more tickets reloads the list, but must not empty the box.
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?pages=2'));
     // Wait until the list was loaded again, because it is that reload which could wipe the box.
     await waitFor(() => expect(callsTo(fetchStub, 'GET', '/api/tickets')).toHaveLength(2));
 
@@ -504,17 +505,21 @@ describe('TicketsPage', () => {
     expect(await screen.findByText('You have not created any tickets yet.')).toBeTruthy();
   });
 
-  it('moves between pages through the URL', async () => {
-    await stubApiAs(adminUser, {
+  it('loads more tickets at the end of the list, through the URL', async () => {
+    const fetchStub = await stubApiAs(adminUser, {
       'GET /api/tickets': () => ticketPage([printer], 45),
       'GET /api/categories': categories,
     });
     const router = renderTicketsPage();
 
-    expect(await screen.findByText('Page 1 of 3')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Showing 1 of 45 tickets')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
 
-    await waitFor(() => expect(router.state.location.search).toBe('?page=2'));
+    // Two pages in the address; the loader asks for both at once.
+    await waitFor(() => expect(router.state.location.search).toBe('?pages=2'));
+    await waitFor(() =>
+      expect(callsTo(fetchStub, 'GET', '/api/tickets').at(-1)![0]).toBe('/api/tickets?pageSize=40'),
+    );
   });
 
   it('marks overdue tickets for staff, and filters for them with "Overdue only"', async () => {

@@ -101,7 +101,10 @@ test('Support closes a duplicate, and afterwards nobody can change the ticket', 
   await expect(page.getByRole('button', { name: 'Reopen' })).toHaveCount(0);
 });
 
-test('the ticket list searches, filters, sorts and pages', async ({ page, request }) => {
+test('the ticket list searches, filters, sorts and grows while scrolling', async ({
+  page,
+  request,
+}) => {
   // A requester of their own sees exactly these tickets: 21 (one more than a page holds),
   // two of them urgent, one about a printer.
   const requester = await createRequester(request, uniqueName('Rhea'));
@@ -119,14 +122,14 @@ test('the ticket list searches, filters, sorts and pages', async ({ page, reques
     .click();
   const rows = page.locator('tbody tr');
 
-  // Paging: 20 on the first page, the 21st on the second.
-  await expect(page.getByText('Page 1 of 2')).toBeVisible();
+  // Infinite scrolling: 20 at first; scrolling to the end of the list loads the 21st by
+  // itself, and the address remembers it.
+  await expect(page.getByText('Showing 20 of 21 tickets')).toBeVisible();
   await expect(rows).toHaveCount(20);
-  await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.getByText('Page 2 of 2')).toBeVisible();
-  await expect(rows).toHaveCount(1);
-  await page.getByRole('button', { name: 'Previous' }).click();
-  await expect(page.getByText('Page 1 of 2')).toBeVisible();
+  await page.getByRole('button', { name: 'Load more' }).scrollIntoViewIfNeeded();
+  await expect(rows).toHaveCount(21);
+  await expect(page.getByText('All 21 tickets shown')).toBeVisible();
+  await expect(page).toHaveURL(/pages=2/);
 
   // Sorting by title: A to Z puts the printer ticket last, Z to A first.
   const titleHeading = page.getByRole('columnheader', { name: /Title/ });
@@ -150,5 +153,6 @@ test('the ticket list searches, filters, sorts and pages', async ({ page, reques
   // A dropdown applies as soon as it is chosen.
   await filters.getByLabel('Priority').selectOption('URGENT');
   await expect(rows).toHaveCount(2);
-  await expect(page.getByText('Page 1 of 1')).toBeVisible();
+  // A list that fits needs no "Load more".
+  await expect(page.getByRole('button', { name: 'Load more' })).toHaveCount(0);
 });

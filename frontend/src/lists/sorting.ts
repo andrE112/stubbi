@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router';
 import type { ShouldRevalidateFunctionArgs } from 'react-router';
 import type { SortDefinition, SortOrder } from '@stubbi/shared';
 import { nextSort } from '../components/Table/Table.tsx';
+import { PAGES_PARAM } from './pages.ts';
 
 // Sortable tables, the frontend half (docs/architecture.md §6 "Sortable tables"). The
 // sort lives in the address (?sort=email&order=desc) like the filters, so a reload, the
@@ -57,7 +58,7 @@ export function sortForApi<F extends string>(
 /**
  * The page's current sort and what a click on a column heading does: sort by that column,
  * or turn the direction around if the list is sorted by it already (Table's nextSort).
- * The other parameters stay; the list starts again on page 1.
+ * The other parameters stay; the list starts again from the top (one page).
  */
 export function useUrlSort<F extends string>(
   definition: SortDefinition<F>,
@@ -70,7 +71,7 @@ export function useUrlSort<F extends string>(
     const field = definition.fields.find((candidate) => candidate === next.key);
     if (!field) return;
     const params = new URLSearchParams(searchParams);
-    params.delete('page');
+    params.delete(PAGES_PARAM);
     writeSort(params, { key: field, order: next.order }, definition);
     setSearchParams(params);
   }

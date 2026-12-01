@@ -134,13 +134,14 @@ describe('UsersPage', () => {
     expect(await screen.findByText('No users match these filters.')).toBeTruthy();
   });
 
-  it('reads the filters and the page from the URL', async () => {
+  it('reads the filters and how many pages to show from the URL', async () => {
     const fetchStub = await stubApiAs(adminUser, { 'GET /api/users': () => usersPage([ada]) });
-    renderUsersPage('/admin/users?q=ada&role=ADMIN&isActive=true&page=2');
+    renderUsersPage('/admin/users?q=ada&role=ADMIN&isActive=true&pages=2');
 
     await screen.findByText('Ada Admin');
+    // Two pages of 20, asked for at once.
     expect(callsTo(fetchStub, 'GET', '/api/users')[0][0]).toBe(
-      '/api/users?q=ada&role=ADMIN&isActive=true&page=2',
+      '/api/users?q=ada&role=ADMIN&isActive=true&pageSize=40',
     );
     expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('ada');
     expect((screen.getByLabelText('Filter by role') as HTMLSelectElement).value).toBe('ADMIN');
@@ -227,14 +228,14 @@ describe('UsersPage', () => {
     );
   });
 
-  it('moves between pages through the URL', async () => {
+  it('loads more users at the end of the list, through the URL', async () => {
     await stubApiAs(adminUser, { 'GET /api/users': () => usersPage([ada], 45) });
     const router = renderUsersPage();
 
-    expect(await screen.findByText('Page 1 of 3')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Showing 1 of 45 users')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
 
-    await waitFor(() => expect(router.state.location.search).toBe('?page=2'));
+    await waitFor(() => expect(router.state.location.search).toBe('?pages=2'));
   });
 
   it('sends everybody but admins to the forbidden page', async () => {

@@ -1,4 +1,4 @@
-import { useFetcher, useLoaderData, useSearchParams } from 'react-router';
+import { useFetcher, useLoaderData } from 'react-router';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import { DEFAULT_PAGE_SIZE } from '@stubbi/shared';
 import {
@@ -10,16 +10,18 @@ import { requireUser } from '../../auth/guards.ts';
 import { Button } from '../../components/Button/Button.tsx';
 import { FormError } from '../../components/FormError/FormError.tsx';
 import { NotificationList } from '../../components/NotificationList/NotificationList.tsx';
-import { Pagination } from '../../components/Pagination/Pagination.tsx';
+import { LoadMore } from '../../components/LoadMore/LoadMore.tsx';
+import { loadPages, readPageCount } from '../../lists/pages.ts';
 import styles from './NotificationsPage.module.scss';
 
-// Every role has notifications, so the guard only checks for a login. The page number
-// lives in the address (/notifications?page=2), like the other lists.
+// Every role has notifications, so the guard only checks for a login. How many pages are
+// shown lives in the address (/notifications?pages=2), like the other lists; they load as
+// one list that grows while scrolling (lists/pages.ts). "Mark all as read" loads them all
+// again, so every one shown turns read.
 export async function notificationsLoader({ request }: LoaderFunctionArgs) {
   await requireUser(request);
-  const page = Number(new URL(request.url).searchParams.get('page'));
-  // Anything that is not a page number ("abc", 0) means the first page.
-  return getNotifications(Number.isInteger(page) && page > 0 ? page : 1, DEFAULT_PAGE_SIZE);
+  const pages = readPageCount(new URL(request.url).searchParams);
+  return loadPages(pages, DEFAULT_PAGE_SIZE, getNotifications);
 }
 
 /** What the action hands back to the button that sent the request. */
@@ -51,18 +53,7 @@ export async function notificationsAction({
 /** Every notification of the logged-in person, newest first (F-14). */
 export function NotificationsPage() {
   const notifications = useLoaderData<typeof notificationsLoader>();
-  const [searchParams, setSearchParams] = useSearchParams();
   const fetcher = useFetcher<typeof notificationsAction>();
-
-  function changePage(page: number) {
-    const next = new URLSearchParams(searchParams);
-    if (page > 1) {
-      next.set('page', String(page));
-    } else {
-      next.delete('page');
-    }
-    setSearchParams(next);
-  }
 
   return (
     <div className={styles.page}>
@@ -98,11 +89,10 @@ export function NotificationsPage() {
           <div className={styles.card}>
             <NotificationList items={notifications.items} />
           </div>
-          <Pagination
-            page={notifications.page}
-            pageSize={notifications.pageSize}
+          <LoadMore
+            shown={notifications.items.length}
             total={notifications.total}
-            onPageChange={changePage}
+            noun="notifications"
           />
         </>
       )}

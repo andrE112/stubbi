@@ -1,4 +1,5 @@
 import {
+  DEFAULT_PAGE_SIZE,
   pageSchema,
   temporaryPasswordResponseSchema,
   userOptionSchema,
@@ -31,6 +32,7 @@ export type UserFilters = {
   sort?: UserSortField;
   order?: 'asc' | 'desc';
   page?: number;
+  pageSize?: number;
 };
 
 /** GET /api/users, e.g. `/users?q=ada&role=ADMIN&page=2`. */
@@ -44,6 +46,10 @@ export function listUsers(filters: UserFilters = {}): Promise<Page<User>> {
   if (filters.order) params.set('order', filters.order);
   // Page 1 is what the API assumes when `page` is missing, so it is left out.
   if (filters.page && filters.page > 1) params.set('page', String(filters.page));
+  // The usual page size is what the API assumes when it is missing, so it is left out too.
+  if (filters.pageSize && filters.pageSize !== DEFAULT_PAGE_SIZE) {
+    params.set('pageSize', String(filters.pageSize));
+  }
 
   const query = params.toString();
   return apiFetch(query ? `/users?${query}` : '/users', userPageSchema);
