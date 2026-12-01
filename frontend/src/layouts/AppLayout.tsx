@@ -173,7 +173,12 @@ function AppShell({
 
   // The login page brings its own frame (the indigo panel with the name, and the theme
   // switch), so it gets the whole window (ADR-011).
-  if (!user && PUBLIC_FRAME_PATHS.includes(location.pathname)) {
+  // The page an emailed link opens gets it even for someone who is still logged in here:
+  // choosing the password logs them out everywhere anyway.
+  if (
+    (!user && PUBLIC_FRAME_PATHS.includes(location.pathname)) ||
+    location.pathname === '/set-password'
+  ) {
     return (
       <div className={styles.public}>
         {skipLink}
