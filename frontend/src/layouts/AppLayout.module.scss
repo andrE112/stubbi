@@ -151,8 +151,9 @@ $sidebar-width: 15.5rem;
   gap: var(--space-2);
 }
 
-// The most used action, as a full-width button at the top in a soft indigo tint (indigo
-// text on it: 7.0:1 light, 6.4:1 dark).
+// The most used action, as a full-width button at the top: an indigo-to-violet gradient
+// with a soft glow under it, lifted a little on hover (the author's choice, 2026-12-01;
+// white text on it at least 5.0:1, see --fill-new-ticket in _tokens.scss).
 //
 // The words sit in the middle of the button and the plus just left of them. A grid of
 // three columns does that: the plus in the first (pushed to its right edge), the words
@@ -165,27 +166,41 @@ $sidebar-width: 15.5rem;
   column-gap: var(--space-2);
   height: 2.5rem;
   margin-bottom: var(--space-3);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 22%, var(--color-primary-soft));
   border-radius: var(--radius-md);
   font-weight: var(--font-weight-semibold);
   text-decoration: none;
-  color: var(--color-primary-hover);
-  background: var(--fill-primary-soft);
+  color: var(--color-on-fill-primary);
+  background: var(--fill-new-ticket);
+  box-shadow: var(--shadow-new-ticket);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 
   > svg {
     justify-self: end;
   }
 
   &:hover {
-    border-color: var(--color-primary);
+    background: var(--fill-new-ticket-hover);
+    box-shadow: var(--shadow-new-ticket-hover);
+    transform: translateY(-1px);
   }
 
-  // On its own page it is filled, so the sidebar still shows where you are.
+  // On its own page a ring in the sidebar's colour, then one in indigo, goes round it, so
+  // the sidebar still shows where you are.
   &[aria-current='page'] {
-    border-color: transparent;
-    color: var(--color-on-fill-primary);
-    background: var(--fill-primary);
-    box-shadow: var(--shadow-primary);
+    box-shadow:
+      0 0 0 2px var(--color-surface),
+      0 0 0 4px var(--color-primary),
+      var(--shadow-new-ticket);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover {
+      transform: none;
+    }
   }
 }
 

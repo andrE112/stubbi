@@ -40,13 +40,18 @@
   // Fills in the primary colour, as `background` values (ADR-011). In the light theme they
   // are the plain colours; the dark theme makes them gradients (see dark-colors below):
   // - main buttons (Button primary, New ticket on its own page) and their text,
-  // - the soft fill of New ticket in the sidebar,
+  // - New ticket in the sidebar: an indigo-to-violet gradient with a glow in both themes
+  //   (the author's choice, 2026-12-01). White text on it: 6.3:1 at the indigo end, 5.7:1
+  //   at the violet end; on hover 7.9:1 and 7.1:1.
   // - the login page's panel, its text, and the colour the logo's details are cut out in.
   --fill-primary: var(--color-primary);
   --fill-primary-hover: var(--color-primary-hover);
   --color-on-fill-primary: var(--color-on-primary);
   --shadow-primary: var(--shadow-sm);
-  --fill-primary-soft: var(--color-primary-soft);
+  --fill-new-ticket: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  --fill-new-ticket-hover: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
+  --shadow-new-ticket: 0 6px 18px -6px rgb(99 102 241 / 70%);
+  --shadow-new-ticket-hover: 0 10px 24px -6px rgb(124 58 237 / 75%);
   --fill-brand: var(--color-primary);
   --color-on-brand: var(--color-on-primary);
   --color-brand-detail: var(--color-primary);
@@ -171,8 +176,9 @@
   --fill-primary-hover: linear-gradient(135deg, #4f4fe6 0%, #6d28d9 100%);
   --color-on-fill-primary: #ffffff;
   --shadow-primary: 0 4px 16px -4px rgb(99 102 241 / 60%);
-  // New ticket's soft fill: a faint indigo-to-violet; its text #a5a6fb on it 5.8:1 or more.
-  --fill-primary-soft: linear-gradient(135deg, #2a2b63 0%, #33245e 100%);
+  // New ticket: the same gradient as the main buttons.
+  --fill-new-ticket: var(--fill-primary);
+  --fill-new-ticket-hover: var(--fill-primary-hover);
   // A glow from the top left corner: bright indigo fading to a deep indigo.
   --fill-brand: radial-gradient(
     130% 115% at 0% 0%,

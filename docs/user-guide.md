@@ -69,7 +69,7 @@ stateDiagram-v2
     Waiting --> Closed: Support clicks "Close as…"
 ```
 
-- **The ticket page** has two columns on a wide screen: the description, files, activity and the comment box on the left, the details (and, for Support and Admin, the assignees and deadlines) on the right; on a narrow screen the details come first. The activity is a timeline: changes are short grey lines, comments are cards with the writer's initials.
+- **The ticket page** has two columns on a wide screen: the description, files, activity and the comment box on the left, the details (and, for Support and Admin, the deadlines) on the right; on a narrow screen the details come first. Support and Admin see the assignees in a bar right under the title, with *Assign to me* and *+ Add*. The activity is a timeline: changes are short grey lines, comments are cards with the writer's initials.
 - The buttons on a ticket page are always the ones you may use right now. *Close as…* and *Delete* wait behind the **…** button at the end of the row. *Ask requester*, *Resolve* and *Reopen* need a comment that says what is needed, what solved it or why it is not solved.
 - **Closed is final.** A closed ticket can only be read. If the problem comes back, open a new ticket.
 - Comments and files can't be edited or deleted after sending, like an email thread.
@@ -103,7 +103,7 @@ Support solves tickets. You see **all** tickets, including internal notes.
 
 **The ticket list** (*Tickets*) has tabs: *All*, *Assigned to me*, *Unassigned* and *My teams' queue*, plus a search over titles, descriptions and comments, and filters for status, priority, category, created date and *Overdue only*. A filter applies as soon as you choose it; the search starts when you stop typing for a moment (or press Enter); *Clear* removes them all. Each row opens its ticket with a click anywhere on it. Times read *2 hours ago* or *yesterday*; point at one for the exact date and time.
 
-**Take a ticket.** In *My teams' queue* (new tickets of a category whose team you are in), **Take it** assigns the ticket to you; the team stays on it. On a ticket page, *Assign to me* or the assign field adds people or whole groups. *Start work* on a ticket without a person assigns you too.
+**Take a ticket.** In *My teams' queue* (new tickets of a category whose team you are in), **Take it** assigns the ticket to you; the team stays on it. On a ticket page, the assignees bar under the title has *Assign to me*, and *+ Add* for somebody else or a whole group (one list with both); the × on a name removes it. *Start work* on a ticket without a person assigns you too.
 
 **Work on a ticket.** The buttons above the conversation:
 
