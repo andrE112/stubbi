@@ -1,7 +1,8 @@
 # ADR-013: SLA targets per category
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Proposed on:** 2026-12-01
+- **Decided on:** 2026-12-01 (accepted by the author)
 
 ## Context
 
