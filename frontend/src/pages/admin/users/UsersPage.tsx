@@ -238,7 +238,7 @@ export function UsersPage() {
         emptyMessage={hasFilters ? 'No users match these filters.' : 'There are no users yet.'}
       >
         {users.items.map((user) => (
-          <tr key={user.id}>
+          <tr key={user.id} className={styles.row}>
             <td>
               <UserName user={user} />
             </td>

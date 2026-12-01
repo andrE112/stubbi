@@ -7,6 +7,22 @@
   outline-offset: 2px;
 }
 
+/// The click animation (2026-12-01): while a button is held down it shrinks a little, and
+/// it springs back when let go, so a click can be felt. The element's own `transition` has
+/// to include `transform` for the spring back. Not for people whose computer asks for
+/// less motion.
+@mixin press {
+  &:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
 /// A square button that holds one icon, as in the header (theme switch, bell, menu).
 /// Quiet until hovered: no border, a grey square on hover.
 @mixin icon-button {
@@ -21,6 +37,11 @@
   color: var(--color-text-subtle);
   background: transparent;
   cursor: pointer;
+  transition:
+    background-color 0.15s,
+    transform 0.1s ease-out;
+
+  @include press;
 
   &:hover {
     color: var(--color-text);

@@ -459,7 +459,7 @@ frontend/src/
 │   ├── global.scss        # imported once in main.tsx: the Inter font, resets, base element styles, loads the tokens
 │   ├── _tokens.scss       # design tokens as CSS custom properties on :root
 │   ├── _breakpoints.scss  # breakpoint values and a media-query mixin
-│   └── _mixins.scss       # reusable snippets: focus ring, visually hidden, text truncation
+│   └── _mixins.scss       # reusable snippets: focus ring, press (the click animation), visually hidden, text truncation
 ├── assets/fonts/          # Inter (regular and italic) and its licence
 └── components/
     └── Button/

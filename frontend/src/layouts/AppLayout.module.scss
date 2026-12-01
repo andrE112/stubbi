@@ -187,6 +187,11 @@ $sidebar-width: 15.5rem;
     transform: translateY(-1px);
   }
 
+  // Pressed: back down and a little smaller (the click animation).
+  &:active {
+    transform: scale(0.97);
+  }
+
   // On its own page a ring in the sidebar's colour, then one in indigo, goes round it, so
   // the sidebar still shows where you are.
   &[aria-current='page'] {
