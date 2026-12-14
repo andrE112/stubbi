@@ -2,6 +2,8 @@
 
 A step-by-step plan from an empty repository to a finished, documented system ready for the thesis defence. Steps are done in order, and each step ends with one or more merged pull requests. Every feature step follows the [feature workflow](development-workflow.md#4-feature-workflow).
 
+**Who did what.** The author describes each feature, answers the open questions before it is built, accepts or rejects every ADR, tries the result in the running app and decides when a pull request is merged. Code and docs are written with an AI coding assistant (Claude Code) under the rules in [`CLAUDE.md`](../CLAUDE.md). In the steps below, *Agents & skills* says how the assistant was used and *Author* names decisions the author made.
+
 **Status legend:** ⬜ Not started · 🟨 In progress · ✅ Done
 
 ## Overview
@@ -61,6 +63,7 @@ flowchart TB
 - [x] `main` branch published on GitHub; GitHub CLI installed
 - [x] Plan merged into `main` through a pull request
 
+**Agents & skills:** none. This is a small, tightly coupled writing task, done inline.
 **Done when:** the plan is on `main`. Answering the open questions is the first task of Step 1.
 
 ---
@@ -82,6 +85,10 @@ flowchart TB
 - [x] Verify library versions and compatibility
 
 **Deliverables:** ADRs 001–008, updated vision, architecture, API conventions and roadmap.
+**Agents & skills:** a background research agent checked version and compatibility facts while the docs were written inline.
+
+**Author:** answered the seven questions about scope (2026-09-15: admins create the accounts, three roles, one organisation, English only, a simple SLA, no tickets by email, the demo on a laptop), read ADRs 001–008 and accepted them on 2026-09-18.
+
 **Done when:** the author has accepted or rejected every ADR (rejected ones replaced by an accepted alternative), and this step's PR is merged.
 
 ---
@@ -105,6 +112,7 @@ flowchart TB
 - [x] `.env.example` files and a *Getting started* section in `README.md`
 - [x] PR template in `.github/pull_request_template.md`
 
+**Agents & skills:** the first good fit for parallel subagents. After the root workspace and `shared/` are committed, one agent scaffolds `backend/` and another `frontend/` in separate worktrees; the main session does Docker and CI and then integrates. Finish with `/run` to confirm everything boots and `/code-review`.
 **Done when:** with `docker compose up` plus the dev servers, the browser shows "API healthy" read through the database; `compose.prod.yaml` also starts the app; CI is green on the PR.
 **How it went:** the backend and frontend were built in parallel in separate worktrees, after the root workspace, pinned dependencies and `shared/` were committed. Docker, CI and E2E came next, then both parts were integrated, the app was verified in a browser and in the Docker demo, and `/code-review` was run (4 findings, all fixed).
 
@@ -144,6 +152,10 @@ flowchart TB
 - [x] Component: login form validation and the protected-route redirect
 - [x] End-to-end: log in, forced password change, log out, and a blocked page for the wrong role
 
+**Agents & skills:** backend and frontend in parallel worktrees once the auth schemas are in `shared/`. **`/security-review` is mandatory**, plus `/code-review`.
+
+**Author:** reopened ADR-006 after it had been accepted and replaced the planned server-side sessions with JWT access tokens and rotating refresh tokens; accepted the new version on 2026-10-12.
+
 **Done when:** every seeded role can log in and sees only permitted pages and data, a new user must change their password first, tokens refresh without the user noticing, and the security review has no open high-severity findings.
 **How it went:** the security core (password hashing, tokens, rotation) was written first, then the endpoints and the UI were built in parallel. 67 unit, component and integration tests plus 6 end-to-end tests. `/security-review` found two real problems, both fixed with regression tests: the reuse-detection window slid forward on every replay (a stolen refresh token could be replayed forever), and the post-login redirect accepted `//another-site`. Two bugs were also found by running the app: the origin check compared against the backend's own host instead of the browser's address, and a flaky token test.
 
@@ -166,6 +178,10 @@ flowchart TB
 
 **Guards against locking everyone out:** an admin cannot change their own role or deactivate their own account, and the last active admin cannot be demoted or deactivated. Changing a role or deactivating an account also ends that user's sessions at once.
 
+**Agents & skills:** backend and frontend in parallel; `/code-review` and `/security-review`.
+
+**Author:** set the rule behind this step: only admins create accounts, there is no sign-up page.
+
 **Done when:** an admin can create Support and Requester accounts and configure categories through the UI.
 **How it went:** the data model, shared contract, temporary-password generation and audit helper were written first, then the API and the admin screens were built in parallel. 182 unit, component and integration tests plus 9 end-to-end tests. Two bugs were found and fixed: searching for `%` matched every user, because the database reads it as a wildcard, and category names could repeat with different capitals. The end-to-end suite now also deletes the accounts and categories it creates.
 
@@ -186,6 +202,10 @@ flowchart TB
 - [x] `TicketEvent` written in the same transaction as every change, shown as history (F-11)
 - [x] Table-driven tests for the state machine and `tickets.policy.ts`; E2E test New → Closed
 
+**Agents & skills:** start with a `Plan` agent (largest feature), then parallel backend and frontend subagents against the shared schemas; `/code-review` and `/run` at the end.
+
+**Author:** decided that Support may also see and filter by deactivated categories, which changed a Step 4 rule, and later asked for several assignees per ticket.
+
 **Done when:** a ticket goes New → In Progress → Resolved → Closed through the UI with the correct permissions for each role, covered by an E2E test.
 
 **How it went:** the data model, shared contract, lifecycle table and permission rules were written first; then the API and the ticket screens were built in parallel against the shared schemas. 326 unit, component and integration tests plus 10 end-to-end tests, including the full New → Closed lifecycle across two requesters and Support. Running the app found two problems, both fixed: an error on a page (e.g. a ticket you may not see) replaced the whole app, menu and Log out included, and the assignee picker offered "Unassigned" where the API refuses it. `/code-review` found 8 issues, 7 fixed with regression tests (among them IDs above the 32-bit database limit causing a 500, and a deactivated assignee silently replaced in the picker); the eighth, letting Support filter by a deactivated category, changed a Step 4 rule, so the author decided it: Support may now see deactivated categories (follow-up PR). `/security-review` found no vulnerabilities.
@@ -204,6 +224,10 @@ flowchart TB
 - [x] Activity timeline merging comments and ticket events
 - [x] Auto-close a resolved ticket after 7 days (timer job). Confirming and reopening by the requester moved to Step 5
 - [x] The `Comment` table already exists from Step 5; this step adds the open comment thread on top of it
+
+**Agents & skills:** `/security-review` (file uploads) and `/code-review`.
+
+**Author:** decided the rules before the build (10 MB and 5 files per upload, comments and files are permanent, *Closed* is final), and afterwards asked for the Markdown editor, mentions, groups and profile statistics (see *Added after Step 6*).
 
 **Done when:** the MVP is complete and a full support conversation with files works end to end.
 
@@ -227,6 +251,10 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [x] Notify the people behind a group mention (its current members), `@all` (every participant) and `@Support` / `@Admin` (every participant with that role); read the targets with `parseMentionAddress` from `shared/src/mentions.ts`, never from the name in the text. Notify the members of a group when a ticket is assigned to it
 - [x] Notify people @-mentioned in a comment. Mentions are stored as `[@Name](mention:ID)`: notify by the ID, only if that person is a participant who may read the comment (no requester for an internal note), and don't trust the name in the text
 
+**Agents & skills:** `/code-review`; `/run` to watch live updates across two browser sessions.
+
+**Author:** decided who hears about a new ticket, the bell with its own page and the email switch, and chose the `fetch` stream after asking which option was safer (ADR-009).
+
 **Done when:** a Support reply appears live for the requester, and the matching email is visible in Mailpit.
 
 **How it went:** the author decided the open points first: every Support user hears about a new ticket in the app only (the requester gets a confirmation email), a bell with a panel plus a *Notifications* page, one email switch that starts switched on, and, after asking which was safer, the `fetch` stream instead of `EventSource` with a stream ticket ([ADR-009](adr/009-live-updates.md)). Built in one piece, not in parallel, since the event bus, the rules about who is told and the stream depend on each other. 695 unit, component and integration tests and 22 end-to-end tests; the new ones read the emails back from Mailpit and watch a reply arrive in a second browser window. `/code-review` found 10 issues, 8 fixed: the most serious was that writing to a stream the server had just ended would have stopped the whole backend; also that streams in background tabs would have used up the browser's six connections, and that every ticket change reloaded every Support user's page. Two are left as they are: a live update that takes away the right to comment also takes away the comment form (noted in the feature's decisions), and a background reload that fails shows the error page, as a failed reload by hand would. `/security-review` found one gap, fixed: someone demoted to requester while still assigned would have kept getting notifications about a ticket they can no longer open. Along the way a picture test that failed now and then was made to wait for its picture.
@@ -242,6 +270,10 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [x] Admin dashboard: tickets by status, priority and category; workload per Support user (F-16). Created vs. resolved over time and the average first-response and resolution time are on the admin's *Reports* page
 - [x] Date range filters and CSV export (F-17)
 - [x] Own chart components (a bar list in HTML and CSS, a line chart in SVG); database indexes and aggregate queries for reports
+
+**Agents & skills:** the `dataviz` skill for chart design; `/code-review`.
+
+**Author:** decided that the home page becomes the dashboard, that admins get a separate *Reports* page, how the date range is chosen and what the CSV export contains.
 
 **Done when:** each role lands on a dashboard with correct, tested figures.
 
@@ -323,6 +355,8 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [x] Performance: indexes for list filters, check query counts, 10,000-ticket test data meets the 500 ms target. Every list and detail stays under 500 ms with 10,000 tickets (list and detail 4–12 ms, the slowest search 101 ms); the search, statistics, reports and Assignees sort were made 2–5 times faster, and two indexes were added (architecture.md *Performance*, 2026-11-22)
 - [x] Realistic demo data seed for the defence: `npm run db:seed:demo -w @stubbi/backend` loads a made-up company (25 people, 3 teams, 120 tickets from the last 90 days in every status, 15 articles) with dates counted back from today, and refuses to replace existing data without `--reset` (2026-11-22)
 - [x] `/simplify` pass on the most complex modules (2026-11-22): the six largest (`tickets.service.ts`, `notifications.events.ts`, `groups.service.ts`, `two-factor.service.ts`, the ticket list page and the Markdown editor) were reviewed for reuse, simplification, efficiency and rules in the wrong place. Repeated steps became small helpers, notifications use the tickets policy's visibility rules, the rule that a requester's reply ends *Waiting on requester* moved into `ticket-status.ts`, the filter form resets itself with a `key`, and mentioned groups are read in one query. No behaviour changed
+
+**Agents & skills:** security, accessibility and performance reviews run as parallel subagents, because they are independent.
 
 ---
 
