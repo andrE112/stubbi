@@ -53,7 +53,7 @@ See [ADR-001](adr/001-technology-stack.md).
 
 ### Dependency table
 
-Every package in the project must appear here with its reason ([ADR-002](adr/002-minimal-dependencies.md)). *Step* is the roadmap step that introduces it.
+Every package in the project must appear here with its reason ([ADR-002](adr/002-minimal-dependencies.md)). *Step* is the project step that introduced it; the docs and code comments use the same numbers: 0 planning, 1 stack and architecture, 2 boilerplate, 3 authentication, 4 users and categories, 5 tickets, 6 comments and attachments, 7 notifications, 8 dashboards and reports, 9 SLA and extras, 10 quality, 11 demo, 12 visual redesign.
 
 **Runtime dependencies**
 
