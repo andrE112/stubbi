@@ -2,8 +2,6 @@
 
 **Stubbi** is a web-based ticket management system for organizing, tracking and resolving user support requests. It supports creating, assigning, tracking and resolving tickets, and different user roles have appropriate access and functionality.
 
-It is being built as a diploma thesis project.
-
 ## Documentation
 
 | Document | Contents |
