@@ -1,4 +1,4 @@
-# Offline check for the laptop demo (docs/roadmap.md Step 11): starts the demo with the
+# Offline check for the laptop demo (Step 11): starts the demo with the
 # database, the backend and Mailpit on a Docker network that has no way to the internet.
 # Only nginx (frontend) is also on the normal network, so http://localhost:8080 still opens.
 # If the demo works like this, it works on a laptop with Wi-Fi switched off.

@@ -12,7 +12,6 @@
 | [Architecture](docs/architecture.md) | Architectural style, tech stack and dependencies, diagrams, domain model, authentication, deployment |
 | [Architecture decisions](docs/adr/README.md) | Why each major technical decision was made |
 | [API conventions](docs/api-conventions.md) | Endpoint, pagination, error and security rules |
-| [Roadmap](docs/roadmap.md) | Step-by-step implementation plan with status |
 | [Development workflow](docs/development-workflow.md) | Branching, commits, PRs, Definition of Done, use of AI agents and skills |
 
 ## Tech stack

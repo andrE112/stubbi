@@ -78,13 +78,13 @@ PR description template:
 
 ```markdown
 ## Summary
-What this PR does and why (link the roadmap step / feature ID).
+What this PR does and why (link the feature ID).
 
 ## Changes
 - …
 
 ## Docs updated
-- [ ] vision-and-features.md / architecture.md / roadmap.md / ADR / n/a
+- [ ] vision-and-features.md / architecture.md / ADR / n/a
 
 ## How to test
 1. …
@@ -107,7 +107,7 @@ flowchart TD
     G1 --> H["Integrate and verify in the running app"]
     G2 --> H
     H --> I["Run code review, plus security review if sensitive"]
-    I --> J["Update architecture docs and roadmap status"]
+    I --> J["Update the docs"]
     J --> K["Commit, push, open PR to main"]
     K --> L["Author reviews and merges"]
 ```
@@ -139,7 +139,6 @@ A change is done when:
 | Significant technical decision, or a change to one | New ADR in `docs/adr/` with status `Proposed` + index in `docs/adr/README.md`; the author decides |
 | Database schema change | ER diagram in `docs/architecture.md` §7 |
 | New or changed endpoint conventions | `docs/api-conventions.md` |
-| Progress on a roadmap step | Status and checkboxes in `docs/roadmap.md` |
 | Workflow or tooling change | This file and `CLAUDE.md` |
 
 ## 7. Working with Claude: agents and skills

@@ -6,7 +6,6 @@ Stubbi is a web-based ticket management system built as a **diploma thesis proje
 - Architecture and dependency table: [docs/architecture.md](docs/architecture.md)
 - Decisions and their reasons: [docs/adr/](docs/adr/README.md)
 - API rules: [docs/api-conventions.md](docs/api-conventions.md)
-- Step-by-step plan and current status: [docs/roadmap.md](docs/roadmap.md)
 - Branching, PRs, Definition of Done, agent/skill usage: [docs/development-workflow.md](docs/development-workflow.md)
 
 ## Mandatory working rules
@@ -17,7 +16,7 @@ These apply in every session, without being reminded.
 2. **Never commit to `main`.** Every change goes on a new branch (`feature/…`, `fix/…`, `docs/…`, `chore/…`, `refactor/…`, `test/…`), is committed there, pushed, and merged into `main` through a pull request. The author reviews and merges. **Merged branches are deleted:** GitHub deletes the remote branch automatically (repository setting *Automatically delete head branches*), and Claude deletes the local copy (`git switch main`, `git pull`, `git branch -d <branch>`, `git fetch --prune`) as soon as it notices the merge. Unmerged branches are never deleted without the author's go-ahead.
 3. **Use subagents where they pay off, not by default.** Good fits: backend and frontend of a feature built in parallel worktrees once the API contract exists in `shared/`; a `Plan` agent for large features; an `Explore` agent for wide searches; a research agent for checking library facts in parallel. Do small or tightly coupled work inline.
 4. **Use Claude Skills when relevant:** `/code-review` before every PR, `/security-review` for anything touching auth, permissions, file uploads or user input handling, `/run` to verify the app actually works, `dataviz` for dashboard charts, `docx`/`pptx` for thesis documents and defence slides.
-5. **Follow the roadmap.** Work through `docs/roadmap.md` in order unless the author says otherwise, and update step status there as work lands.
+5. **The planned steps (0–12) are finished** (listed in `docs/architecture.md` §3). New work comes from the author, one feature at a time.
 6. **ADRs start as `Proposed`; only the author accepts or rejects them.** Never set an ADR to `Accepted` (or `Rejected`) unless the author explicitly says so for that ADR. Merging a PR does not accept its ADRs. Don't start implementation that depends on an ADR until it's accepted. Process: [docs/adr/README.md](docs/adr/README.md#review-process).
 
 ## Code and dependency rules

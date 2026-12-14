@@ -156,7 +156,7 @@ Each priority has two targets that an admin can edit. This **default table** app
 
 Priority uses MoSCoW: **Must** / **Should** / **Could**.
 
-| ID | Feature | Short description | Priority | Roadmap step | Status |
+| ID | Feature | Short description | Priority | Step | Status |
 |---|---|---|---|---|---|
 | F-01 | Authentication | Login, logout, sessions | Must | 3 | Done |
 | F-02 | Role-based access control | Role and ownership checks enforced in the API | Must | 3 | Done |

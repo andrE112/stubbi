@@ -1,4 +1,4 @@
-// Demo data for the laptop demo and the thesis defence (docs/roadmap.md Step 10): a small,
+// Demo data for the laptop demo and the thesis defence (Step 10): a small,
 // realistic company, "Brightwater Logistics", with ~25 people, three teams, ~120 tickets
 // from the last 90 days and a knowledge base. Run with:
 //
