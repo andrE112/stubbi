@@ -4,7 +4,7 @@ An **Architecture Decision Record (ADR)** is a short document that captures one 
 
 ## Review process
 
-**Only the author accepts or rejects an ADR.** Claude writes ADRs, but never marks one as accepted on its own.
+**Only the author accepts or rejects an ADR.** An ADR is written as *Proposed* and stays that way until the author decides.
 
 ```mermaid
 stateDiagram-v2

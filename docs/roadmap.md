@@ -80,10 +80,10 @@ flowchart TB
 - [x] Refine the domain model and update the ER diagram
 - [x] Write `docs/api-conventions.md`
 - [x] Define non-functional requirements
-- [x] Verify library versions and compatibility (research agent)
+- [x] Verify library versions and compatibility
 
 **Deliverables:** ADRs 001–008, updated vision, architecture, API conventions and roadmap.
-**Agents & skills:** a background research agent checked version and compatibility facts while the docs were written inline.
+**Agents & skills:** version and compatibility facts were checked while the docs were written.
 **Done when:** the author has accepted or rejected every ADR (rejected ones replaced by an accepted alternative), and this step's PR is merged.
 
 ---
@@ -107,9 +107,9 @@ flowchart TB
 - [x] `.env.example` files and a *Getting started* section in `README.md`
 - [x] PR template in `.github/pull_request_template.md`
 
-**Agents & skills:** the first good fit for parallel subagents. After the root workspace and `shared/` are committed, one agent scaffolds `backend/` and another `frontend/` in separate worktrees; the main session does Docker and CI and then integrates. Finish with `/run` to confirm everything boots and `/code-review`.
+**Agents & skills:** after the root workspace and `shared/` are committed, `backend/` and `frontend/` are scaffolded in parallel in separate worktrees; Docker and CI follow, then everything is integrated. Finish with `/run` to confirm everything boots and `/code-review`.
 **Done when:** with `docker compose up` plus the dev servers, the browser shows "API healthy" read through the database; `compose.prod.yaml` also starts the app; CI is green on the PR.
-**How it went:** the backend and frontend were built by two parallel subagents in separate worktrees, after the root workspace, pinned dependencies and `shared/` were committed. The main session did Docker, CI and E2E, then integrated both, verified the app in a browser and the Docker demo, and ran `/code-review` (4 findings, all fixed).
+**How it went:** the backend and frontend were built in parallel in separate worktrees, after the root workspace, pinned dependencies and `shared/` were committed. Docker, CI and E2E came next, then both parts were integrated, the app was verified in a browser and in the Docker demo, and `/code-review` was run (4 findings, all fixed).
 
 ---
 
@@ -149,7 +149,7 @@ flowchart TB
 
 **Agents & skills:** backend and frontend in parallel worktrees once the auth schemas are in `shared/`. **`/security-review` is mandatory**, plus `/code-review`.
 **Done when:** every seeded role can log in and sees only permitted pages and data, a new user must change their password first, tokens refresh without the user noticing, and the security review has no open high-severity findings.
-**How it went:** the security core (password hashing, tokens, rotation) was written in the main session, then two subagents built the endpoints and the UI in parallel. 67 unit, component and integration tests plus 6 end-to-end tests. `/security-review` found two real problems, both fixed with regression tests: the reuse-detection window slid forward on every replay (a stolen refresh token could be replayed forever), and the post-login redirect accepted `//another-site`. Two bugs were also found by running the app: the origin check compared against the backend's own host instead of the browser's address, and a flaky token test.
+**How it went:** the security core (password hashing, tokens, rotation) was written first, then the endpoints and the UI were built in parallel. 67 unit, component and integration tests plus 6 end-to-end tests. `/security-review` found two real problems, both fixed with regression tests: the reuse-detection window slid forward on every replay (a stolen refresh token could be replayed forever), and the post-login redirect accepted `//another-site`. Two bugs were also found by running the app: the origin check compared against the backend's own host instead of the browser's address, and a flaky token test.
 
 **Known gap for Step 4:** `requireRole` and the forced-password-change gate are implemented and unit-tested, but no route uses them yet, because the only endpoints so far are health and auth. They must be mounted on the first protected module (users, categories, tickets).
 
@@ -172,7 +172,7 @@ flowchart TB
 
 **Agents & skills:** backend and frontend in parallel; `/code-review` and `/security-review`.
 **Done when:** an admin can create Support and Requester accounts and configure categories through the UI.
-**How it went:** the data model, shared contract, temporary-password generation and audit helper were written in the main session, then two subagents built the API and the admin screens in parallel. 182 unit, component and integration tests plus 9 end-to-end tests. Two bugs were found and fixed: searching for `%` matched every user, because the database reads it as a wildcard, and category names could repeat with different capitals. The end-to-end suite now also deletes the accounts and categories it creates.
+**How it went:** the data model, shared contract, temporary-password generation and audit helper were written first, then the API and the admin screens were built in parallel. 182 unit, component and integration tests plus 9 end-to-end tests. Two bugs were found and fixed: searching for `%` matched every user, because the database reads it as a wildcard, and category names could repeat with different capitals. The end-to-end suite now also deletes the accounts and categories it creates.
 
 **Not built yet (planned for later):** there is no screen that shows the audit log; entries are only written. Reports in Step 8 can surface them.
 
@@ -191,10 +191,10 @@ flowchart TB
 - [x] `TicketEvent` written in the same transaction as every change, shown as history (F-11)
 - [x] Table-driven tests for the state machine and `tickets.policy.ts`; E2E test New → Closed
 
-**Agents & skills:** start with a `Plan` agent (largest feature), then parallel backend and frontend subagents against the shared schemas; `/code-review` and `/run` at the end.
+**Agents & skills:** start with a plan (largest feature), then backend and frontend in parallel against the shared schemas; `/code-review` and `/run` at the end.
 **Done when:** a ticket goes New → In Progress → Resolved → Closed through the UI with the correct permissions for each role, covered by an E2E test.
 
-**How it went:** the data model, shared contract, lifecycle table and permission rules were written in the main session; then two subagents built the API and the ticket screens in parallel against the shared schemas. 326 unit, component and integration tests plus 10 end-to-end tests, including the full New → Closed lifecycle across two requesters and Support. Running the app found two problems, both fixed: an error on a page (e.g. a ticket you may not see) replaced the whole app, menu and Log out included, and the assignee picker offered "Unassigned" where the API refuses it. `/code-review` found 8 issues, 7 fixed with regression tests (among them IDs above the 32-bit database limit causing a 500, and a deactivated assignee silently replaced in the picker); the eighth, letting Support filter by a deactivated category, changed a Step 4 rule, so the author decided it: Support may now see deactivated categories (follow-up PR). `/security-review` found no vulnerabilities.
+**How it went:** the data model, shared contract, lifecycle table and permission rules were written first; then the API and the ticket screens were built in parallel against the shared schemas. 326 unit, component and integration tests plus 10 end-to-end tests, including the full New → Closed lifecycle across two requesters and Support. Running the app found two problems, both fixed: an error on a page (e.g. a ticket you may not see) replaced the whole app, menu and Log out included, and the assignee picker offered "Unassigned" where the API refuses it. `/code-review` found 8 issues, 7 fixed with regression tests (among them IDs above the 32-bit database limit causing a 500, and a deactivated assignee silently replaced in the picker); the eighth, letting Support filter by a deactivated category, changed a Step 4 rule, so the author decided it: Support may now see deactivated categories (follow-up PR). `/security-review` found no vulnerabilities.
 
 **Note for Step 6:** the ticket detail shows the comment linked to each history entry without checking `isInternal`. Today every such comment is public; once internal notes exist, they must be filtered out for requesters.
 
@@ -214,7 +214,7 @@ flowchart TB
 **Agents & skills:** `/security-review` (file uploads) and `/code-review`.
 **Done when:** the MVP is complete and a full support conversation with files works end to end.
 
-**How it went:** the author decided the open rules first (10 MB and 5 files per upload, permanent comments and files, no plain comments on Resolved or Closed tickets). The data model, shared contract and permission rules were written in the main session; then two subagents built the endpoints and the screens in parallel. 396 unit, component and integration tests plus 11 end-to-end tests; the new one runs a whole support conversation with files and an internal note. The end-to-end test found a real bug: Express's `sendFile` refuses any path with a folder starting with a dot, so downloads failed when the project lived in such a folder; the backend tests now store their files below a dot folder. `/code-review` found 4 issues, 3 fixed (a Support user who is a ticket's requester didn't hand a waiting ticket back by replying; deleting a ticket during an upload could leave a file behind; docs), and one left as is (uploads are read into memory, at most 50 MB, before the permission check). `/security-review` found no vulnerabilities. Along the way, backend test files now run one at a time, because they share one database and one test briefly switches off every other admin.
+**How it went:** the author decided the open rules first (10 MB and 5 files per upload, permanent comments and files, no plain comments on Resolved or Closed tickets). The data model, shared contract and permission rules were written first; then the endpoints and the screens were built in parallel. 396 unit, component and integration tests plus 11 end-to-end tests; the new one runs a whole support conversation with files and an internal note. The end-to-end test found a real bug: Express's `sendFile` refuses any path with a folder starting with a dot, so downloads failed when the project lived in such a folder; the backend tests now store their files below a dot folder. `/code-review` found 4 issues, 3 fixed (a Support user who is a ticket's requester didn't hand a waiting ticket back by replying; deleting a ticket during an upload could leave a file behind; docs), and one left as is (uploads are read into memory, at most 50 MB, before the permission check). `/security-review` found no vulnerabilities. Along the way, backend test files now run one at a time, because they share one database and one test briefly switches off every other admin.
 
 The note from Step 5 is done: internal notes, and the files on them, never reach requesters, also not through the history.
 
@@ -237,7 +237,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 **Agents & skills:** `/code-review`; `/run` to watch live updates across two browser sessions.
 **Done when:** a Support reply appears live for the requester, and the matching email is visible in Mailpit.
 
-**How it went:** the author decided the open points first: every Support user hears about a new ticket in the app only (the requester gets a confirmation email), a bell with a panel plus a *Notifications* page, one email switch that starts switched on, and, after asking which was safer, the `fetch` stream instead of `EventSource` with a stream ticket ([ADR-009](adr/009-live-updates.md)). Built in one session without subagents, since the event bus, the rules about who is told and the stream depend on each other. 695 unit, component and integration tests and 22 end-to-end tests; the new ones read the emails back from Mailpit and watch a reply arrive in a second browser window. `/code-review` found 10 issues, 8 fixed: the most serious was that writing to a stream the server had just ended would have stopped the whole backend; also that streams in background tabs would have used up the browser's six connections, and that every ticket change reloaded every Support user's page. Two are left as they are: a live update that takes away the right to comment also takes away the comment form (noted in the feature's decisions), and a background reload that fails shows the error page, as a failed reload by hand would. `/security-review` found one gap, fixed: someone demoted to requester while still assigned would have kept getting notifications about a ticket they can no longer open. Along the way a picture test that failed now and then was made to wait for its picture.
+**How it went:** the author decided the open points first: every Support user hears about a new ticket in the app only (the requester gets a confirmation email), a bell with a panel plus a *Notifications* page, one email switch that starts switched on, and, after asking which was safer, the `fetch` stream instead of `EventSource` with a stream ticket ([ADR-009](adr/009-live-updates.md)). Built in one piece, not in parallel, since the event bus, the rules about who is told and the stream depend on each other. 695 unit, component and integration tests and 22 end-to-end tests; the new ones read the emails back from Mailpit and watch a reply arrive in a second browser window. `/code-review` found 10 issues, 8 fixed: the most serious was that writing to a stream the server had just ended would have stopped the whole backend; also that streams in background tabs would have used up the browser's six connections, and that every ticket change reloaded every Support user's page. Two are left as they are: a live update that takes away the right to comment also takes away the comment form (noted in the feature's decisions), and a background reload that fails shows the error page, as a failed reload by hand would. `/security-review` found one gap, fixed: someone demoted to requester while still assigned would have kept getting notifications about a ticket they can no longer open. Along the way a picture test that failed now and then was made to wait for its picture.
 
 ---
 
@@ -333,7 +333,7 @@ The note from Step 5 is done: internal notes, and the files on them, never reach
 - [x] Realistic demo data seed for the defence: `npm run db:seed:demo -w @stubbi/backend` loads a made-up company (25 people, 3 teams, 120 tickets from the last 90 days in every status, 15 articles) with dates counted back from today, and refuses to replace existing data without `--reset` (2026-11-22)
 - [x] `/simplify` pass on the most complex modules (2026-11-22): the six largest (`tickets.service.ts`, `notifications.events.ts`, `groups.service.ts`, `two-factor.service.ts`, the ticket list page and the Markdown editor) were reviewed for reuse, simplification, efficiency and rules in the wrong place. Repeated steps became small helpers, notifications use the tickets policy's visibility rules, the rule that a requester's reply ends *Waiting on requester* moved into `ticket-status.ts`, the filter form resets itself with a `key`, and mentioned groups are read in one query. No behaviour changed
 
-**Agents & skills:** security, accessibility and performance reviews run as parallel subagents, because they are independent.
+**Agents & skills:** the security, accessibility and performance reviews run in parallel, because they are independent.
 
 ---
 
