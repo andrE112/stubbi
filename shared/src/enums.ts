@@ -72,3 +72,14 @@ export const auditActionSchema = z.enum([
 ]);
 export type AuditAction = z.infer<typeof auditActionSchema>;
 export const AUDIT_ACTIONS = auditActionSchema.options;
+
+/** What an audit entry can be about. `SlaTarget` is the default SLA times. */
+export const auditEntityTypeSchema = z.enum([
+  'User',
+  'Category',
+  'Group',
+  'Ticket',
+  'Article',
+  'SlaTarget',
+]);
+export type AuditEntityType = z.infer<typeof auditEntityTypeSchema>;

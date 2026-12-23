@@ -13,6 +13,7 @@ import {
   changePasswordAction,
   changePasswordLoader,
 } from './pages/change-password/ChangePasswordPage.tsx';
+import { AuditLogPage, auditLogLoader } from './pages/admin/audit/AuditLogPage.tsx';
 import { CategoriesPage, categoriesLoader } from './pages/admin/categories/CategoriesPage.tsx';
 import { categoriesAction } from './pages/admin/categories/categoriesAction.ts';
 import { skipReloadOnSort } from './lists/sorting.ts';
@@ -237,6 +238,12 @@ export const routes: RouteObject[] = [
             action: categoriesAction,
             // The categories are sorted on the page: a new sort needs no reload.
             shouldRevalidate: skipReloadOnSort,
+          },
+          {
+            path: 'admin/audit-log',
+            element: <AuditLogPage />,
+            loader: auditLogLoader,
+            handle: { title: 'Audit log' },
           },
           // Every logged-in role: a person's own notifications. Its action marks them as
           // read, also for the bell in the header.

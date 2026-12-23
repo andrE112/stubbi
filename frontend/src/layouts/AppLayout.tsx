@@ -292,6 +292,9 @@ function AppShell({
                 <SideLink to="/admin/sla" icon="sla">
                   SLA
                 </SideLink>
+                <SideLink to="/admin/audit-log" icon="audit">
+                  Audit log
+                </SideLink>
               </ul>
             </>
           )}

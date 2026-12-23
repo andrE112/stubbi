@@ -54,6 +54,9 @@ describe('AppLayout navigation', () => {
     );
     expect(nav.getByRole('link', { name: 'Reports' }).getAttribute('href')).toBe('/admin/reports');
     expect(nav.getByRole('link', { name: 'SLA' }).getAttribute('href')).toBe('/admin/sla');
+    expect(nav.getByRole('link', { name: 'Audit log' }).getAttribute('href')).toBe(
+      '/admin/audit-log',
+    );
     expect(nav.getByRole('link', { name: 'Help' }).getAttribute('href')).toBe('/help');
     // Under their own heading, as a list named after it.
     expect(nav.getByRole('list', { name: 'Admin' })).toBeTruthy();
