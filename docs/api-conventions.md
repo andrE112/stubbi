@@ -58,6 +58,7 @@ Resource overview:
 /api/sla-targets      /api/sla-targets/categories   /api/sla-targets/categories/:id
 /api/articles         /api/articles/:id
 /api/reports/overview   /api/reports/summary   /api/reports/tickets.csv
+/api/audit-log
 /api/health
 ```
 
@@ -108,6 +109,14 @@ For admins only (`403` for everyone else). The dashboards of requesters and Supp
 | `GET /api/reports/tickets.csv?from=&to=` | The tickets created in the range as a file: `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="stubbi-tickets-<from>-to-<to>.csv"`. UTF-8 with a byte order mark, comma-separated, CRLF line ends |
 
 `from` and `to` are calendar days (`2026-10-15`), both included, counted in UTC. `from` after `to`, a day that doesn't exist, or more than two years (731 days) answers `400`.
+
+### Audit log
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET /api/audit-log` | Admin | The audit log (F-28), paginated (§3). Each entry: `{ id, createdAt, actor, action, subject: { type, id, name }, note }`. `actor` is `{ id, fullName }`, or `null` when the account no longer exists. `subject.type` is `User`, `Category`, `Group`, `Ticket`, `Article` or `SlaTarget` (the default SLA times, `id: 0`); `subject.name` is its name today, or the title it had when it was deleted. `note` puts the stored details into words (`"Changed: name, team"`), or is `null` |
+
+Read-only: no endpoint changes or deletes an entry.
 
 ### Notifications
 
@@ -213,6 +222,8 @@ Ticket list parameters (Step 5):
 | `q` | Up to 100 characters. A ticket matches when every word appears in its title, description or comments (internal notes only for Support and Admin), as English word stems and (from 3 characters) also as the start of a longer word, at most the 1,000 best such matches; or when the text is part of the title; `42` or `#42` also matches ticket #42. Applying a search puts `sort=relevance` into the page's address (unless a column was chosen), and a click on a column heading replaces it: words in the title or description weigh more than words in comments |
 
 User list parameters (admins): `q`, `role`, `isActive`, and `sort` = `name` (default), `email`, `role`, `status` (ascending puts active accounts first) or `createdAt`, with `order` (default `asc`). The user ID breaks ties.
+
+Audit log parameters (admins): `action` (one of the audit actions), `q` (part of the name or email of the person who did it), `from` and `to` (days, both inclusive, in UTC; `from` after `to` → `400`), and `sort` = `createdAt` (default), `actor` (their full name) or `action`, with `order` (default `desc`). Entries with the same person or action follow each other from new to old.
 
 List response shape:
 

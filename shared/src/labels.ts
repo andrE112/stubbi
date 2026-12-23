@@ -1,8 +1,8 @@
-import type { CloseReason, TicketPriority, TicketStatus } from './enums.ts';
+import type { CloseReason, Role, TicketPriority, TicketStatus } from './enums.ts';
 
 // How ticket values are written for people. The stored values (IN_PROGRESS, URGENT, ...)
-// are meant for the code. The words live here, in shared/, because the CSV export (written
-// by the API) uses the same ones as the screens.
+// are meant for the code. The words live here, in shared/, because the API writes some of
+// them too (the CSV export, the audit log's notes).
 
 export const STATUS_LABELS: Record<TicketStatus, string> = {
   NEW: 'New',
@@ -23,4 +23,10 @@ export const CLOSE_REASON_LABELS: Record<CloseReason, string> = {
   DUPLICATE: 'Duplicate',
   INVALID: 'Invalid',
   CANCELLED: 'Cancelled',
+};
+
+export const ROLE_LABELS: Record<Role, string> = {
+  REQUESTER: 'Requester',
+  SUPPORT: 'Support',
+  ADMIN: 'Admin',
 };

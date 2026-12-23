@@ -1,9 +1,3 @@
-import type { Role } from '@stubbi/shared';
-
-// How a role is written on screen. The stored values (REQUESTER, SUPPORT, ADMIN) are
-// meant for the code, not for people.
-export const ROLE_LABELS: Record<Role, string> = {
-  REQUESTER: 'Requester',
-  SUPPORT: 'Support',
-  ADMIN: 'Admin',
-};
+// How a role is written on screen. The words live in shared/src/labels.ts, because the
+// API's audit log uses them too; they are passed on from here for the pages.
+export { ROLE_LABELS } from '@stubbi/shared';

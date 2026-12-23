@@ -92,3 +92,32 @@ test('an admin adds a category and deactivates it again', async ({ page, request
   await page.getByRole('button', { name: `Deactivate ${name}` }).click();
   await expect(page.getByRole('button', { name: `Reactivate ${name}` })).toBeVisible();
 });
+
+test('an admin finds a change in the audit log', async ({ page, request }) => {
+  const admin = await createAdmin(request, uniqueName('Ada'));
+  await logIn(page, admin);
+
+  // Something to find: a new account, made by this admin.
+  const email = uniqueEmail();
+  const name = uniqueName('Logan');
+  await page.getByRole('link', { name: 'Users' }).click();
+  await page.getByRole('button', { name: 'New user' }).click();
+  await page.getByLabel('Full name').fill(name);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Role', { exact: true }).selectOption('SUPPORT');
+  await page.getByRole('button', { name: 'Create user' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  await page.getByRole('link', { name: 'Audit log' }).click();
+  await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
+  await page.getByLabel('Action').selectOption('USER_CREATED');
+  await page.getByLabel('Done by').fill(admin.email);
+  await page.getByRole('button', { name: 'Apply filters' }).click();
+
+  const rows = page.getByRole('table', { name: 'Audit log' }).getByRole('row');
+  // The heading row and the one account this admin created.
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toContainText('Account created');
+  await expect(rows.nth(1)).toContainText(name);
+  await expect(rows.nth(1)).toContainText(`${email}, Support`);
+});

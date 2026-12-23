@@ -38,7 +38,7 @@ The **sidebar** on the left shows only what your role can use (on a narrow scree
 | **My tickets** / **Tickets** | My tickets | Tickets | Tickets |
 | **New ticket** | ✅ | ✅ | ✅ |
 | **Groups** | | ✅ | ✅ |
-| **Users**, **Categories**, **Reports**, **SLA** (under *Admin*) | | | ✅ |
+| **Users**, **Categories**, **Reports**, **SLA**, **Audit log** (under *Admin*) | | | ✅ |
 | **Help** (the knowledge base) | ✅ | ✅ | ✅ |
 | **Profile** (in the account menu) | ✅ | ✅ | ✅ |
 
@@ -150,6 +150,8 @@ Clicking anyone's name anywhere in the app opens their profile with their statis
 **SLA.** The response and resolution targets per priority, in hours. The *default times* apply to every category without its own. Under *Categories with their own times*, *Add times for a category* gives a category its own table (it starts as a copy of the default one), for example faster times for security incidents; *Use the default times* removes it again. A change applies to tickets created afterwards, and to tickets whose priority or category changes; existing tickets keep their deadlines.
 
 **Reports.** Choose a range (the last 7, 30 or 90 days, 12 months, or two dates). The page shows tickets created and resolved over time, totals, average times to the first reply and to resolve, SLA compliance, satisfaction ratings, and the created tickets by priority and category. **Export these tickets (CSV)** downloads the range's tickets for Excel.
+
+**Audit log.** Who changed what in the system, and when: accounts, passwords and two-factor login, groups and their members, categories, SLA times, and deleted tickets and help articles. The newest entries come first; click *When*, *Done by* or *Action* to sort. Filter by the action, by the person who did it (name or email), or by days (counted in UTC), then *Apply filters*. Entries can't be changed or deleted. What happened on a ticket is on its own page, under *Activity*.
 
 **Delete a ticket.** Only an admin can, with *Delete* behind the **…** button on its page. It can't be undone; usually closing is the better choice.
 

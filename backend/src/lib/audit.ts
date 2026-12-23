@@ -1,7 +1,7 @@
 // Writes down what admins change, so an account or settings change can be traced
 // back later (docs/architecture.md §12 "Repudiation"). Entries are only ever added,
 // never changed or deleted.
-import type { AuditAction } from '@stubbi/shared';
+import type { AuditAction, AuditEntityType } from '@stubbi/shared';
 import type { Prisma } from '../generated/prisma/client.ts';
 import { prisma } from '../db.ts';
 import { logger } from './logger.ts';
@@ -11,7 +11,7 @@ type AuditEntry = {
   actorId: number;
   action: AuditAction;
   /** What was changed, e.g. 'User' or 'Category'. */
-  entityType: string;
+  entityType: AuditEntityType;
   entityId: number;
   /** Extra context, e.g. which fields changed. Never put a password in here. */
   details?: Record<string, unknown>;

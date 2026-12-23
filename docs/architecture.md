@@ -178,7 +178,8 @@ stubbi/
 │           ├── notifications/ # + notifications.events.ts (who is told), notifications.stream.ts (live)
 │           ├── sla/
 │           ├── articles/     # knowledge base (search via lib/fulltext.ts)
-│           └── reports/
+│           ├── reports/
+│           └── audit/        # reads the audit log (F-28); lib/audit.ts writes it
 ├── frontend/
 │   ├── index.html
 │   ├── vite.config.ts        # dev server (proxies /api) and production build
@@ -220,6 +221,7 @@ flowchart TB
         mailer["lib/mailer.ts<br/>nodemailer, SMTP"]
         reports["reports<br/>overview, report by range, CSV export"]
         articles["articles<br/>knowledge base, article search"]
+        audit["audit<br/>shows the audit log"]
         fulltext["lib/fulltext.ts<br/>words → search query"]
         shared_mw["middleware + lib<br/>auth, validation, errors, events"]
         prisma["db.ts: Prisma client"]
@@ -241,9 +243,22 @@ flowchart TB
     notifications --> mailer
     articles -. "reads" .-> categories
     articles & tickets --> fulltext
+    audit -. "reads names" .-> users & categories & groups
     notifications -. "reads a ticket's people,<br/>groups and comments" .-> tickets
-    auth & users & categories & groups & stats & tickets & attachments & sla & notifications & reports & articles --> prisma
+    auth & users & categories & groups & stats & tickets & attachments & sla & notifications & reports & articles & audit --> prisma
 ```
+
+**The audit log** (F-28) is written in one place and read in another:
+
+```mermaid
+flowchart LR
+    change["An admin's change<br/>users, groups, categories, sla,<br/>auth, tickets, articles"] --> record["recordAudit()<br/>lib/audit.ts"]
+    record -->|"only ever adds rows"| log[("AuditLog")]
+    log --> service["audit.service.ts<br/>IDs → names,<br/>details → a sentence"]
+    service --> endpoint["GET /api/audit-log<br/>admins only"] --> page["AuditLogPage.tsx"]
+```
+
+An entry stores IDs and a small JSON object (`details`). `audit.service.ts` looks up the names for a whole page of entries at once (one query each for people, categories and groups) and puts the details into words. Details it doesn't understand leave the sentence out instead of failing the page. Someone who adds a new audit action adds it to `auditActionSchema`, a label to `AUDIT_ACTION_LABELS` (TypeScript complains otherwise) and, if it has details, a case to `describe()`.
 
 Comments and uploads live in the `tickets` module, because every rule about them depends on the ticket (who may see it, its status); `lib/uploads.ts` holds the file handling they share. Only the download has its own `attachments` module. `stats` (profile statistics, F-22) only reads: it counts tickets, history entries and comments with plain queries and sums them up in TypeScript (the tickets a person was on are passed to the queries as conditions, never as long lists of IDs, see *Performance*); when a ticket is resolved or closed, the tickets service records who was on it then in `TicketOutcomeMember`, which `stats` reads (the dotted arrow means "reads the data of", not a call). `groups` holds the group rules (`groups.policy.ts`, pure functions like the ticket rules); the tickets module reads a ticket's groups and their members straight from the database, and `users` calls `groups` to write the audit entries when someone whose role becomes Requester leaves their groups. Solid arrows are service calls. The dotted "events" arrow is the **event bus** (`lib/events.ts`), built on Node's own `EventEmitter`: `tickets` announces `ticket.created`, `ticket.assigned`, `ticket.commented` and `ticket.statusChanged` (and `ticket.changed` for anything at all, for the live stream), `notifications` reacts. That way `tickets` doesn't need to know that notifications exist.
 
@@ -444,7 +459,7 @@ flowchart TB
   - A route's **action** handles form submissions.
   - After an action, React Router re-runs the loaders, so pages always show fresh data without a separate cache library.
 - **Filters and pagination live in the URL** (`/tickets?status=NEW&pages=2`), so reloading or sharing a link keeps them. On the ticket list a filter goes into the URL as soon as it is chosen; the search box waits for a 500 ms pause in typing (or Enter), and its fields are controlled, so the box keeps its focus and text while the list reloads (`TicketsPage.tsx`).
-- **Long lists grow while scrolling** (tickets, notifications, help articles, users; since 2026-12-01, instead of *Previous* / *Next*). The address says how many pages are shown (`?pages=3`, `lists/pages.ts`), and the route's loader loads that many at once with `loadPages()`: as one request while that is at most 100 items, otherwise several of 100 sent together. `LoadMore` (`components/LoadMore/`) sits at the end of the list: an `IntersectionObserver` adds a page to the address when the end is less than a screen away (`replace`, so the back button doesn't step through every page; `preventScrollReset`, so the page stays where it is), a *Load more* button does the same for keyboard users, and a line read out by screen readers says *Showing 40 of 122 tickets*. Because the whole list is the loader's data, a live update or an action (e.g. *Mark all as read*) loads every shown row again, and a reload keeps the place. A new filter, search, tab or sort leaves `pages` out, so the list starts from the top. The API's paging is unchanged.
+- **Long lists grow while scrolling** (tickets, notifications, help articles, users, the audit log; since 2026-12-01, instead of *Previous* / *Next*). The address says how many pages are shown (`?pages=3`, `lists/pages.ts`), and the route's loader loads that many at once with `loadPages()`: as one request while that is at most 100 items, otherwise several of 100 sent together. `LoadMore` (`components/LoadMore/`) sits at the end of the list: an `IntersectionObserver` adds a page to the address when the end is less than a screen away (`replace`, so the back button doesn't step through every page; `preventScrollReset`, so the page stays where it is), a *Load more* button does the same for keyboard users, and a line read out by screen readers says *Showing 40 of 122 tickets*. Because the whole list is the loader's data, a live update or an action (e.g. *Mark all as read*) loads every shown row again, and a reload keeps the place. A new filter, search, tab or sort leaves `pages` out, so the list starts from the top. The API's paging is unchanged.
 - **The ticket list fits its width** instead of scrolling sideways. The page is a CSS *container* (`container: tickets / inline-size` in `TicketsPage.module.scss`), so container queries react to the list's own width, with or without the sidebar. Below the width the table needs (measured with the demo data), the columns fold away one by one (Updated, Category, Created, Requester) and their values show in a grey line under the title (`.meta`, each piece visible only while its column is hidden, so screen readers never hear it twice); below 780 px every row becomes a card and the headings a row of *Sort by* buttons. The queue folds 120 px earlier for its *Take it* column. `Table` takes a `className` per column for this. The sideways scroll of `Table` stays as a last resort.
 - **Protected routes.** On page load the root loader calls `POST /api/auth/refresh` once, which brings a new access token and the current user if the refresh cookie is still valid. Each protected page's loader then calls `requireUser()` (`auth/guards.ts`): it redirects to `/login` when nobody is logged in, to `/change-password` or `/two-factor/setup` when that comes first, and `requireRole()` sends to the *Forbidden* page when the role doesn't match.
 - **Tokens.** `api/client.ts` keeps the access token in memory and sends it as `Authorization: Bearer` on every request. The refresh cookie is httpOnly and only goes to `/api/auth`; on a `401` the client refreshes once and repeats the request.
@@ -602,7 +617,7 @@ flowchart LR
    - **sorted by the API** (long, paginated lists): add `...sortQueryFields(THING_SORT)` to the list's query schema, map each field to a Prisma `orderBy` in the service (the id as tie-breaker), and send `...sortForApi(readSort(params, THING_SORT), THING_SORT)` from the loader; or
    - **sorted on the page** (short lists the API sends whole): `sortRows(rows, sort, { name: (row) => row.name, … })`, and `shouldRevalidate: skipReloadOnSort` on the route, so a new sort doesn't load the list again.
 
-Sorted by the API today: tickets and users. Sorted on the page: categories. The ticket list's *Assignees* column is the one sort the database can't do (it sorts by the first of several related names), so the tickets service sorts the matching ids itself and then loads only the requested page (`listByAssignees`).
+Sorted by the API today: tickets, users and the audit log (*When*, *Done by*, *Action*; its other two columns are put together from several tables). Sorted on the page: categories. The ticket list's *Assignees* column is the one sort the database can't do (it sorts by the first of several related names), so the tickets service sorts the matching ids itself and then loads only the requested page (`listByAssignees`).
 
 ### Accessibility
 
@@ -1046,7 +1061,7 @@ flowchart TB
 | Malicious uploads | Size limit, MIME allow-list, random storage file names, downloads sent with `Content-Disposition: attachment` after a permission check |
 | Security misconfiguration | `helmet` headers on the API, nginx security headers on the app, validated config, generic `500` messages. Real secrets only in `.env` (never committed); the committed ones (`.env.example`, the defaults in `compose.prod.yaml`) are public, so everything that uses them is reachable from the same computer only: the backend listens on `127.0.0.1` (`HOST`), and Docker publishes the demo (`127.0.0.1:8080`) and the development database (`127.0.0.1:5432`) on the local address only. Opening it to the network (`HOST=0.0.0.0`, other port bindings) needs secrets of your own first |
 | Vulnerable dependencies | Minimal dependency policy, `npm audit --audit-level=high` in CI (the *checks* job fails on a known high or critical vulnerability), lockfile committed |
-| Repudiation | Immutable `TicketEvent` history and `AuditLog` for admin actions |
+| Repudiation | Immutable `TicketEvent` history and `AuditLog` for admin actions, which admins read on the *Audit log* page (F-28); no endpoint changes or deletes an entry |
 
 ### Security headers and Content-Security-Policy
 
