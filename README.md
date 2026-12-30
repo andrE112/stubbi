@@ -93,7 +93,7 @@ GitHub Actions runs **everything** on every pull request and every push to `main
 - **Format, lint, types, tests, build:** `format:check`, `lint`, `typecheck`, all unit, component and integration tests (against a PostgreSQL service), and the frontend build.
 - **End-to-end tests (Playwright):** installs Chromium, applies database migrations, starts the backend and frontend dev servers and runs `test:e2e`. If a test fails, the HTML report with traces is attached to the run as the `playwright-report` artifact.
 
-### Laptop demo (production-like)
+### Demo (production-like)
 
 The [operations guide](docs/operations-guide.md) has the full instructions, a troubleshooting table and a checklist for before a demo.
 
